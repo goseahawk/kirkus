@@ -1,5 +1,5 @@
 # Builds the kirkus ISO on GitHub's servers and (optionally) publishes it as a release.
-# Run it from the Actions tab: "Build ISO" -> "Run workflow".
+# Run it from the Actions tab: "Build ISO" -> "Run workflow". The Weekly release workflow runs it too.
 name: Build ISO
 
 on:
@@ -21,6 +21,21 @@ on:
         description: "Release notes (optional)"
         required: false
         default: ""
+  workflow_call:               # from the Weekly release workflow
+    inputs:
+      version:
+        type: string
+        default: ""
+      publish:
+        type: string
+        default: "Publish release"
+      notes:
+        type: string
+        default: ""
+      ref:
+        description: "The commit to build (the one that moved arch-date)"
+        type: string
+        default: ""
 
 permissions:
   contents: write          # to create the tag and the release
@@ -38,6 +53,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Choose the version
         env:
@@ -110,7 +127,7 @@ jobs:
           draft=()
           [[ $PUBLISH == Draft* ]] && draft=(--draft)
           gh release create "$VERSION" "out/$ISO" "out/$ISO.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
             --title "kirkus $VERSION" --notes "$body" "${draft[@]}"
 
       - name: Keep the ISO with this run

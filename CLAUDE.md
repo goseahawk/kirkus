@@ -34,11 +34,13 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   included). Test with `sudo kirk-update --main` on the owner's Mac, and a draft release or "Just
   build" in the Build ISO workflow for the ISO, first.
 - **The Arch date** (`arch-date`) is the day of Arch packages a kirkus version uses; the ISO, the
-  installer and every update follow it, and pacman on installed systems only sees that day. Before
-  moving it, read Arch's news since the current date: kirkus computers no longer see it, so manual
-  steps go in `apply-to-installed.sh`. Use yesterday or earlier and keep it within a week or two of
-  Arch (security fixes wait for it). A bad date is taken back by publishing a newer version with an
-  earlier date. The archive's address is only in `kirk-mirrorlist`.
+  installer and every update follow it, and pacman on installed systems only sees that day. The
+  **Weekly release** workflow moves it to a week ago every Thursday and publishes a release, unless
+  Arch's news since the last date mentions a manual step or security (then it opens an issue and
+  waits). Moving it by hand: read Arch's news first (kirkus computers no longer see it; manual steps
+  go in `apply-to-installed.sh`), use yesterday or earlier, keep it within a week or two of Arch. A bad
+  date is taken back by publishing a newer version with an earlier date, with the weekly workflow
+  disabled meanwhile. The archive's address is only in `kirk-mirrorlist`.
 - **`kirk-update` does every update** (one at a time, progress in `/run/kirkus`, a line per update in
   `/var/log/kirkus/history`); other scripts don't run `pacman -Syu`. After going back, an older
   `kirk-update` reads what newer ones wrote, so only ever add to the history format and the

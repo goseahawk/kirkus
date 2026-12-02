@@ -20,6 +20,7 @@ install and use kirkus, see the [README](README.md).
 | `overlay/hardware/mac/` | added only on Intel Macs |
 | `branding/` | the logo files (`build/`) and the tools that make every screen image from them (`tools/`) |
 | `site/` | the download website, published to GitHub Pages by `.github/workflows/website.yml` |
+| `.github/` | the Build ISO, Weekly release and Website workflows, and the weekly release's helper script |
 | `tools/` | Intel Mac boot troubleshooting: a read-only diagnosis script and a repair script |
 
 ## Building the ISO
@@ -94,7 +95,23 @@ that day (`build.sh` points the profile's pacman.conf at it and stops reflector 
 system's mirrorlist), the installer installs from it, and `apply-to-installed.sh` moves installed
 computers to it.
 
-Moving to newer packages:
+### Weekly releases
+
+The **Weekly release** workflow moves the date by itself. Every Thursday it sets `arch-date` to a week
+ago, commits it to main, builds the ISO and publishes a release (through Build ISO), so kirkus
+computers stay a week or two behind Arch: Arch's own users find a bad update first. The release notes
+(What's New in System Update) list the notable version changes: Linux, Plasma, Firefox and so on.
+
+- It never moves the date backwards, so a week after a manual release with a newer date, it skips.
+- It waits, and opens an issue, when Arch has posted news since the last date that mentions a manual
+  step or security. Read the news, make any change kirkus computers need in `apply-to-installed.sh`,
+  then run the workflow by hand (Actions → Weekly release → Run workflow) with **Release despite Arch
+  news** ticked.
+- To hold back a bad week, disable it: Actions → Weekly release → ⋯ → Disable workflow. Enable it again
+  later. The helper (`.github/scripts/weekly-release.py`) reads Arch's news feed and the archive's
+  package lists.
+
+### Moving the date by hand
 
 1. Read [Arch's news](https://archlinux.org/news/) since the current date. kirkus computers no longer
    see it, so any manual step it asks for is kirkus's job now: do it in `apply-to-installed.sh`, or
@@ -107,7 +124,7 @@ Moving to newer packages:
 Keep the date recent, a week or two behind Arch at most: kirkus computers only get security fixes
 when it moves, and an old day's keyring can hold packagers' keys that have expired since, which pacman
 refuses. If a published date turns out bad, publish a newer version with an earlier date: computers
-then take their packages back to it.
+then take their packages back to it. Disable the weekly release first, or it moves on again.
 
 The archive is `archive.archlinux.org`: one server run by Arch, not their mirror network. Its address
 is only in `kirk-mirrorlist`, so moving to a mirror of the archive, or a copy of our own, is a
