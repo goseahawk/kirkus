@@ -5,7 +5,7 @@ usage: make-screens.py [PROJECT_DIR]        (default: the project this script is
 
 Needs rsvg-convert (librsvg), Pillow and numpy. Writes straight into overlay/:
   sddm/themes/kirkus/mark.png, plasma splash images/mark.png   the bird for dark screens
-  plymouth/themes/kirkus/wordmark.png, live/wordmark.png       the word "kirkus" for dark screens
+  plymouth/themes/kirkus/wordmark.png, live/wordmark.svg       the word "kirkus" for dark screens
   grub/themes/kirkus/background.png                            Ink, with the bird
   plasma splash preview.png                                    the splash's preview in System Settings
   wallpapers/kirkus/                                           the wallpaper ("Quiet"), dark and light
@@ -98,7 +98,23 @@ groups = re.findall(r"<g [^>]*>.*?</g>", logo_dark, re.S)
 word_svg = logo_dark.replace(groups[0], "")
 word = at_ink_height(word_svg, WORD_INK)
 save(word, INST, "usr/share/plymouth/themes/kirkus/wordmark.png")
-save(word, LIVE, "wordmark.png")
+
+# the same word as SVG for the live USB's start screen, which Qt draws sharp at any display scale:
+# the viewBox cropped to the ink plus the PNG's margin, self-closing elements for Qt's SVG reader
+vb = [float(v) for v in re.search(r'viewBox="([^"]*)"', word_svg).group(1).split()]
+_k = vb[3] / 2000
+_x0, _y0, _x1, _y1 = ink_box(render(word_svg, 2000))
+_h = (_y1 - _y0) * _k
+_m = 4 * _h / WORD_INK
+_box = (vb[0] + _x0 * _k - _m, vb[1] + _y0 * _k - _m, (_x1 - _x0) * _k + 2 * _m, _h + 2 * _m)
+_px = WORD_INK / _h
+_svg = re.sub(r"<svg [^>]*>", '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
+              'viewBox="%.2f %.2f %.2f %.2f">' % ((round(_box[2] * _px), round(_box[3] * _px)) + _box),
+              word_svg, count=1)
+_svg = re.sub(r"></(path|circle)>", "/>", _svg)
+os.makedirs(LIVE, exist_ok=True)
+open(os.path.join(LIVE, "wordmark.svg"), "w").write(_svg)
+print("wrote", os.path.relpath(os.path.join(LIVE, "wordmark.svg"), ROOT))
 
 # ---- GRUB background: Ink and the bird ----
 bg = Image.new("RGBA", SCREEN, INK + (255,))

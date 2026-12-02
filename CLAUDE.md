@@ -73,8 +73,14 @@ The owner wants every custom window to look like KDE made it, to fit with Plasma
 - KDE's HIG: forms with right-aligned labels, title case for buttons, headings and window titles,
   sentence case for labels and options, "…" on buttons that open a dialog, Breeze icon names,
   KMessageWidget-style inline messages.
-- Check the look in the Plasma chroot (see Testing) and show screenshots. The live USB's start screen
-  is still Tk (it doesn't run Plasma).
+- Check the look in the Plasma chroot (see Testing) and show screenshots.
+- The live USB's start screen (`overlay/airootfs/usr/share/kirkus/live/launcher.py`) is the one
+  window without Plasma, and `plasma-integration` would add about 290 MiB to the ISO. So it sets
+  what the platform theme would itself: Breeze, the palette from `/etc/xdg/kdeglobals` (a copy of the
+  installed one), Breeze Dark icons recoloured to the scheme, Noto Sans. It renders pixel-identical
+  to KDE's own theming; keep it that way. Openbox there has a matching theme
+  (`overlay/airootfs/usr/share/themes/kirkus`). Test it on Arch's real packages too: Arch mirrors
+  can be reachable here, and an Arch bootstrap chroot with Openbox and Xvfb is the live USB's setup.
 
 ## Branding
 
@@ -84,8 +90,8 @@ The owner wants every custom window to look like KDE made it, to fit with Plasma
   `mark-dark.svg` (the bird cut out of the two lockups). The wordmark is DM Sans Bold, always
   lowercase; DM Sans is bundled in `overlay/installed/usr/share/fonts/kirkus/`.
 - `branding/tools/make-screens.py` builds every screen image, the wallpaper and the app icon from
-  those files; `make-fastfetch-logo.py` and `make-live-icons.py` do the rest. Rerun them after any
-  logo change, and check that the login and splash bird are pixel-identical.
+  those files (including the live USB's `wordmark.svg`); `make-fastfetch-logo.py` does the rest.
+  Rerun them after any logo change, and check that the login and splash bird are pixel-identical.
 - The desktop theme is called kirkus everywhere System Settings shows one: Global Theme (`org.kirkus.splash`,
   the default), Colors, Plasma Style, Icons (Breeze with the bird as KDE's start icon, so the launcher
   shows it with no setting), wallpaper and splash; kirkus Light is the twin, paired for "Switch to
