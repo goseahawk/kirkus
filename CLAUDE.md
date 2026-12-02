@@ -37,6 +37,14 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   keep it that way.
 - New programs in the live ISO (`overlay/airootfs/usr/local/bin`) need an entry in `build.sh`'s
   `file_permissions`, or archiso makes them non-executable.
+- **GUI apps** of our own must look like KDE made them, to fit with Plasma: PyQt6, the Breeze widget
+  style, Breeze icons, KDE HIG capitalisation (Title Case for buttons and window titles, sentence
+  case for labels and descriptions), no stylesheets (use palette roles and the colour scheme's
+  colours). In Plasma all that comes from KDE's platform theme. The live USB has no Plasma, and
+  `plasma-integration` would cost about 290 MiB of ISO, so its start screen
+  (`overlay/airootfs/usr/share/kirkus/live/launcher.py`) sets the style, the palette from
+  `/etc/xdg/kdeglobals`, KDE's icon recolouring and Noto Sans itself; it renders pixel-identical to
+  KDE's own. The live USB's Openbox has a matching theme (`usr/share/themes/kirkus`).
 - System Settings entries are `.desktop` files in
   `overlay/installed/usr/share/plasma/systemsettings/externalmodules/` (plus a copy in
   `usr/share/applications/`). Discover's "Software Update" page is hidden in `/etc/xdg/kdeglobals`.
@@ -49,8 +57,8 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   `mark-dark.svg` (the bird cut out of the two lockups). The wordmark is DM Sans Bold, always
   lowercase; DM Sans is bundled in `overlay/installed/usr/share/fonts/kirkus/`.
 - `branding/tools/make-screens.py` builds every screen image, the wallpaper and the app icon from
-  those files; `make-fastfetch-logo.py` and `make-live-icons.py` do the rest. Rerun them after any
-  logo change, and check that the login and splash bird are pixel-identical.
+  those files (including the live USB's `wordmark.svg`); `make-fastfetch-logo.py` does the rest.
+  Rerun them after any logo change, and check that the login and splash bird are pixel-identical.
 - The desktop theme is called kirkus everywhere System Settings shows one: Global Theme (`org.kirkus.splash`,
   the default), Colors, Plasma Style, Icons (Breeze with the bird as KDE's start icon, so the launcher
   shows it with no setting), wallpaper and splash; kirkus Light is the twin, paired for "Switch to

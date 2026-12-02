@@ -1,14 +1,193 @@
 #!/usr/bin/env python3
-"""The live USB's start screen: the kirkus logo and two big buttons, Connect to Wi-Fi and
-Install kirkus, each of which opens a terminal window. Started by kirk-live-gui."""
+"""The live USB's start screen: the kirkus wordmark and version, Connect to Wi-Fi and Install kirkus
+(each opens a terminal window), and Restart, Shut Down and Text Console along the bottom. Started by
+kirk-live-gui, under Openbox.
+
+Like kirkus's other windows it looks like KDE made it: Qt with KDE's Breeze style and icons, the
+kirkus colours and Noto Sans. The live USB has no Plasma to set those, so this does it itself."""
+import configparser
+import ctypes
 import os
-import subprocess
-import tkinter as tk
+import re
+import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BG, TILE, TILE_HOVER = "#16171b", "#1f2025", "#2a2b31"
-CREAM, BLUE, SLATE, GREEN, AMBER = "#f3efe6", "#f2a93b", "#8f8b83", "#7fc79a", "#e8915a"
-FONT = "Noto Sans"
+KDEGLOBALS = "/etc/xdg/kdeglobals"      # the kirkus colours, the same file the installed system has
+
+
+def screen_scale():
+    """Like Plasma's display scale: 100% on a screen 900 pixels high, up to 200% on big ones, in
+    Plasma's steps of 25%. Qt needs it before it starts, so this asks the X server directly."""
+    try:
+        x11 = ctypes.CDLL("libX11.so.6")
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XOpenDisplay.argtypes = (ctypes.c_char_p,)
+        x11.XDisplayHeight.argtypes = (ctypes.c_void_p, ctypes.c_int)
+        x11.XCloseDisplay.argtypes = (ctypes.c_void_p,)
+        display = x11.XOpenDisplay(None)
+        if not display:
+            return 1
+        height = x11.XDisplayHeight(display, 0)
+        x11.XCloseDisplay(display)
+    except (OSError, AttributeError):
+        return 1
+    return round(max(1, min(height / 900, 2)) * 4) / 4
+
+
+os.environ.setdefault("QT_SCALE_FACTOR", f"{screen_scale():g}")
+
+from PyQt6.QtCore import QProcess, QSize, Qt, QTimer                                # noqa: E402
+from PyQt6.QtGui import QColor, QFont, QIcon, QPalette                              # noqa: E402
+from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMessageBox,        # noqa: E402
+                             QPushButton, QStyleFactory, QToolButton, QVBoxLayout, QWidget)
+
+Role, Group = QPalette.ColorRole, QPalette.ColorGroup
+
+
+class Scheme:
+    """The KDE colour scheme in kdeglobals, as Qt colours."""
+
+    # Qt's palette roles from the scheme, as KDE's platform theme sets them
+    # (KColorScheme::createApplicationPalette): role, colour set, key, the role it's drawn on
+    ROLES = (
+        (Role.Window, "Window", "BackgroundNormal", None),
+        (Role.WindowText, "Window", "ForegroundNormal", Role.Window),
+        (Role.Base, "View", "BackgroundNormal", None),
+        (Role.AlternateBase, "View", "BackgroundAlternate", None),
+        (Role.Text, "View", "ForegroundNormal", Role.Base),
+        (Role.PlaceholderText, "View", "ForegroundInactive", Role.Base),
+        (Role.Link, "View", "ForegroundLink", Role.Base),
+        (Role.LinkVisited, "View", "ForegroundVisited", Role.Base),
+        (Role.Button, "Button", "BackgroundNormal", None),
+        (Role.ButtonText, "Button", "ForegroundNormal", Role.Button),
+        (Role.Highlight, "Selection", "BackgroundNormal", None),
+        (Role.HighlightedText, "Selection", "ForegroundNormal", None),
+        (Role.Accent, "Selection", "BackgroundNormal", None),
+        (Role.ToolTipBase, "Tooltip", "BackgroundNormal", None),
+        (Role.ToolTipText, "Tooltip", "ForegroundNormal", None),
+    )
+
+    def __init__(self, path=KDEGLOBALS):
+        self.ini = configparser.ConfigParser(interpolation=None, strict=False)
+        self.ini.optionxform = str
+        try:
+            self.ini.read(path, encoding="utf-8")
+        except configparser.Error:
+            pass
+
+    def colour(self, colour_set, key):
+        try:
+            return QColor(*(int(v) for v in self.ini[f"Colors:{colour_set}"][key].split(",")[:3]))
+        except (KeyError, ValueError, TypeError):
+            return None
+
+    def palette(self):
+        """None if there's no scheme, which leaves Breeze's own light colours."""
+        window, button = self.colour("Window", "BackgroundNormal"), self.colour("Button", "BackgroundNormal")
+        if window is None or button is None:
+            return None
+        pal = QPalette(button, window)          # Qt works out the light and dark shades from these
+        for role, colour_set, key, _ in self.ROLES:
+            colour = self.colour(colour_set, key)
+            if colour is not None:
+                for group in (Group.Active, Group.Inactive, Group.Disabled):
+                    pal.setColor(group, role, colour)
+        # Disabled, as KDE's [ColorEffects:Disabled]: text fades towards what it's drawn on, then
+        # everything gets 10% darker. Selections look like the window; tooltips never change.
+        # (KDE also mutes selections in windows that aren't active; nothing here can be selected.)
+        effects = dict(self.ini["ColorEffects:Disabled"]) if self.ini.has_section("ColorEffects:Disabled") else {}
+        fade = float(effects.get("ContrastAmount", 0.65))
+        dim = (1 - float(effects.get("IntensityAmount", 0.1))) ** (1 / 2.2)
+
+        def disabled(c, under=None):
+            if under is not None:
+                c = QColor(*(round(a + (b - a) * fade) for a, b in zip(c.getRgb()[:3], under.getRgb()[:3])))
+            return QColor(*(round(v * dim) for v in c.getRgb()[:3]))
+
+        active = lambda role: pal.color(Group.Active, role)
+        for role, _, _, under in self.ROLES:
+            if role in (Role.ToolTipBase, Role.ToolTipText):
+                continue
+            if role in (Role.Highlight, Role.Accent):
+                pal.setColor(Group.Disabled, role, disabled(active(Role.Window)))
+            elif role == Role.HighlightedText:
+                pal.setColor(Group.Disabled, role, disabled(active(Role.WindowText), active(Role.Window)))
+            else:
+                pal.setColor(Group.Disabled, role, disabled(active(role), under and active(under)))
+        return pal
+
+
+class Icons:
+    """Breeze icons in the kirkus colours. KDE recolours Breeze's one-colour icons to the colour
+    scheme (their parts are marked ColorScheme-Text and the like); Qt on its own would show them in
+    Breeze's white and red, so this does what KDE does."""
+
+    THEMES = ("breeze-dark", "breeze", "hicolor")
+
+    def __init__(self, scheme, palette):
+        self.dir = tempfile.TemporaryDirectory(prefix="kirkus-start-")
+        p = lambda role: palette.color(Group.Active, role).name()
+        v = lambda key, default: (scheme.colour("View", key) or QColor(default)).name()
+        self.css = (f".ColorScheme-Text {{ color:{p(Role.WindowText)}; }} "
+                    f".ColorScheme-Background {{ color:{p(Role.Window)}; }} "
+                    f".ColorScheme-Highlight {{ color:{p(Role.Highlight)}; }} "
+                    f".ColorScheme-Accent {{ color:{p(Role.Highlight)}; }} "
+                    f".ColorScheme-HighlightedText {{ color:{p(Role.HighlightedText)}; }} "
+                    f".ColorScheme-PositiveText {{ color:{v('ForegroundPositive', '#27ae60')}; }} "
+                    f".ColorScheme-NeutralText {{ color:{v('ForegroundNeutral', '#f67400')}; }} "
+                    f".ColorScheme-NegativeText {{ color:{v('ForegroundNegative', '#da4453')}; }} ")
+        self.made, self.folders = {}, {}
+
+    def find(self, name, size):
+        """The file KDE and Qt would draw: the freedesktop.org icon theme rules (only the folders
+        a theme lists, an exact size if there is one, else the nearest), Breeze Dark first."""
+        for theme in self.THEMES:
+            if theme not in self.folders:
+                ini = configparser.ConfigParser(interpolation=None, strict=False)
+                ini.optionxform = str
+                try:
+                    ini.read(f"/usr/share/icons/{theme}/index.theme", encoding="utf-8")
+                    listed = ini["Icon Theme"].get("Directories", "").split(",")
+                except (configparser.Error, KeyError):
+                    listed = []
+                self.folders[theme] = [(d, dict(ini[d])) for d in listed if ini.has_section(d)
+                                       and ini[d].get("Scale", "1") == "1"]
+            best = None
+            for folder, info in self.folders[theme]:
+                path = f"/usr/share/icons/{theme}/{folder}/{name}.svg"
+                if not os.path.exists(path):
+                    continue
+                n = int(info.get("Size", 0))
+                kind, t = info.get("Type", "Threshold"), int(info.get("Threshold", 2))
+                lo, hi = ((int(info.get("MinSize", n)), int(info.get("MaxSize", n))) if kind == "Scalable"
+                          else (n - t, n + t) if kind == "Threshold" else (n, n))
+                distance = lo - size if size < lo else size - hi if size > hi else 0
+                if best is None or distance < best[0]:
+                    best = (distance, path)
+            if best:
+                return best[1]
+        return None
+
+    def get(self, name, size):
+        """The icon for `size`, recoloured"""
+        if (name, size) in self.made:
+            return self.made[name, size]
+        path = self.find(name, size)
+        if path is None:
+            return QIcon.fromTheme(name)
+        try:
+            svg = open(path, encoding="utf-8").read()
+        except OSError:
+            return QIcon.fromTheme(name)
+        recoloured = re.sub(r'(<style[^>]*id="current-color-scheme"[^>]*>).*?(</style>)',
+                            lambda m: m.group(1) + self.css + m.group(2), svg, count=1, flags=re.S)
+        if recoloured != svg:
+            path = os.path.join(self.dir.name, f"{name}-{size}.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(recoloured)
+        self.made[name, size] = QIcon(path)
+        return self.made[name, size]
 
 
 def version():
@@ -18,123 +197,243 @@ def version():
         return ""
 
 
-def network():
-    """('wifi', name) / ('ethernet', '') when connected, else None."""
-    try:
-        out = subprocess.run(["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"],
-                             capture_output=True, text=True, timeout=3).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-    for line in out.splitlines():
-        parts = line.split(":", 2)
-        if len(parts) == 3 and parts[1] == "connected" and parts[0] in ("wifi", "ethernet"):
-            return parts[0], parts[2].replace("\\:", ":")
-    return None
+def scaled_font(widget, factor):
+    f = QFont(widget.font())
+    f.setPointSizeF(f.pointSizeF() * factor)
+    widget.setFont(f)
 
 
-def terminal(title, command):
-    """Open an xterm in the kirkus colours running command; returns the process."""
-    return subprocess.Popen([
-        "xterm", "-title", title, "-geometry", "100x32",
-        "-fa", "Noto Sans Mono", "-fs", "12",
-        "-bg", TILE, "-fg", CREAM, "-cr", BLUE, "-bc",
-        "-e", "bash", "-c", command,
-    ])
+class StatusLine(QWidget):
+    """A small icon and a line of text in one of the colour scheme's text colours"""
+
+    def __init__(self, icons, scheme):
+        super().__init__()
+        self.icons, self.scheme = icons, scheme
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self.icon, self.text = QLabel(), QLabel()
+        row.addWidget(self.icon)
+        row.addWidget(self.text)
+        for w in (self, self.icon, self.text):
+            w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def set(self, text, icon=None, colour_key="ForegroundInactive"):
+        """colour_key: ForegroundInactive (dim), ForegroundPositive, ForegroundNeutral, ..."""
+        self.text.setText(text)
+        self.icon.setVisible(icon is not None)
+        if icon:
+            self.icon.setPixmap(self.icons.get(icon, 16).pixmap(QSize(16, 16)))
+        pal = QPalette(self.text.palette())
+        colour = self.scheme.colour("View", colour_key)
+        if colour is not None:
+            # a disabled label keeps the disabled colour
+            for group in (Group.Active, Group.Inactive):
+                pal.setColor(group, self.text.foregroundRole(), colour)
+        self.text.setPalette(pal)
 
 
-class Launcher:
-    def __init__(self, root):
-        self.root, self.procs = root, {}
-        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-        self.k = k = max(0.75, min(sh / 900, 2.0))          # scale everything to the screen
-        root.title("kirkus")
-        root.configure(bg=BG)
-        root.geometry(f"{sw}x{sh}+0+0")
-        try:
-            root.attributes("-type", "desktop")             # stays behind the terminal windows
-        except tk.TclError:
-            pass
+class ActionButton(QPushButton):
+    """A big Breeze button with an icon, a title and a status line. Its labels let clicks through."""
 
-        page = tk.Frame(root, bg=BG)
-        page.place(relx=0.5, rely=0.47, anchor="center")
+    def __init__(self, icons, scheme, icon, title):
+        super().__init__()
+        self.setAutoDefault(False)
+        self.icon_label, self.title, self.status = QLabel(), QLabel(title), StatusLine(icons, scheme)
+        self.icon_label.setPixmap(icons.get(icon, 64).pixmap(QSize(64, 64)))
+        scaled_font(self.title, 1.2)
+        for w in (self.icon_label, self.title):
+            w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 24, 24, 20)
+        lay.setSpacing(6)
+        for w in (self.icon_label, self.title):
+            lay.addWidget(w, alignment=Qt.AlignmentFlag.AlignHCenter)
+        lay.addSpacing(2)
+        lay.addWidget(self.status, alignment=Qt.AlignmentFlag.AlignHCenter)
 
-        self.logo = tk.PhotoImage(file=os.path.join(HERE, "wordmark.png"))
-        tk.Label(page, image=self.logo, bg=BG).pack()
-        tk.Label(page, text=f"LIVE USB  {version()}".strip(), bg=BG, fg=SLATE,
-                 font=(FONT, int(9 * k))).pack(pady=(int(10 * k), int(44 * k)))
+    def sizeHint(self):                 # room for its labels (QPushButton only counts its own text)
+        return self.layout().sizeHint()
 
-        tiles = tk.Frame(page, bg=BG)
-        tiles.pack()
-        self.wifi = self.tile(tiles, "wifi.png", "Connect to Wi-Fi", "wifi",
-                              "Connect to Wi-Fi", "/usr/bin/nmtui")
-        self.install = self.tile(tiles, "install.png", "Install kirkus", "install",
-                                 "Install kirkus",
-                                 "/root/install.sh; echo; read -rp 'Press Enter to close this window. '")
-        self.install["sub"].config(text="Asks before changing anything")
+    def minimumSizeHint(self):
+        return self.layout().minimumSize()
 
-        bar = tk.Frame(root, bg=BG)
-        bar.place(relx=0.5, rely=0.94, anchor="center")
-        for text, cmd in (("Restart", ["systemctl", "reboot"]),
-                          ("Power off", ["systemctl", "poweroff"]),
-                          ("Text console", None)):
-            b = tk.Label(bar, text=text, bg=BG, fg=SLATE, font=(FONT, int(10 * k)),
-                         cursor="hand2", padx=int(14 * k))
-            b.pack(side="left")
-            b.bind("<Enter>", lambda e, b=b: b.config(fg=CREAM))
-            b.bind("<Leave>", lambda e, b=b: b.config(fg=SLATE))
-            b.bind("<Button-1>", lambda e, c=cmd: subprocess.Popen(c) if c else root.destroy())
 
-        self.refresh()
+class StartScreen(QWidget):
+    TERM_BG, TERM_FG, TERM_CURSOR = "#1f2025", "#f3efe6", "#f2a93b"
 
-    def tile(self, parent, icon, label, key, title, command):
-        k = self.k
-        f = tk.Frame(parent, bg=TILE, cursor="hand2", width=int(260 * k), height=int(220 * k))
-        f.pack(side="left", padx=int(16 * k))
-        f.pack_propagate(False)
-        img = tk.PhotoImage(file=os.path.join(HERE, icon))
-        icon_l = tk.Label(f, image=img, bg=TILE)
-        icon_l.image = img
-        icon_l.pack(pady=(int(30 * k), int(10 * k)))
-        name = tk.Label(f, text=label, bg=TILE, fg=CREAM, font=(FONT, int(14 * k), "bold"))
-        name.pack()
-        sub = tk.Label(f, text="", bg=TILE, fg=SLATE, font=(FONT, int(9 * k)),
-                       wraplength=int(230 * k), justify="center")
-        sub.pack(pady=(int(6 * k), 0))
-        parts = (f, icon_l, name, sub)
+    def __init__(self, scheme, icons):
+        super().__init__()
+        self.scheme, self.icons, self.procs, self.net = scheme, icons, {}, None
+        self.setWindowTitle("kirkus")
+        self.setBackgroundRole(Role.Base)           # Ink, like every kirkus screen
+        self.setAutoFillBackground(True)
 
-        def paint(colour):
-            for w in parts:
-                w.config(bg=colour)
+        page = QVBoxLayout(self)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.setSpacing(0)
+        page.addStretch(3)
 
-        def click(_e):
-            p = self.procs.get(key)
-            if p and p.poll() is None:
-                return                                     # its window is already open
-            self.procs[key] = terminal(title, command)
-            self.refresh()
+        logo = QLabel()
+        logo.setPixmap(QIcon(os.path.join(HERE, "wordmark.svg")).pixmap(QSize(400, 72)))
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        page.addWidget(logo)
+        page.addSpacing(10)
+        live = QLabel(f"Live USB · {version()}".rstrip(" ·"))
+        live.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        live.setForegroundRole(Role.PlaceholderText)
+        page.addWidget(live)
+        page.addSpacing(44)
 
-        for w in parts:
-            w.bind("<Enter>", lambda e: paint(TILE_HOVER))
-            w.bind("<Leave>", lambda e: paint(TILE))
-            w.bind("<Button-1>", click)
-        return {"frame": f, "name": name, "sub": sub, "key": key, "label": label}
+        self.actions = {}
+        cards = QHBoxLayout()
+        cards.setSpacing(24)
+        cards.addStretch()
+        for key, icon, title, command in (
+                ("wifi", "network-wireless", "Connect to Wi-Fi", "/usr/bin/nmtui"),
+                ("install", "install", "Install kirkus",
+                 "/root/install.sh; echo; read -rp 'Press Enter to close this window. '")):
+            card = ActionButton(icons, scheme, icon, title)
+            card.setFixedWidth(272)
+            card.clicked.connect(lambda _=False, k=key, t=title, c=command: self.open(k, t, c))
+            cards.addWidget(card)
+            self.actions[key] = card
+        cards.addStretch()
+        page.addLayout(cards)
+        page.addStretch(4)
+        page.addWidget(self.footer())
 
-    def refresh(self):
-        net = network()
-        if net is None:
-            self.wifi["sub"].config(text="Not connected yet", fg=AMBER)
-        elif net[0] == "wifi":
-            self.wifi["sub"].config(text=f"Connected to {net[1]}", fg=GREEN)
+        self.timer = QTimer(self, interval=2000, timeout=self.check_network)
+        self.timer.start()
+        self.check_network()
+        self.update_actions()
+
+    # ---- the bottom row ----
+    def footer(self):
+        bar = QWidget()
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(16, 8, 16, 16)
+        row.setSpacing(4)
+        row.addStretch()
+        for label, icon, slot in (("Restart", "system-reboot", self.restart),
+                                  ("Shut Down", "system-shutdown", self.shut_down),
+                                  ("Text Console", "utilities-terminal-symbolic", self.text_console)):
+            b = QToolButton()
+            b.setText(label)
+            b.setIcon(self.icons.get(icon, 22))
+            b.setIconSize(QSize(22, 22))
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            b.setAutoRaise(True)
+            b.clicked.connect(slot)
+            row.addWidget(b)
+        row.addStretch()
+        return bar
+
+    # ---- what's going on ----
+    def running(self, key):
+        p = self.procs.get(key)
+        return p is not None and p.state() != QProcess.ProcessState.NotRunning
+
+    def check_network(self):
+        p = QProcess(self)
+        p.finished.connect(lambda *_: self.network_checked(p))
+        p.errorOccurred.connect(lambda *_: self.network_checked(p))
+        p.start("nmcli", ["-t", "-f", "TYPE,STATE,CONNECTION", "device"])
+
+    def network_checked(self, p):
+        if p.property("done"):
+            return
+        p.setProperty("done", True)
+        out = bytes(p.readAllStandardOutput()).decode(errors="replace")
+        p.deleteLater()
+        self.net = None
+        for line in out.splitlines():
+            parts = line.split(":", 2)
+            if len(parts) == 3 and parts[1] == "connected" and parts[0] in ("wifi", "ethernet"):
+                self.net = (parts[0], parts[2].replace("\\:", ":"))
+                break
+        self.update_actions()
+
+    def update_actions(self):
+        for key, card in self.actions.items():
+            card.setEnabled(not self.running(key))     # greyed out while its window is open
+        wifi, install = self.actions["wifi"].status, self.actions["install"].status
+        if self.running("wifi"):
+            wifi.set("Already open")
+        elif self.net is None:
+            wifi.set("Not connected yet", "network-wireless-disconnected", "ForegroundNeutral")
+        elif self.net[0] == "wifi":
+            wifi.set(f"Connected to {self.net[1]}", "network-wireless-connected-100", "ForegroundPositive")
         else:
-            self.wifi["sub"].config(text="Connected by cable", fg=GREEN)
-        for t in (self.wifi, self.install):
-            p = self.procs.get(t["key"])
-            busy = p is not None and p.poll() is None
-            t["name"].config(text=t["label"] + ("  (open)" if busy else ""))
-        self.root.after(2000, self.refresh)
+            wifi.set("Connected by cable", "network-wired-activated", "ForegroundPositive")
+        install.set("Already open" if self.running("install") else "Asks before changing anything")
+
+    # ---- doing things ----
+    def open(self, key, title, command):
+        if self.running(key):
+            return
+        p = QProcess(self)
+        p.finished.connect(self.update_actions)
+        p.start("xterm", ["-title", title, "-geometry", "100x32", "-fa", "Noto Sans Mono", "-fs", "12",
+                          "-bg", self.TERM_BG, "-fg", self.TERM_FG, "-cr", self.TERM_CURSOR, "-bc",
+                          "-e", "bash", "-c", command])
+        self.procs[key] = p
+        self.update_actions()
+
+    def installer_ok_to_stop(self, title, button, consequence):
+        """If the installer's window is open, asks first: this would stop it halfway."""
+        if not self.running("install"):
+            return True
+        box = QMessageBox(QMessageBox.Icon.Warning, title, "The installer is still open.",
+                          QMessageBox.StandardButton.Cancel, self)
+        box.setInformativeText(consequence)
+        go = box.addButton(button, QMessageBox.ButtonRole.DestructiveRole)
+        box.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        return box.clickedButton() is go
+
+    def restart(self):
+        if self.installer_ok_to_stop("Restart", "Restart",
+                                     "Restarting now would stop an installation halfway."):
+            QProcess.startDetached("systemctl", ["reboot"])
+
+    def shut_down(self):
+        if self.installer_ok_to_stop("Shut Down", "Shut Down",
+                                     "Shutting down now would stop an installation halfway."):
+            QProcess.startDetached("systemctl", ["poweroff"])
+
+    def text_console(self):
+        if self.installer_ok_to_stop("Text Console", "Go to Text Console",
+                                     "Going to the text console closes the installer's window, "
+                                     "which would stop an installation halfway."):
+            QApplication.quit()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("kirkus-start")
+    app.setStyle("Breeze" if "breeze" in [k.lower() for k in QStyleFactory.keys()] else "Fusion")
+    scheme = Scheme()
+    palette = scheme.palette()
+    if palette is not None:
+        app.setPalette(palette)
+    app.setFont(QFont("Noto Sans", 10))
+    if "/usr/share/icons" not in QIcon.themeSearchPaths():
+        QIcon.setThemeSearchPaths(QIcon.themeSearchPaths() + ["/usr/share/icons"])
+    QIcon.setThemeName("breeze-dark")
+    icons = Icons(scheme, app.palette())
+
+    w = StartScreen(scheme, icons)
+    w.setWindowFlags(Qt.WindowType.FramelessWindowHint)
+    w.setGeometry(app.primaryScreen().virtualGeometry())
+    w.winId()
+    # an X "desktop" window, like Tk's "-type desktop": Openbox keeps it under the terminal
+    # windows and leaves it out of Alt+Tab
+    w.windowHandle().setProperty("_q_xcb_wm_window_type", 0x2)
+    w.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnBottomHint)
+    w.show()
+    return app.exec()
 
 
 if __name__ == "__main__":
-    root = tk.Tk()
-    Launcher(root)
-    root.mainloop()
+    sys.exit(main())
