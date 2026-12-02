@@ -10,6 +10,7 @@ install and use kirkus, see the [README](README.md).
 | `build.sh` | builds the ISO on Arch |
 | `build-docker.sh` | builds the ISO on any other OS, in a container |
 | `apply-to-installed.sh` | updates an existing install to the current project |
+| `arch-date` | the day of Arch Linux packages this version of kirkus uses (see "The Arch date") |
 | `UPDATING.md` | how to keep an installed system up to date |
 | `DEVELOPMENT.md` | this file |
 | `CLAUDE.md` | project notes that Claude Code reads automatically |
@@ -39,29 +40,99 @@ or `git pull` in an existing copy), then run from its folder:
 
     sudo ./apply-to-installed.sh
 
-It installs the same files and settings as the installer (branding, splash screens, login screen,
-About page, update hooks, hardware support) without reinstalling. On Btrfs it takes a snapshot before
-rebuilding the boot image. It never touches the EFI partition or reinstalls GRUB, so the way the
-computer boots stays as it is, and it's safe to run more than once. The version it records is today's
-date; set `KIRK_VERSION=26.11.18` to choose it.
+It takes a snapshot first (Btrfs), points pacman at the project's Arch date and brings every package
+to it (see "The Arch date"), then installs the same files and settings as the installer (branding,
+splash screens, login screen, About page, updates, hardware support) without reinstalling. It never
+touches the EFI partition or reinstalls GRUB, so the way the computer boots stays as it is, and it's
+safe to run more than once. The version it records is today's date; set `KIRK_VERSION=26.11.18` to
+choose it. `KIRK_ALLOW_DOWNGRADE=yes` also takes packages newer than the Arch date back to it.
 
 `sudo kirk-update --main` does the same with the newest commit on GitHub's main branch, without a
 local copy. It records today's date as the version (never lower than what's installed) and the
 commit in `/etc/kirk-release` as `SOURCE=main <commit>`; release updates record
-`SOURCE=release <tag>`. Later releases still install once they're newer.
+`SOURCE=release <tag>`. Later releases still install once they're newer. `/etc/kirk-release` also
+records `ARCH_DATE`.
 
 ## How updates work
 
-- **Weekly updates:** `kirk-auto-update.timer` runs `kirk-auto-update --auto` 20 minutes after boot
-  and every 6 hours. It updates only when 7 days have passed since the last "full system upgrade" in
-  `/var/log/pacman.log`, on mains power, not metered, and when no Arch news is newer than that
-  upgrade. Then `pacman -Sy archlinux-keyring` and `pacman -Su`, then `flatpak update`. Settings:
-  `AUTO_SYSTEM_UPDATE` in `/etc/kirk-update.conf`.
-- **kirkus releases:** the pacman hook `zz-kirk-update.hook` starts `kirk-update.service` after any
-  upgrade. It waits for pacman to finish, follows `github.com/<repo>/releases/latest`, and applies the
-  release with its own `apply-to-installed.sh` if it's newer (compared with `sort -V`). Settings:
-  `AUTO_UPDATE` and `REPO` in `/etc/kirk-update.conf`. Updates never overwrite that file.
-- Notifications come from `kirk-notify`, which sends to every logged-in Plasma session.
+A kirkus version is two things: kirkus's own files (this project) and the Arch Linux packages of one
+day, named in `arch-date`. pacman on every kirkus computer points at the Arch Linux Archive's copy of
+that day (`/etc/pacman.d/mirrorlist`, written by `kirk-mirrorlist`), so its packages only change when
+it moves to another kirkus version. `pacman -Syu` alone finds nothing new, and `pacman -S` installs
+from the same day, so it can't cause a partial upgrade.
+
+- **`kirk-update`** does every update, as root: the newest kirkus version (downloaded from GitHub and
+  applied with its own `apply-to-installed.sh`, which moves the packages to its day), then the
+  Flatpak apps. `--goto VERSION` switches to any released version, packages included (`pacman -Syuu`
+  when going back); `--main` installs the main branch; `--check`, `--newest` and `--status` only
+  report. It takes a Timeshift snapshot first on Btrfs, blocks shutdown and sleep while pacman runs
+  (`systemd-inhibit`), and runs one at a time (a lock in `/run/kirkus`). It writes:
+  - `/run/kirkus/status`: progress as KEY=value lines, which System Update shows
+  - `/run/kirkus/update.log`: the output (also in the journal)
+  - `/run/kirkus/restart-needed`, gone at the next start
+  - `/var/log/kirkus/history`: a line per update (format in `kirk-update`). It's in `/var/log` so
+    that restoring a snapshot doesn't rewind it; the installer writes the first line.
+- **Going back:** automatic updates never install a version the computer went back from, with
+  `--goto` or by restoring a snapshot (the computer is then on an older version than the history's
+  last line). They wait for the next version; `kirk-update --goto` installs it anyway.
+- **Automatic updates:** `kirk-auto-update.timer` runs `kirk-auto-update --auto` 20 minutes after boot
+  and every 6 hours; the pacman hook `zz-kirk-update.hook` runs it too (as `kirk-update.service`).
+  `AUTO_SYSTEM_UPDATE` in `/etc/kirk-update.conf` decides: `yes` installs a new kirkus version once
+  it's out and updates the apps once 7 days have passed since the last update, both only on mains
+  power and not on a metered connection; `notify` only sends a notification, once per version; `no`
+  does neither. The older `AUTO_UPDATE=no` counts as `notify`. Updates never overwrite that file.
+- **System Update** is the window for all of it (see below). Notifications come from `kirk-notify`,
+  which sends to every logged-in Plasma session.
+- Going back can bring an earlier Firefox, which would then refuse the profile ("You've launched an
+  older version of Firefox"). `/etc/xdg/plasma-workspace/env/kirkus-firefox.sh` sets
+  `MOZ_ALLOW_DOWNGRADE=1` at login, as Fedora does for its rollbacks.
+
+## The Arch date
+
+`arch-date` names the day of Arch Linux packages this version of kirkus uses. The ISO is built from
+that day (`build.sh` points the profile's pacman.conf at it and stops reflector replacing the live
+system's mirrorlist), the installer installs from it, and `apply-to-installed.sh` moves installed
+computers to it.
+
+Moving to newer packages:
+
+1. Read [Arch's news](https://archlinux.org/news/) since the current date. kirkus computers no longer
+   see it, so any manual step it asks for is kirkus's job now: do it in `apply-to-installed.sh`, or
+   stay on an earlier day.
+2. Change the date in `arch-date` to yesterday or earlier, and push to main.
+3. Try it on a kirkus computer: `sudo kirk-update --main`. Use it for a day or two.
+4. Publish a release (the Build ISO workflow). Computers with automatic updates install it within a
+   few hours, once they're plugged in.
+
+Keep the date recent, a week or two behind Arch at most: kirkus computers only get security fixes
+when it moves, and an old day's keyring can hold packagers' keys that have expired since, which pacman
+refuses. If a published date turns out bad, publish a newer version with an earlier date: computers
+then take their packages back to it.
+
+The archive is `archive.archlinux.org`: one server run by Arch, not their mirror network. Its address
+is only in `kirk-mirrorlist`, so moving to a mirror of the archive, or a copy of our own, is a
+one-line change.
+
+## System Update
+
+`kirk-system-update` (PyQt6) is System Settings → System Update (`kirkus-auto-update.desktop`). It
+shows the version, its Arch date and when it was last updated; a card with the current state
+(checking, up to date, a new version with What's New, running with progress, finished, didn't finish,
+skipped because the computer went back from it); the automatic update setting; Go Back (to the version
+before, from the history, if it names an Arch day), Other Versions and Snapshots (Timeshift, on
+Btrfs); and the update history.
+
+- It runs as the user. It reads `kirk-update --status`, `/run/kirkus` and the history, and asks
+  GitHub's API for the releases and raw.githubusercontent.com for each one's `arch-date`.
+- Changes go through pkexec: `org.kirkus.update` for `kirk-update --start [--goto VERSION]`, which
+  starts `kirk-update-now.service` or `kirk-update-goto@VERSION.service`, so closing the window never
+  stops an update; `org.kirkus.auto-update` for `kirk-auto-update on|notify|off`.
+- It looks and behaves like KDE's own settings windows: the setting changes on Apply, with Help,
+  Defaults, Reset, OK, Apply and Cancel along the bottom, and asks before closing with an unapplied
+  change. See "GUI apps" in CLAUDE.md.
+- Without PyQt6 it opens `kirk-auto-update-settings`, the setting alone, with kdialog.
+- What's New shows each release's notes up to the line `<!-- end of notes -->`, which the Build ISO
+  workflow puts above the install instructions.
 
 ## The installer
 
@@ -159,9 +230,11 @@ welcome message, System Settings → About this System, fastfetch, the login ban
 - `build.sh` uses the date you build the ISO, and the installer passes it on in `/etc/kirk-release`.
   `apply-to-installed.sh` uses the date you run it. Override either with `KIRK_VERSION=26.11.18`.
 - **Publishing a release:** tag it with the version exactly, e.g. `26.11.18` or `26.11.18.1` (no `v`
-  in front), and publish it on GitHub. Installed systems pick up the newest published release
-  automatically after their next `pacman -Syu`. Drafts and pre-releases aren't picked up, so you can
-  test one first.
+  in front), and publish it on GitHub (the Build ISO workflow does both). Installed systems with
+  automatic updates install the newest published release within a few hours, Arch date included.
+  Drafts and pre-releases aren't picked up, so you can test one first.
+- **Release notes** are what people see under What's New in System Update, so write them for users.
+  The workflow adds the Arch date and the install instructions below them.
 - os-release gets `NAME="kirkus"`, `PRETTY_NAME="kirkus 26.11.18"`, `VERSION` and
   `VERSION_ID`. pacman resets os-release whenever the `filesystem` package updates, so a hook
   rebuilds it from `/etc/kirk-release`.
@@ -184,8 +257,9 @@ Btrfs mode with daily and weekly snapshots of `@`. Your `/home` is **not** inclu
 that in Timeshift → Settings → Users.
 
 - A baseline "Fresh install" snapshot is made on first boot.
-- A snapshot is taken before upgrades of the kernel, systemd, GRUB, mesa, Plasma and the Wi-Fi driver
-  (at most one every 2 hours).
+- A snapshot is taken before every kirkus update and going back (`kirk-update`), and before upgrades
+  of the kernel, systemd, GRUB, mesa, Plasma and the Wi-Fi driver made any other way (at most one every
+  2 hours). They're tagged daily, so Timeshift keeps the newest 5.
 - `grub-btrfs` adds a snapshots submenu to GRUB. Boot any snapshot read-only to test it, then restore
   it for real from Timeshift.
 - `sudo timeshift --list`, `sudo timeshift --create`, or the Timeshift app.

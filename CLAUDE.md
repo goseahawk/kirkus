@@ -30,8 +30,19 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
 
 - **Versions** are `YY.MM.DD`, or `YY.MM.DD.N` for later builds the same day. Release tags are the
   bare version (no `v`). `kirk-update` compares versions with `sort -V`.
-- **Published releases go to every installed system automatically** (after its next `pacman -Syu`).
-  Test with a draft release or "Just build" in the Build ISO workflow first.
+- **Published releases go to every installed system automatically** (within hours, Arch date
+  included). Test with `sudo kirk-update --main` on the owner's Mac, and a draft release or "Just
+  build" in the Build ISO workflow for the ISO, first.
+- **The Arch date** (`arch-date`) is the day of Arch packages a kirkus version uses; the ISO, the
+  installer and every update follow it, and pacman on installed systems only sees that day. Before
+  moving it, read Arch's news since the current date: kirkus computers no longer see it, so manual
+  steps go in `apply-to-installed.sh`. Use yesterday or earlier and keep it within a week or two of
+  Arch (security fixes wait for it). A bad date is taken back by publishing a newer version with an
+  earlier date. The archive's address is only in `kirk-mirrorlist`.
+- **`kirk-update` does every update** (one at a time, progress in `/run/kirkus`, a line per update in
+  `/var/log/kirkus/history`); other scripts don't run `pacman -Syu`. After going back, an older
+  `kirk-update` reads what newer ones wrote, so only ever add to the history format and the
+  `kirk-update --status` keys.
 - `apply-to-installed.sh` copies the whole `overlay/installed` tree (files in its `KEEP` list, like
   `/etc/kirk-update.conf`, are only installed when missing). It has no migration code for old names;
   keep it that way.
@@ -40,6 +51,22 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
 - System Settings entries are `.desktop` files in
   `overlay/installed/usr/share/plasma/systemsettings/externalmodules/` (plus a copy in
   `usr/share/applications/`). Discover's "Software Update" page is hidden in `/etc/xdg/kdeglobals`.
+
+## GUI apps
+
+The owner wants every custom window to look like KDE made it, to fit with Plasma:
+
+- Simple choices and messages: kdialog. Anything bigger: PyQt6 with Qt Widgets, which picks up Breeze
+  and the colour scheme through KDE's platform theme. No stylesheets or hand-picked colours; a colour
+  KDE names (positive, negative...) comes from kdeglobals, as `kirk-system-update` reads it.
+- Settings windows work like KDE's: changes take effect on Apply, with Help, Defaults and Reset on the
+  left and OK, Apply and Cancel on the right (a QDialogButtonBox with those standard buttons gets KDE's
+  order and icons), and closing with an unapplied change asks. Actions (Update Now) act at once.
+- KDE's HIG: forms with right-aligned labels, title case for buttons, headings and window titles,
+  sentence case for labels and options, "…" on buttons that open a dialog, Breeze icon names,
+  KMessageWidget-style inline messages.
+- Check the look in the Plasma chroot (see Testing) and show screenshots. The live USB's start screen
+  is still Tk (it doesn't run Plasma).
 
 ## Branding
 
@@ -89,6 +116,11 @@ There's no way to boot kirkus from here, so:
   install `plasma-desktop kwin-x11 xvfb`, run `kwin_x11` and `plasmashell` on Xvfb as a test user
   with `XDG_CONFIG_DIRS=$HOME/.config/kdedefaults:/etc/xdg` (as startplasma sets it), and screenshot
   with `import -window root`. Still say it was Ubuntu's Plasma under X11, not kirkus on hardware.
+- Python windows: logic offscreen (`QT_QPA_PLATFORM=offscreen`, PyQt6 from pip), with `KIRK_TEST_*`
+  variables pointing the window at a fake system and a fake GitHub; the real look in that chroot with
+  `python3-pyqt6`, `QT_QPA_PLATFORMTHEME=kde`, KWin, and kirkus's kdeglobals, colour schemes and icons
+  copied in. `kirk-update` and `kirk-auto-update` take `KIRK_TEST_ROOT` and `KIRK_TEST_BIN` the same
+  way.
 
 Not yet confirmed on real hardware: tap to click and the first-login
-touchpad question, and weekly automatic updates.
+touchpad question, and the update system (the Arch date, `kirk-update`, System Update, going back).

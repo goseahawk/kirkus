@@ -1,87 +1,85 @@
 # Keeping kirkus up to date
 
-**You don't have to do anything.** Once a week kirkus updates itself: the system, your apps from
-Discover, and kirkus's own features and look. When it's done, a notification tells you, and whether
-you need to restart.
+**You don't have to do anything.** kirkus keeps itself up to date: new versions of kirkus install by
+themselves, and your apps from Discover update once a week. A notification tells you when it's done,
+and whether you need to restart.
 
-## What happens each week
+Everything about updates is in one place: System Settings → **System Update**.
+
+## How kirkus updates
+
+Each version of kirkus comes with the system software it was tested with: the Linux kernel, Plasma,
+Firefox, drivers and the rest (Arch Linux's packages as they were on one day). Your computer only gets
+new system software when a new version of kirkus comes out, after it has been tried first. System
+Update shows which version you have and what's in the next one.
 
 - kirkus waits until you're **plugged in** and **not on a metered connection** (like a phone
   hotspot), so it won't drain your battery or your data. If you're offline, it tries again later.
 - With the default Btrfs filesystem, it takes a **snapshot** first, so you can go back if something
   goes wrong (see "If an update breaks something").
-- It updates the system, then your Flatpak apps (the apps you install from Discover). New versions of
-  kirkus itself follow right after.
-- If you updated by hand recently, it waits until a full week has passed since then.
-
-## When kirkus asks you to update yourself
-
-Now and then an Arch Linux update needs a small manual step, and Arch announces it on its news page.
-When that happens, kirkus doesn't update on its own. Instead you get a notification saying updates
-are waiting for you. Then:
-
-1. Read the newest posts at [archlinux.org/news](https://archlinux.org/news/). Most only matter if you
-   use the software they mention.
-2. Follow any steps the post gives you.
-3. Open **Konsole** and run `sudo pacman -Syu` (see "Updating right now"). After that, weekly updates
-   carry on by themselves.
+- Your computer won't switch off or go to sleep while system software is being installed.
 
 ## Updating right now
 
-**Everything:** open **Konsole** (from the app menu) and run:
+Open System Settings → **System Update** and click **Update Now**. It updates kirkus, the system
+software and your apps from Discover. You can keep working, or close the window: the update carries
+on, and a notification tells you when it's done.
 
-    sudo pacman -Syu
-
-Enter your password, read the list of updates it shows, and type `Y` to go ahead. New versions of
-kirkus itself are checked for automatically once it finishes.
-
-- If the list includes `linux`, `systemd` or Plasma, **restart** when it finishes.
+- If it asks you to **restart** when it finishes, click **Restart Now**.
 - It can pause for a minute on a step called `dkms`. That's a Wi-Fi driver being rebuilt for the new
   system version. Let it finish.
-- **Always update everything at once** with `sudo pacman -Syu`. Installing a single updated package
-  on its own can break other programs on Arch.
+- **What's New** shows what changed in the new version. **Update history** (under the version)
+  lists every update so far.
 
-**Just your apps:** open System Settings → **Flatpak Update** (or Discover → **Updates**), then
-click **Update All**. Discover handles apps only; system updates aren't shown there.
+In Konsole, `sudo kirk-update` does the same. `sudo pacman -Syu` on its own won't find anything new,
+because kirkus decides which system software your computer uses.
 
-**Just kirkus itself:** run `sudo kirk-update`.
+**Just your apps:** System Settings → **Flatpak Update** (or Discover → **Updates**), then click
+**Update All**.
 
-## Turning automatic updates off
+## Automatic updates
 
-Open System Settings → **System Update** and choose "Don't update automatically". You'll be asked for
-your password. Turn it back on the same way.
+In System Update, choose one, then click **Apply**:
 
-With automatic updates off, run `sudo pacman -Syu` yourself about once a week. Arch changes quickly,
-and updating rarely makes each update bigger and more likely to need attention.
-
-New versions of kirkus itself still arrive after each `sudo pacman -Syu`. To stop that too, open
-`/etc/kirk-update.conf` as administrator (for example `sudo nano /etc/kirk-update.conf`) and change
-`AUTO_UPDATE=yes` to `AUTO_UPDATE=no`.
+- **Update automatically (recommended):** new versions of kirkus install once they're out, and your
+  apps update once a week.
+- **Just tell me when an update is ready:** you get a notification, and you install it from System
+  Update when it suits you.
+- **Don't check for updates:** nothing happens by itself. Open System Update now and then and click
+  **Update Now**.
 
 ## If an update breaks something
 
-With the default Btrfs filesystem, you can go back to how things were before the update:
+**Go back to the version you had before.** Open System Update and click **Go Back to kirkus …**, then
+restart when it's done. Your files, settings and apps from Discover stay as they are. kirkus then
+won't install the version you went back from by itself; it waits for the next one. To pick another
+version, click **Other Versions…**.
+
+**If your computer doesn't start properly,** start it from a snapshot instead (with the default
+Btrfs filesystem):
 
 1. Restart, and tap **Esc** while the kirkus logo is on screen to show the boot menu.
-2. Choose the **snapshots** entry, then the snapshot from just before the update. Your computer
-   starts as it was then. Changes you make while it's running are temporary.
-3. If everything works, open the **Timeshift** app, select that snapshot and click **Restore** to
-   make it permanent. Then restart.
+2. Choose the **snapshots** entry, then the snapshot from just before the update. Your computer starts
+   as it was then. Changes you make while it's running are temporary.
+3. If everything works, open the **Timeshift** app (or **Snapshots…** in System Update), select that
+   snapshot and click **Restore** to make it permanent. Then restart.
+
+kirkus notices when you've gone back this way too, and waits for the next version.
 
 ## Which version do I have?
 
-System Settings → **About this System** shows it, for example *kirkus 26.11.18*. Versions are the date
-they were made, so a higher number is newer.
+System Update shows it at the top, for example *kirkus 26.12.05*, with the date of its system
+software. So does System Settings → **About this System**. Versions are the date they were made, so a
+higher number is newer.
 
 ## Commands, for the curious
 
 | Command | What it does |
 |---|---|
-| `kirk-auto-update status` | whether weekly updates are on, and when you last updated |
-| `sudo kirk-auto-update now` | run the weekly update right now |
-| `sudo kirk-auto-update off` / `on` | the same as the System Update switch |
-| `sudo kirk-update --check` | is there a newer version of kirkus? |
-| `sudo kirk-update` | install it |
+| `sudo kirk-update` | update now: kirkus, the system software and your apps |
+| `kirk-update --check` | is there a newer version of kirkus? |
+| `sudo kirk-update --goto 26.11.28` | switch to that version of kirkus, system software included |
 | `sudo kirk-update --main` | install the very newest kirkus changes, even ones not released yet |
-| `journalctl -u kirk-auto-update` | what the weekly updates did |
-| `journalctl -u kirk-update` | what the kirkus updates did |
+| `kirk-auto-update status` | the automatic update setting, and when you last updated |
+| `sudo kirk-auto-update on` / `notify` / `off` | the same as the choice in System Update |
+| `journalctl -u kirk-update-now -u kirk-auto-update` | what the updates did |

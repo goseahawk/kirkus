@@ -70,6 +70,21 @@ install -Dm644 "$HERE/overlay/hardware/broadcom-wl/etc/modprobe.d/broadcom-wl.co
 ln -sf /etc/systemd/system/kirk-live-wifi.service \
   "$P/airootfs/etc/systemd/system/multi-user.target.wants/kirk-live-wifi.service"
 
+# ---- Arch packages: Arch as it was on the day this version names (arch-date) ----
+# The ISO is built from that day's packages, and the live system installs from it too, so a new
+# install matches every other computer on this version. See DEVELOPMENT.md, "The Arch date".
+MIRRORLIST="$HERE/overlay/installed/usr/local/bin/kirk-mirrorlist"
+ARCH_DATE=$(sh "$MIRRORLIST" --read "$HERE/arch-date")
+echo "Arch packages from $ARCH_DATE"
+SERVER=$(sh "$MIRRORLIST" "$ARCH_DATE" | sed -n 's/^Server = //p')
+sed -i "s|^Include = /etc/pacman.d/mirrorlist$|Server = $SERVER|" "$P/pacman.conf"
+grep -qF "Server = $SERVER" "$P/pacman.conf" || { echo "Couldn't point the build at $ARCH_DATE in pacman.conf"; exit 1; }
+mkdir -p "$P/airootfs/etc/pacman.d"
+sh "$MIRRORLIST" "$ARCH_DATE" > "$P/airootfs/etc/pacman.d/mirrorlist"
+echo "$ARCH_DATE" > "$P/airootfs/etc/kirk-arch-date"
+# reflector would replace that list with today's mirrors at boot
+find "$P/airootfs/etc/systemd/system" -name 'reflector.service' -print -delete || true
+
 cat >> "$P/profiledef.sh" <<'PERMS'
 
 file_permissions+=(

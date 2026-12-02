@@ -4,12 +4,16 @@
 # Run it from the project folder on the installed system:
 #     sudo ./apply-to-installed.sh
 #
-# kirk-update runs it automatically for each new release (see UPDATING.md). The version it records
-# is today's date, or set KIRK_VERSION=26.11.18 to choose it.
+# kirk-update runs it for each new kirkus version (see UPDATING.md). The version it records is
+# today's date, or set KIRK_VERSION=26.11.18 to choose it.
 #
-# It installs the same files and settings as the installer: branding, boot splash, GRUB theme, login
-# screen, Plasma splash, About page, update hooks, firewall and hardware support. It never touches the EFI
-# partition or reinstalls GRUB, so the way your computer boots stays as it is. Safe to run again.
+# It brings the Arch packages to the day this version names (arch-date), then installs the same files
+# and settings as the installer: branding, boot splash, GRUB theme, login screen, Plasma splash, About
+# page, updates, firewall and hardware support. It never touches the EFI partition or reinstalls GRUB,
+# so the way your computer boots stays as it is. Safe to run again.
+#
+# KIRK_ALLOW_DOWNGRADE=yes also takes packages newer than that day back to it (kirk-update --goto,
+# going back to an earlier version). KIRK_SNAPSHOT_TAKEN=yes skips the snapshot (kirk-update takes one).
 set -euo pipefail
 [[ $EUID -eq 0 ]] || exec sudo KIRK_VERSION="${KIRK_VERSION:-}" "$0" "$@"
 
@@ -44,10 +48,25 @@ copy_tree() {
 eval "$(sh "$SRC"/usr/local/bin/kirk-detect)"
 echo "This computer: $(sh "$SRC"/usr/local/bin/kirk-detect --summary)"
 
+# --------------------------------------------------------------------------------------- snapshot
+# On Btrfs, a snapshot before anything changes, so this can be undone from the boot menu.
+if [[ ${KIRK_SNAPSHOT_TAKEN:-no} != yes && $(findmnt -no FSTYPE /) == btrfs && -f /etc/timeshift/timeshift.json ]] \
+   && command -v timeshift >/dev/null; then
+  if timeshift --create --comments "Before kirkus $VERSION" --tags D --scripted >/dev/null 2>&1; then
+    echo "Timeshift snapshot taken."
+    touch /var/lib/kirk-last-presnapshot    # so the pacman hook doesn't take another
+  else
+    echo "(snapshot skipped)"
+  fi
+fi
+
 # ---------------------------------------------------------------------------------------- packages
-echo "== packages =="
+# This version uses the Arch Linux packages of one day (arch-date). Point pacman there, then bring the
+# whole system to that day, adding anything kirkus needs that's missing.
+ARCH_DATE=$(sh "$SRC/usr/local/bin/kirk-mirrorlist" --read "$HERE/arch-date")
+echo "== packages: Arch Linux as of $ARCH_DATE =="
 PKGS=(kinfocenter fastfetch discover flatpak kdialog xf86-input-libinput plymouth power-profiles-daemon
-      zram-generator ufw plasma-firewall)
+      zram-generator ufw plasma-firewall python-pyqt6)
 case $KIRK_CPU in
   intel) PKGS+=(intel-ucode thermald) ;;
   amd)   PKGS+=(amd-ucode) ;;
@@ -55,7 +74,35 @@ esac
 [[ $KIRK_GPU_INTEL == yes ]] && PKGS+=(vulkan-intel intel-media-driver)
 [[ $KIRK_GPU_AMD == yes ]] && PKGS+=(vulkan-radeon)
 [[ $KIRK_BROADCOM_WL == yes ]] && PKGS+=(broadcom-wl-dkms)
-pacman -S --needed --noconfirm "${PKGS[@]}"
+# Only the missing ones: "pacman -S" on an installed package would take it back to that day on its own.
+MISSING=()
+for p in "${PKGS[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || MISSING+=("$p"); done
+
+ML=/etc/pacman.d/mirrorlist
+PREV_ML=$(mktemp)
+cp "$ML" "$PREV_ML" 2>/dev/null || true
+sh "$SRC/usr/local/bin/kirk-mirrorlist" "$ARCH_DATE" > "$ML.kirkus-new"
+mv "$ML.kirkus-new" "$ML"
+pkgs_ok=yes
+if [[ ${KIRK_ALLOW_DOWNGRADE:-no} == yes ]]; then
+  pacman -Syuu --noconfirm "${MISSING[@]}" || pkgs_ok=no
+elif pacman -Sy --noconfirm; then
+  # The keyring first, so packages signed by newer keys install. Only ever forwards.
+  if pacman -Qqu archlinux-keyring >/dev/null 2>&1; then
+    pacman -S --noconfirm archlinux-keyring || pkgs_ok=no
+  fi
+  [[ $pkgs_ok == yes ]] && { pacman -Su --noconfirm "${MISSING[@]}" || pkgs_ok=no; }
+else
+  pkgs_ok=no
+fi
+if [[ $pkgs_ok != yes ]]; then
+  echo "Updating the packages failed. Putting the previous package source back; nothing else was changed."
+  [[ -s $PREV_ML ]] && cp "$PREV_ML" "$ML"
+  pacman -Sy --noconfirm >/dev/null 2>&1 || true
+  rm -f "$PREV_ML"
+  exit 1
+fi
+rm -f "$PREV_ML"
 
 # ------------------------------------------------------------------------------------------- files
 echo "== kirkus files =="
@@ -76,6 +123,7 @@ set_release_key() {
   else echo "$1=$2" >> /etc/kirk-release; fi
 }
 set_release_key VERSION "$VERSION"
+set_release_key ARCH_DATE "$ARCH_DATE"
 set_release_key HW_MAC "$KIRK_IS_MAC"
 set_release_key HW_BROADCOM_WL "$KIRK_BROADCOM_WL"
 /usr/local/bin/kirk-branding
@@ -111,13 +159,9 @@ fi
 
 # ------------------------------------------------------------------------------------- boot splash
 echo "== boot splash =="
-# Rebuilding the boot image on a system that boots fine today: snapshot first (Btrfs), keep a copy
-# of mkinitcpio.conf, and put it back automatically if the rebuild fails.
+# Rebuilding the boot image on a system that boots fine today (the snapshot at the top covers it):
+# keep a copy of mkinitcpio.conf, and put it back automatically if the rebuild fails.
 SPLASH_OK=no
-if [[ $(findmnt -no FSTYPE /) == btrfs && -f /etc/timeshift/timeshift.json ]] && command -v timeshift >/dev/null; then
-  timeshift --create --comments "kirkus $VERSION: before update" --scripted >/dev/null 2>&1 \
-    && echo "Timeshift snapshot taken." || echo "(snapshot skipped)"
-fi
 cp /etc/mkinitcpio.conf /etc/mkinitcpio.conf.kirkus-backup
 sed -i -E '/^HOOKS=/{/[( ]plymouth[ )]/!s/([( ])(udev|systemd)([ )])/\1\2 plymouth\3/}' /etc/mkinitcpio.conf
 if ! grep -qE '^HOOKS=.*[( ]plymouth[ )]' /etc/mkinitcpio.conf; then

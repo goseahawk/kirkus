@@ -7,9 +7,10 @@ those decisions for you, so you get a complete, good-looking KDE Plasma desktop 
 - **Easy to install.** A start screen and a guided installer that asks a few questions.
 - **Your hardware is set up for you.** Wi-Fi, graphics and CPU drivers, and Mac-specific fixes, are
   detected and installed automatically.
-- **Mistakes can be undone.** Snapshots are taken before risky updates, and you can start your
-  computer from one right from the boot menu.
-- **Updates take care of themselves.** Every week kirkus updates the system, your apps and itself.
+- **Mistakes can be undone.** Go back to the version you had before with one click, or start your
+  computer from a snapshot right from the boot menu.
+- **Updates take care of themselves.** Each kirkus version comes with system software it was tested
+  with, and installs by itself. Your apps update once a week.
 
 It's still Arch underneath, so nothing is hidden or locked down: pacman, the AUR and the
 [Arch wiki](https://wiki.archlinux.org/) all work as usual whenever you want to go further.
@@ -108,27 +109,33 @@ password you chose.
 
 ## Updates
 
-kirkus updates itself once a week: the system, your Flatpak apps and kirkus itself. It waits until
+kirkus keeps itself up to date. Each version of kirkus comes with the system software it was tested
+with, and new versions install by themselves; your Flatpak apps update once a week. It waits until
 you're plugged in and not on a metered connection, and a notification tells you when it's done and
 whether to restart.
 
-- **To turn this off:** System Settings → **System Update**.
-- **To update Flatpak apps right now:** System Settings → **Flatpak Update**, or Discover → Updates.
-- **To update the system right now:** open Konsole and run `sudo pacman -Syu`.
+Everything is in System Settings → **System Update**:
 
-If Arch announces something that needs your attention, kirkus doesn't update on its own. A
-notification asks you to read the news at [archlinux.org/news](https://archlinux.org/news/) and then
-run `sudo pacman -Syu` yourself.
+- **Update right now:** click **Update Now** (or run `sudo kirk-update` in Konsole). `sudo pacman -Syu`
+  on its own won't find anything new, because kirkus decides which system software you get.
+- **Automatic updates:** update automatically, just get a notification, or neither.
+- **Go back:** return to the version you had before, if an update caused a problem.
+- **Just your apps:** System Settings → **Flatpak Update**, or Discover → Updates.
 
 See [UPDATING.md](UPDATING.md) for the details.
 
 ## Undoing a bad update
 
-With the default Btrfs filesystem, kirkus keeps **snapshots** of the system: one right after
-installing, daily and weekly ones, and one just before any important update. They cover the system,
-not your personal files in your home folder (you can add those in Timeshift → Settings → Users).
+If something stops working after an update, open System Settings → **System Update** and click **Go
+Back to kirkus …**. Your computer gets the version it had before, with that version's system
+software; your files and apps stay as they are. kirkus then waits for the next version before
+updating by itself again.
 
-If something stops working after an update:
+With the default Btrfs filesystem, kirkus also keeps **snapshots** of the system: one right after
+installing, daily and weekly ones, and one just before each update. They cover the system, not your
+personal files in your home folder (you can add those in Timeshift → Settings → Users).
+
+If your computer doesn't start properly after an update:
 
 1. Restart, and tap **Esc** while the kirkus logo is on screen to show the boot menu.
 2. Choose the **snapshots** entry, then the snapshot from just before the update. Your computer starts

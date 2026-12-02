@@ -1,0 +1,11 @@
+[Unit]
+Description=Update kirkus now (started from System Update)
+Documentation=file:///usr/local/bin/kirk-update
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kirk-update
+TimeoutStartSec=3h
+Environment=HOME=/root

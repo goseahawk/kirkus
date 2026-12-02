@@ -29,6 +29,11 @@ set -euo pipefail
 VERSION=$(cat /etc/kirk-version 2>/dev/null || true)
 [[ $VERSION =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]] || VERSION=$(date +%y.%m.%d)
 BRAND="kirkus $VERSION"
+# The Arch packages this version uses: Arch as it was on this day (the project's arch-date, written
+# here by build.sh). The new system installs from that day and stays on it until a kirkus update.
+ARCH_DATE=$(cat /etc/kirk-arch-date 2>/dev/null || true)
+[[ $ARCH_DATE =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ARCH_DATE=""
+MIRRORLIST=/root/kirk-overlay/usr/local/bin/kirk-mirrorlist   # run with sh: archiso drops modes
 TOTAL=7
 ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 MIN_FREE_MIB=15360   # 15 GiB
@@ -85,6 +90,7 @@ EXTRA_PKGS=(
   kinfocenter fastfetch discover flatpak kdialog xf86-input-libinput
   plymouth
   ufw plasma-firewall
+  python-pyqt6
 )
 case $KIRK_CPU in
   intel) EXTRA_PKGS+=(intel-ucode thermald) ;;   # thermald is Intel-only
@@ -170,6 +176,13 @@ mount --mkdir "$ESP" /mnt/efi
 
 # ---------------------------------------------------------------- 3. base system
 step 3 "Installing the base system and KDE Plasma (this takes a while)"
+
+# Install from this version's day (the live system already points there; this makes sure nothing
+# replaced the list since it started).
+if [[ -n $ARCH_DATE ]]; then
+  sh "$MIRRORLIST" "$ARCH_DATE" > /etc/pacman.d/mirrorlist
+  echo "Arch packages from $ARCH_DATE"
+fi
 
 run_archinstall() {
   local cfg=/tmp/kirk-ai-cfg.json creds=/tmp/kirk-creds.json
@@ -277,6 +290,8 @@ fi
 rm -f /tmp/kirk-ai-cfg.json /tmp/kirk-creds.json
 installed_ok || die "No usable system was installed."
 [[ $KIRK_BROADCOM_WL == yes ]] && { arch-chroot /mnt dkms status || true; }   # did the wl module build?
+# The new system stays on the same day (archinstall and pacstrap may have written their own list).
+[[ -n $ARCH_DATE ]] && sh "$MIRRORLIST" "$ARCH_DATE" > /mnt/etc/pacman.d/mirrorlist
 
 # Timeshift restores replace the @ subvolume, so fstab must not pin a subvolume ID
 sed -i -E 's/,subvolid=[0-9]+//' /mnt/etc/fstab
@@ -291,6 +306,7 @@ chmod 755 /mnt/usr/local/bin/*
 chmod 755 /mnt/etc/grub.d/06_kirk_splash
 cat > /mnt/etc/kirk-release <<KREL
 VERSION=$VERSION
+ARCH_DATE=$ARCH_DATE
 INSTALL_DATE=$(date -I)
 INSTALL_MODE=$KIRK_MODE
 INSTALL_FS=$KIRK_FS
@@ -298,6 +314,10 @@ INSTALL_ENGINE=$KIRK_ENGINE
 HW_MAC=$KIRK_IS_MAC
 HW_BROADCOM_WL=$KIRK_BROADCOM_WL
 KREL
+# The update history System Update shows (format: see kirk-update). /var/log, so restoring a
+# snapshot doesn't rewind it.
+mkdir -p /mnt/var/log/kirkus
+printf '%s\tinstall\t-\t%s\t%s\tok\n' "$(date +%s)" "$VERSION" "${ARCH_DATE:--}" >> /mnt/var/log/kirkus/history
 # Keyboard layout for the login screen and Plasma (what "localectl set-x11-keymap" writes)
 mkdir -p /mnt/etc/X11/xorg.conf.d
 cat > /mnt/etc/X11/xorg.conf.d/00-keyboard.conf <<KBD

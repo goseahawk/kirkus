@@ -1,0 +1,5 @@
+# The Arch Linux packages this version of kirkus uses: Arch as it was on this day, from the Arch
+# Linux Archive (archive.archlinux.org). The ISO, the installer and every kirkus computer use it.
+# To move to newer packages: change the date, try it on a kirkus computer with
+# `sudo kirk-update --main`, then publish a release. See DEVELOPMENT.md, "The Arch date".
+2026-12-01

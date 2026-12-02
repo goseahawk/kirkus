@@ -1,0 +1,1021 @@
+#!/usr/bin/env python3
+# System Update: kirkus's update window (System Settings > System Update).
+#
+# Shows this computer's kirkus version and whether a newer one is ready, and what's in it; installs it;
+# sets automatic updates; goes back to an earlier version; and lists past updates. The work is done by
+# kirk-update, as root (through pkexec) and as a background service, so closing the window never stops
+# an update. The window reads "kirk-update --status", /run/kirkus/status (progress),
+# /run/kirkus/update.log and /var/log/kirkus/history, and asks GitHub which versions exist.
+#
+# It's built to look and behave like KDE's own settings windows (see CLAUDE.md): Breeze-drawn widgets
+# and no stylesheets, a form with right-aligned labels, settings that take effect on Apply, Help /
+# Defaults / Reset / OK / Apply / Cancel along the bottom, KDE's capitalisation, and inline messages
+# drawn the way KDE's KMessageWidget draws them, in the colour scheme's own colours.
+#
+# Without PyQt6 it hands over to the plain kdialog version, kirk-auto-update-settings.
+#
+# For testing only: KIRK_TEST_ROOT (a folder standing in for /), KIRK_TEST_BIN (instead of
+# /usr/local/bin), KIRK_TEST_GITHUB (a folder with releases.json and <version>/arch-date, standing in for
+# GitHub) and KIRK_TEST_PKEXEC (instead of pkexec).
+import configparser
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+
+ROOT = os.environ.get("KIRK_TEST_ROOT", "")
+BIN = os.environ.get("KIRK_TEST_BIN", "/usr/local/bin")
+TEST_GITHUB = os.environ.get("KIRK_TEST_GITHUB", "")
+PKEXEC = os.environ.get("KIRK_TEST_PKEXEC", "pkexec")
+RUN = ROOT + "/run/kirkus"
+HISTORY = ROOT + "/var/log/kirkus/history"
+VERSION_RE = re.compile(r"\d{2}\.\d{2}\.\d{2}(\.\d+)?")
+DEFAULT_MODE = "yes"                                    # automatic updates out of the box
+MODE_ARG = {"yes": "on", "notify": "notify", "no": "off"}   # what kirk-auto-update takes
+
+try:
+    from PyQt6.QtCore import QObject, QProcess, QRectF, Qt, QTimer, QUrl, pyqtSignal
+    from PyQt6.QtGui import QColor, QDesktopServices, QFont, QFontDatabase, QIcon, QPainter, QPalette, QPen
+    from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFormLayout,
+                                 QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox,
+                                 QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSizePolicy,
+                                 QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+except ImportError:
+    os.execv(BIN + "/kirk-auto-update-settings", ["kirk-auto-update-settings"])
+
+SB = QDialogButtonBox.StandardButton
+
+
+# ------------------------------------------------------------------------------------------- helpers
+def is_version(v):
+    return bool(v) and VERSION_RE.fullmatch(v) is not None
+
+
+def vkey(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def newer(a, b):
+    return vkey(a) > vkey(b)
+
+
+def safe_int(v, default=0):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def parse_kv(text):
+    d = {}
+    for line in text.splitlines():
+        k, sep, v = line.partition("=")
+        if sep:
+            d[k.strip()] = v.strip()
+    return d
+
+
+def nice_day(iso):
+    """2026-12-01 -> 1 December 2026"""
+    try:
+        d = datetime.date.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return iso or ""
+    return f"{d.day} {d.strftime('%B %Y')}"
+
+
+def nice_time(epoch):
+    """today, 10:02 / yesterday, 18:30 / Thursday 3 December, 09:15 (with the year if not this year)"""
+    try:
+        t = datetime.datetime.fromtimestamp(int(epoch))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ""
+    today = datetime.date.today()
+    if t.date() == today:
+        day = "today"
+    elif t.date() == today - datetime.timedelta(days=1):
+        day = "yesterday"
+    else:
+        day = f"{t.strftime('%A')} {t.day} {t.strftime('%B')}"
+        if t.year != today.year:
+            day += f" {t.year}"
+    return f"{day}, {t.strftime('%H:%M')}"
+
+
+def clean_notes(body):
+    """A release's notes without the install instructions the release page also carries."""
+    body = (body or "").replace("\r\n", "\n")
+    for marker in ("<!-- end of notes -->", "**Install:**"):
+        i = body.find(marker)
+        if i >= 0:
+            body = body[:i]
+    return body.strip()
+
+
+def local_state():
+    try:
+        out = subprocess.run([BIN + "/kirk-update", "--status"], capture_output=True, text=True,
+                             timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    return parse_kv(out)
+
+
+def run_state():
+    """The progress file kirk-update writes, checked for an update that stopped without saying so."""
+    try:
+        with open(RUN + "/status", encoding="utf-8", errors="replace") as f:
+            d = parse_kv(f.read())
+    except OSError:
+        return {}
+    if d.get("STATE") == "running":
+        pid = d.get("PID", "")
+        if not (pid.isdigit() and os.path.exists(f"/proc/{pid}")):
+            d["STATE"] = "failed"
+            d["RESULT"] = d.get("RESULT") or "The update stopped unexpectedly."
+    elif d.get("STATE") == "starting" and time.time() - safe_int(d.get("STARTED")) > 90:
+        d["STATE"] = ""                     # the service never took over
+    return d
+
+
+def log_tail(max_bytes=200000):
+    try:
+        with open(RUN + "/update.log", "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - max_bytes))
+            text = f.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+    return re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)
+
+
+def last_log_line():
+    for line in reversed(re.split(r"[\r\n]+", log_tail(8192))):
+        line = line.strip()
+        if line and not line.startswith("=="):
+            return line
+    return ""
+
+
+def read_history():
+    rows = []
+    try:
+        with open(HISTORY, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) == 6 and parts[0].isdigit():
+                    rows.append(parts)
+    except OSError:
+        pass
+    return rows
+
+
+def describe(action, frm, to):
+    if action == "install":
+        return f"Installed kirkus {to}"
+    if action == "update":
+        if is_version(to) and to != frm:
+            return f"Updated to kirkus {to}"
+        return "Updated the system and apps"
+    if action == "goto":
+        if is_version(frm) and is_version(to) and newer(frm, to):
+            return f"Went back to kirkus {to}"
+        return f"Switched to kirkus {to}"
+    if action == "main":
+        return f"Installed the newest changes (kirkus {to})"
+    return action
+
+
+def scheme_color(key, fallback):
+    """A colour from the KDE colour scheme in use ([Colors:Window] in kdeglobals), as KColorScheme reads it."""
+    home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    dirs = [home] + (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":")
+    for d in dirs:
+        cp = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            cp.read(os.path.join(d, "kdeglobals"), encoding="utf-8")
+            value = cp.get("Colors:Window", key, fallback="")
+        except (configparser.Error, UnicodeDecodeError):
+            continue
+        parts = value.split(",")
+        if len(parts) >= 3 and all(p.strip().isdigit() for p in parts[:3]):
+            return QColor(*(int(p) for p in parts[:3]))
+    return QColor(*fallback)
+
+
+# ------------------------------------------------------------------------------------------- GitHub
+def fetch(url, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": "kirkus-system-update",
+                                               "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def releases(repo):
+    """Published kirkus versions, newest first."""
+    if TEST_GITHUB:
+        with open(os.path.join(TEST_GITHUB, "releases.json"), encoding="utf-8") as f:
+            data = json.load(f)
+    else:
+        data = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases?per_page=50"))
+    out = []
+    for r in data:
+        tag = r.get("tag_name") or ""
+        if r.get("draft") or r.get("prerelease") or not is_version(tag):
+            continue
+        out.append({"version": tag, "notes": clean_notes(r.get("body")),
+                    "published": (r.get("published_at") or "")[:10]})
+    out.sort(key=lambda r: vkey(r["version"]), reverse=True)
+    return out
+
+
+def arch_date_of(repo, version):
+    """The Arch day a version uses; None for versions from before kirkus chose its packages."""
+    try:
+        if TEST_GITHUB:
+            with open(os.path.join(TEST_GITHUB, version, "arch-date"), encoding="utf-8") as f:
+                text = f.read()
+        else:
+            text = fetch(f"https://raw.githubusercontent.com/{repo}/{version}/arch-date").decode()
+    except Exception:   # not found, or no connection: either way it can't be offered
+        return None
+    for line in text.splitlines():
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", line.strip()):
+            return line.strip()
+    return None
+
+
+class Job(QObject):
+    """Runs fn(*args) in a thread, then callback(result, error) in the window's thread."""
+    done = pyqtSignal(object, object)
+
+    def __init__(self, owner, callback, fn, *args):
+        super().__init__()
+        self.fn, self.args = fn, args
+        owner.jobs.add(self)                  # kept alive until it has reported back
+
+        def report(result, error):
+            try:
+                callback(result, error)
+            except RuntimeError:              # its dialog was closed meanwhile
+                pass
+            QTimer.singleShot(0, lambda: owner.jobs.discard(self))
+        self.done.connect(report)
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        try:
+            result, error = self.fn(*self.args), None
+        except Exception as e:   # shown as "couldn't check"
+            result, error = None, e
+        self.done.emit(result, error)
+
+
+# ----------------------------------------------------------------------------------------- widgets
+def muted(label):
+    """Secondary text, the way KDE dims it."""
+    pal = label.palette()
+    fg = pal.color(QPalette.ColorRole.WindowText)
+    bg = pal.color(QPalette.ColorRole.Window)
+    pal.setColor(QPalette.ColorRole.WindowText, QColor(
+        int(fg.red() * .68 + bg.red() * .32), int(fg.green() * .68 + bg.green() * .32),
+        int(fg.blue() * .68 + bg.blue() * .32)))
+    label.setPalette(pal)
+    return label
+
+
+def text_label(text="", wrap=True, size=1.0, bold=False):
+    label = QLabel(text)
+    label.setWordWrap(wrap)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    if size != 1.0 or bold:
+        f = QFont(label.font())
+        f.setPointSizeF(f.pointSizeF() * size)
+        f.setBold(bold)
+        label.setFont(f)
+    return label
+
+
+def icon(*names):
+    for n in names:
+        i = QIcon.fromTheme(n)
+        if not i.isNull():
+            return i
+    return QIcon()
+
+
+def close_buttons(dialog):
+    buttons = QDialogButtonBox(SB.Close)
+    buttons.rejected.connect(dialog.reject)
+    return buttons
+
+
+class InlineMessage(QFrame):
+    """A message in the page, drawn as KDE's KMessageWidget draws one: a rounded box in the message's colour."""
+    KINDS = {  # kdeglobals key, Breeze's own colour
+        "positive": ("ForegroundPositive", (39, 174, 96)),
+        "information": ("DecorationFocus", (61, 174, 233)),
+        "warning": ("ForegroundNeutral", (246, 116, 0)),
+        "error": ("ForegroundNegative", (218, 68, 83)),
+    }
+    ICONS = {"positive": "dialog-positive", "information": "dialog-information",
+             "warning": "dialog-warning", "error": "dialog-error"}
+
+    def __init__(self, kind="information"):
+        super().__init__()
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 6, 6, 6)
+        lay.setSpacing(8)
+        self.icon = QLabel()
+        lay.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignTop)
+        self.text = text_label()
+        lay.addWidget(self.text, 1)
+        self.buttons = QHBoxLayout()
+        lay.addLayout(self.buttons)
+        self.set_kind(kind)
+
+    def set_kind(self, kind):
+        key, fallback = self.KINDS[kind]
+        self.color = scheme_color(key, fallback)
+        self.icon.setPixmap(icon(self.ICONS[kind]).pixmap(22, 22))
+        self.update()
+
+    def add_button(self, button):
+        self.buttons.addWidget(button)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bg = self.palette().color(QPalette.ColorRole.Window)
+        c = self.color
+        fill = QColor(int(c.red() * .2 + bg.red() * .8), int(c.green() * .2 + bg.green() * .8),
+                      int(c.blue() * .2 + bg.blue() * .8))
+        p.setPen(QPen(c, 1.5))
+        p.setBrush(fill)
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 4, 4)
+
+
+class NotesDialog(QDialog):
+    def __init__(self, parent, title, markdown):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowTitle(title)
+        self.resize(560, 480)
+        lay = QVBoxLayout(self)
+        view = QTextBrowser()
+        view.setOpenExternalLinks(True)
+        view.setMarkdown(markdown)
+        lay.addWidget(view)
+        lay.addWidget(close_buttons(self))
+
+
+class LogDialog(QDialog):
+    """The update's own output, following along while it runs."""
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowTitle("Update Details")
+        self.resize(720, 460)
+        lay = QVBoxLayout(self)
+        self.view = QPlainTextEdit()
+        self.view.setReadOnly(True)
+        self.view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        self.view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        lay.addWidget(self.view)
+        lay.addWidget(muted(text_label("Every update's full record: journalctl -u kirk-update-now "
+                                       "-u kirk-auto-update")))
+        lay.addWidget(close_buttons(self))
+        self.shown = None
+        self.refresh()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(1000)
+
+    def refresh(self):
+        text = log_tail() or "Nothing yet."
+        if text == self.shown:
+            return
+        bar = self.view.verticalScrollBar()
+        at_end = bar.value() >= bar.maximum() - 2
+        self.view.setPlainText(text)
+        self.shown = text
+        if at_end:
+            bar.setValue(bar.maximum())
+
+
+class HistoryDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowTitle("Update History")
+        self.resize(660, 420)
+        lay = QVBoxLayout(self)
+        tree = QTreeWidget()
+        tree.setRootIsDecorated(False)
+        tree.setAlternatingRowColors(True)
+        tree.setHeaderLabels(["When", "What", "System Software", "Result"])
+        rows = read_history()
+        for when, action, frm, to, day, result in reversed(rows):
+            item = QTreeWidgetItem([nice_time(when), describe(action, frm, to),
+                                    nice_day(day) if day != "-" else "",
+                                    "Done" if result == "ok" else "Didn't finish"])
+            item.setIcon(3, icon("dialog-ok-apply" if result == "ok" else "dialog-warning"))
+            tree.addTopLevelItem(item)
+        for c in range(4):
+            tree.resizeColumnToContents(c)
+        lay.addWidget(tree)
+        if not rows:
+            lay.addWidget(muted(text_label("No updates yet.")))
+        lay.addWidget(close_buttons(self))
+
+
+class VersionsDialog(QDialog):
+    """Every kirkus version this computer can switch to, with its notes."""
+    def __init__(self, win):
+        super().__init__(win)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.win = win
+        self.setWindowTitle("kirkus Versions")
+        self.resize(660, 460)
+        lay = QVBoxLayout(self)
+        lay.addWidget(text_label("Each version is kirkus together with the system software it was tested "
+                                 "with. Switching takes a few minutes and a restart; your files and apps "
+                                 "stay as they are."))
+        row = QHBoxLayout()
+        self.list = QListWidget()
+        self.list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.list.setMaximumWidth(260)
+        self.list.currentItemChanged.connect(self.show_notes)
+        row.addWidget(self.list)
+        self.notes = QTextBrowser()
+        self.notes.setOpenExternalLinks(True)
+        row.addWidget(self.notes, 1)
+        lay.addLayout(row, 1)
+        self.state = muted(text_label("Checking which versions this computer can use…"))
+        lay.addWidget(self.state)
+        buttons = close_buttons(self)
+        self.switch = buttons.addButton("Switch to This Version…", QDialogButtonBox.ButtonRole.ActionRole)
+        self.switch.setIcon(icon("system-software-update"))
+        self.switch.setEnabled(False)
+        self.switch.clicked.connect(self.do_switch)
+        lay.addWidget(buttons)
+        self.dates = {}
+        cur = self.win.local.get("VERSION", "")
+        self.candidates = list(self.win.releases or [])[:15]
+        for r in self.candidates:
+            it = QListWidgetItem(self.label(r["version"], cur, None))
+            it.setData(Qt.ItemDataRole.UserRole, r["version"])
+            self.list.addItem(it)
+        if self.list.count():
+            self.list.setCurrentRow(0)
+        Job(win, self.dates_loaded, self.load_dates, win.local.get("REPO", ""))
+
+    def label(self, v, cur, day):
+        tags = []
+        if v == cur:
+            tags.append("this computer")
+        elif self.candidates and v == self.candidates[0]["version"]:
+            tags.append("newest")
+        if day is False:
+            tags.append("can't be installed")
+        return f"kirkus {v}" + (f"  ({', '.join(tags)})" if tags else "")
+
+    def load_dates(self, repo):
+        return {r["version"]: arch_date_of(repo, r["version"]) for r in self.candidates}
+
+    def dates_loaded(self, dates, _error):
+        self.dates = dates or {}
+        cur = self.win.local.get("VERSION", "")
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            v = it.data(Qt.ItemDataRole.UserRole)
+            it.setText(self.label(v, cur, None if self.dates.get(v) else False))
+        self.state.setText("Versions marked \"can't be installed\" are from before kirkus chose its own "
+                           "system software, or couldn't be checked.")
+        self.show_notes(self.list.currentItem())
+
+    def show_notes(self, item, _previous=None):
+        if not item:
+            return
+        v = item.data(Qt.ItemDataRole.UserRole)
+        r = next(r for r in self.candidates if r["version"] == v)
+        md = f"## kirkus {v}\n\n"
+        if r["published"]:
+            md += f"Published {nice_day(r['published'])}. "
+        day = self.dates.get(v)
+        if day:
+            md += f"System software from {nice_day(day)}."
+        md += "\n\n" + (r["notes"] or "No notes for this version.")
+        self.notes.setMarkdown(md)
+        self.switch.setEnabled(bool(day) and v != self.win.local.get("VERSION", "") and not self.win.busy())
+
+    def do_switch(self):
+        item = self.list.currentItem()
+        if item and self.win.confirm_goto(item.data(Qt.ItemDataRole.UserRole)):
+            self.accept()
+
+
+# -------------------------------------------------------------------------------------- the window
+class Window(QDialog):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("System Update")
+        self.setWindowIcon(icon("system-software-update"))
+        self.setMinimumWidth(620)
+        self.jobs = set()
+        self.local = local_state()
+        self.run = run_state()
+        self.releases = None          # None until GitHub answers
+        self.github_failed = False
+        self.days = {}                # version -> its Arch day (False: names none)
+        self.watching = False         # saw an update running while open
+        self.last_local = time.time()
+        self.choice = None            # the automatic update setting picked but not applied yet
+        self.setting_radios = False
+        self.closing = False
+        self.build()
+        self.resize(660, 10)
+        self.render()
+        self.check_github()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start(1000)
+
+    # ---- layout
+    def build(self):
+        root = QVBoxLayout(self)
+        root.setSpacing(12)
+
+        head = QHBoxLayout()
+        head.setSpacing(16)
+        logo = QLabel()
+        logo.setPixmap(icon("kirkus-logo", "system-software-update").pixmap(64, 64))
+        head.addWidget(logo, 0, Qt.AlignmentFlag.AlignTop)
+        titles = QVBoxLayout()
+        titles.setSpacing(2)
+        self.title = text_label(wrap=False, size=1.6, bold=True)
+        self.sub1 = muted(text_label(wrap=False))
+        self.sub2 = muted(text_label(wrap=False))
+        self.sub2.setTextFormat(Qt.TextFormat.RichText)
+        self.sub2.linkActivated.connect(lambda _link: HistoryDialog(self).exec())
+        for w in (self.title, self.sub1, self.sub2):
+            titles.addWidget(w)
+        head.addLayout(titles, 1)
+        root.addLayout(head)
+        root.addSpacing(4)
+
+        # restart reminder
+        self.restart_msg = InlineMessage("positive")
+        self.restart_msg.text.setText("Restart your computer to finish updating.")
+        restart_btn = QPushButton(icon("system-reboot"), "Restart Now")
+        restart_btn.clicked.connect(self.restart)
+        self.restart_msg.add_button(restart_btn)
+        root.addWidget(self.restart_msg)
+
+        # the update card: a Breeze-drawn frame
+        self.card = QFrame()
+        self.card.setFrameShape(QFrame.Shape.StyledPanel)
+        self.card.setBackgroundRole(QPalette.ColorRole.Base)
+        self.card.setAutoFillBackground(True)
+        cl = QHBoxLayout(self.card)
+        cl.setContentsMargins(16, 14, 16, 14)
+        cl.setSpacing(14)
+        self.card_icon = QLabel()
+        cl.addWidget(self.card_icon, 0, Qt.AlignmentFlag.AlignTop)
+        col = QVBoxLayout()
+        col.setSpacing(6)
+        self.heading = text_label(size=1.15, bold=True)
+        self.body = text_label()
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(False)
+        self.detail = muted(text_label(wrap=False))
+        self.detail.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        for w in (self.heading, self.body, self.progress, self.detail):
+            col.addWidget(w)
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        self.b_details = QPushButton(icon("view-list-text", "document-preview"), "Show Details")
+        self.b_details.clicked.connect(lambda: LogDialog(self).exec())
+        self.b_notes = QPushButton(icon("documentinfo", "help-about"), "What's New")
+        self.b_notes.clicked.connect(self.show_whats_new)
+        self.b_main = QPushButton()
+        self.b_main.setAutoDefault(False)
+        self.b_main.clicked.connect(lambda: self.main_fn and self.main_fn())
+        for b in (self.b_details, self.b_notes, self.b_main):
+            b.setAutoDefault(False)
+            btns.addWidget(b)
+        col.addSpacing(2)
+        col.addLayout(btns)
+        cl.addLayout(col, 1)
+        root.addWidget(self.card)
+        self.main_fn = None
+        root.addSpacing(8)
+
+        # settings, as a KDE form: labels on the left, right-aligned
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setVerticalSpacing(18)
+
+        auto = QVBoxLayout()
+        auto.setSpacing(4)
+        self.radios = {"yes": QRadioButton("Update automatically (recommended)"),
+                       "notify": QRadioButton("Just tell me when an update is ready"),
+                       "no": QRadioButton("Don't check for updates")}
+        for mode, r in self.radios.items():
+            r.toggled.connect(lambda checked, m=mode: checked and self.picked(m))
+            auto.addWidget(r)
+        auto.addWidget(muted(text_label(
+            "New versions of kirkus install once they're out, and apps from Discover update once a week. "
+            "kirkus waits until you're plugged in and not on a metered connection, and takes a snapshot "
+            "first.")))
+        form.addRow(text_label("Automatic updates:", wrap=False), auto)
+
+        back = QVBoxLayout()
+        back.setSpacing(6)
+        brow = QHBoxLayout()
+        self.b_back = QPushButton(icon("edit-undo"), "Go Back")
+        self.b_back.clicked.connect(lambda: self.confirm_goto(self.local.get("PREVIOUS", "")))
+        self.b_versions = QPushButton(icon("view-list-details"), "Other Versions…")
+        self.b_versions.clicked.connect(lambda: VersionsDialog(self).exec())
+        self.b_snapshots = QPushButton(icon("timeshift", "document-revert"), "Snapshots…")
+        self.b_snapshots.setToolTip("Open Timeshift, to restore a snapshot of the whole system")
+        self.b_snapshots.clicked.connect(lambda: QProcess.startDetached("timeshift-launcher", []))
+        for b in (self.b_back, self.b_versions, self.b_snapshots):
+            b.setAutoDefault(False)
+            brow.addWidget(b)
+        brow.addStretch(1)
+        back.addLayout(brow)
+        self.back_note = muted(text_label())
+        back.addWidget(self.back_note)
+        form.addRow(text_label("Going back:", wrap=False), back)
+        root.addLayout(form)
+
+        root.addStretch(1)
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
+        root.addWidget(line)
+        # the buttons every KDE settings window has, in KDE's order
+        self.buttons = QDialogButtonBox(SB.Help | SB.RestoreDefaults | SB.Reset | SB.Ok | SB.Apply | SB.Cancel)
+        self.buttons.helpRequested.connect(self.help)
+        self.buttons.button(SB.RestoreDefaults).clicked.connect(self.defaults)
+        self.buttons.button(SB.Reset).clicked.connect(self.reset)
+        self.buttons.button(SB.Apply).clicked.connect(lambda: self.apply())
+        self.buttons.accepted.connect(self.ok)
+        self.buttons.rejected.connect(self.cancel)
+        root.addWidget(self.buttons)
+
+    def fit(self):
+        """Tall enough for every wrapped line at the current width (Qt doesn't do this for windows)."""
+        lay = self.layout()
+        h = lay.totalHeightForWidth(self.width()) if lay.hasHeightForWidth() else lay.totalMinimumSize().height()
+        if h > 0:
+            self.setMinimumHeight(h)
+            if self.height() < h:
+                self.resize(self.width(), h)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            QTimer.singleShot(0, self.fit)
+
+    # ---- state
+    def busy(self):
+        return self.run.get("STATE") in ("running", "starting")
+
+    def saved_mode(self):
+        return self.local.get("AUTO") if self.local.get("AUTO") in MODE_ARG else DEFAULT_MODE
+
+    def newest(self):
+        return self.releases[0]["version"] if self.releases else ""
+
+    def check_github(self):
+        self.github_failed = False
+        Job(self, self.got_releases, releases, self.local.get("REPO") or "goseahawk/kirkus")
+
+    def got_releases(self, rels, error):
+        if error is not None:
+            self.github_failed, self.releases = True, None
+        else:
+            self.releases = rels
+            n = self.newest()
+            for v in (n, self.local.get("PREVIOUS", "")):
+                if v and v not in self.days:
+                    self.days[v] = None     # asked
+                    Job(self, lambda day, _e, v=v: (self.days.__setitem__(v, day or False), self.render()),
+                        arch_date_of, self.local.get("REPO", ""), v)
+        self.render()
+
+    def poll(self):
+        before = self.run.get("STATE")
+        self.run = run_state()
+        now = self.run.get("STATE")
+        if now in ("running", "starting"):
+            self.watching = True
+        if before in ("running", "starting") and now not in ("running", "starting"):
+            self.local = local_state()          # it just finished: new version, restart flag...
+            self.last_local = time.time()
+            self.check_github()
+        elif time.time() - self.last_local > 30:
+            self.local = local_state()
+            self.last_local = time.time()
+        self.render()
+
+    # ---- drawing
+    def set_card(self, icon_names, heading, body, main=None, main_icon="", main_fn=None, notes=False,
+                 details=False, progress=None, detail=""):
+        self.card_icon.setPixmap(icon(*icon_names).pixmap(48, 48))
+        self.heading.setText(heading)
+        self.body.setText(body)
+        self.body.setVisible(bool(body))
+        self.progress.setVisible(progress is not None)
+        if progress is not None:
+            if progress < 0:
+                self.progress.setRange(0, 0)       # busy, no fraction known
+            else:
+                self.progress.setRange(0, 1000)
+                self.progress.setValue(int(progress * 1000))
+        width = max(200, self.detail.width())
+        self.detail.setText(self.detail.fontMetrics().elidedText(detail, Qt.TextElideMode.ElideRight, width))
+        self.detail.setVisible(bool(detail))
+        self.b_main.setVisible(main is not None)
+        if main is not None:
+            self.b_main.setText(main)
+            self.b_main.setIcon(icon(main_icon) if main_icon else QIcon())
+        self.main_fn = main_fn
+        self.b_notes.setVisible(notes)
+        self.b_details.setVisible(details)
+
+    def render(self):
+        loc, run = self.local, self.run
+        ver = loc.get("VERSION", "")
+        self.title.setText(f"kirkus {ver}" if ver else "kirkus")
+        day = loc.get("ARCH_DATE", "")
+        self.sub1.setText(f"System software from {nice_day(day)}" if day else "")
+        self.sub1.setToolTip(f"Arch Linux packages as they were on {nice_day(day)}" if day else "")
+        self.sub1.setVisible(bool(day))
+        last = nice_time(loc.get("LAST_UPDATE", ""))
+        main = "  ·  unreleased changes" if loc.get("SOURCE", "").startswith("main") else ""
+        self.sub2.setText((f"Last updated {last}{main}  ·  " if last else "") + '<a href="history">Update history</a>')
+
+        state = run.get("STATE")
+        restart = loc.get("RESTART") == "yes"
+        shows_restart = False
+        if state in ("running", "starting"):
+            self.card_running(run)
+        elif state in ("done", "failed") and (self.watching or self.recent(run.get("FINISHED"))):
+            shows_restart = self.card_finished(run, restart)
+        else:
+            self.card_check(loc)
+        self.restart_msg.setVisible(restart and state not in ("running", "starting") and not shows_restart)
+
+        # automatic updates: what's saved, unless something else is picked and not applied yet
+        self.setting_radios = True
+        self.radios[self.choice or self.saved_mode()].setChecked(True)
+        self.setting_radios = False
+        changed = self.choice is not None
+        self.buttons.button(SB.Apply).setEnabled(changed)
+        self.buttons.button(SB.Reset).setEnabled(changed)
+        self.buttons.button(SB.RestoreDefaults).setEnabled((self.choice or self.saved_mode()) != DEFAULT_MODE)
+
+        # going back: only to a version that names its Arch day
+        prev = loc.get("PREVIOUS", "")
+        busy = self.busy()
+        can_go_back = bool(prev) and bool(self.days.get(prev))
+        self.b_back.setText(f"Go Back to kirkus {prev}…" if prev else "Go Back")
+        self.b_back.setVisible(can_go_back)
+        self.b_back.setEnabled(not busy)
+        self.back_note.setText(
+            "If something stopped working after an update, go back to the version you had before. Your "
+            "files and apps stay as they are, and kirkus waits for the next version before updating by "
+            "itself again." if can_go_back else
+            "If something stops working after an update, you can go back to the version you had before "
+            "here, or pick any other version.")
+        self.b_versions.setEnabled(not busy and bool(self.releases))
+        self.b_snapshots.setVisible(loc.get("FS") == "btrfs")
+        self.fit()
+
+    def recent(self, finished):
+        return time.time() - safe_int(finished) < 15 * 60
+
+    def card_running(self, run):
+        n, total = safe_int(run.get("STEP_NO")), safe_int(run.get("STEPS"))
+        step = run.get("STEP", "")
+        line = last_log_line()
+        fraction = -1
+        m = re.search(r"\((\d+)/(\d+)\)", line)
+        if m and total and int(m.group(2)):
+            fraction = (max(n, 1) - 1 + int(m.group(1)) / int(m.group(2))) / total
+        if run.get("STATE") == "starting":
+            heading, body = "Starting…", ""
+        else:
+            heading = (run.get("TITLE") or "Updating") + "…"
+            body = f"Step {n} of {total}: {step}." if n and total and step else ""
+        body += ("\n" if body else "") + ("You can keep using your computer, or close this window: "
+                                          "the update carries on.")
+        self.set_card(("system-software-update",), heading, body, progress=fraction, detail=line, details=True)
+
+    def card_finished(self, run, restart):
+        result = run.get("RESULT", "")
+        if run.get("STATE") == "failed":
+            again = run.get("TARGET") if run.get("ACTION") == "goto" else None
+            self.set_card(("dialog-error", "dialog-warning"), "The update didn't finish", result,
+                          main="Try Again", main_icon="view-refresh", main_fn=lambda: self.start(again),
+                          details=True)
+            return False
+        if restart:
+            self.set_card(("dialog-positive", "dialog-ok-apply"), "Restart to finish", result,
+                          main="Restart Now", main_icon="system-reboot", main_fn=self.restart, details=True)
+            return True
+        self.set_card(("dialog-positive", "dialog-ok-apply"), "Update finished", result, details=True)
+        return False
+
+    def card_check(self, loc):
+        ver, skip = loc.get("VERSION", ""), loc.get("SKIP", "")
+        if self.releases is None and not self.github_failed:
+            self.set_card(("view-refresh",), "Checking for updates…", "", progress=-1)
+            return
+        if self.github_failed:
+            self.set_card(("network-disconnect", "dialog-warning"), "Couldn't check for updates",
+                          "Check that you're connected to the internet, then try again.",
+                          main="Try Again", main_icon="view-refresh", main_fn=self.retry_check)
+            return
+        n = self.newest()
+        if n and (not is_version(ver) or newer(n, ver)):
+            day = self.days.get(n)
+            if skip and not newer(n, skip):
+                self.set_card(("dialog-information",), f"kirkus {n} is available",
+                              "You went back from this version, so kirkus won't install it by itself. "
+                              "The next version installs as usual.", main="Install It Anyway…",
+                              main_icon="system-software-update", main_fn=lambda: self.confirm_goto(n),
+                              notes=True)
+                return
+            body = "New features and newer system software"
+            body += f" (from {nice_day(day)})." if day else "."
+            body += " It takes a few minutes, and you can keep working while it installs."
+            self.set_card(("system-software-update",), f"kirkus {n} is ready", body, main="Update Now",
+                          main_icon="system-software-update", main_fn=lambda: self.start(), notes=True)
+            return
+        self.set_card(("dialog-positive", "dialog-ok-apply"), "Your computer is up to date",
+                      (f"kirkus {ver} is the newest version. " if ver else "") +
+                      "Update Now also updates your apps from Discover.",
+                      main="Update Now", main_icon="system-software-update", main_fn=lambda: self.start())
+
+    # ---- the automatic update setting: changed with Apply, like every KDE setting
+    def picked(self, mode):
+        if self.setting_radios:
+            return
+        self.choice = mode if mode != self.saved_mode() else None
+        self.render()
+
+    def defaults(self):
+        self.choice = DEFAULT_MODE if self.saved_mode() != DEFAULT_MODE else None
+        self.render()
+
+    def reset(self):
+        self.choice = None
+        self.render()
+
+    def apply(self, then=None):
+        if self.choice is None:
+            if then:
+                then()
+            return
+
+        def done(ok):
+            self.local = local_state()
+            if ok:
+                self.choice = None
+            self.render()
+            if ok and then:
+                then()
+        self.root([BIN + "/kirk-auto-update", MODE_ARG[self.choice]], on_done=done,
+                  failed_text="The setting wasn't changed.")
+
+    def ok(self):
+        self.apply(then=self.close_now)
+
+    def cancel(self):
+        self.choice = None
+        self.close_now()
+
+    def close_now(self):
+        self.closing = True
+        self.close()
+
+    def reject(self):          # Esc, and the window's close button, come here or to closeEvent
+        self.close()
+
+    def closeEvent(self, event):
+        if self.closing or self.choice is None:
+            event.accept()
+            return
+        answer = QMessageBox.warning(
+            self, "Apply Settings", "The settings have changed.\nDo you want to apply the changes or "
+            "discard them?", QMessageBox.StandardButton.Apply | QMessageBox.StandardButton.Discard |
+            QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Apply)
+        if answer == QMessageBox.StandardButton.Discard:
+            event.accept()
+            return
+        event.ignore()
+        if answer == QMessageBox.StandardButton.Apply:
+            self.apply(then=self.close_now)
+
+    def help(self):
+        QDesktopServices.openUrl(QUrl(f"https://github.com/{self.local.get('REPO') or 'goseahawk/kirkus'}"
+                                      "/blob/main/UPDATING.md"))
+
+    # ---- actions
+    def retry_check(self):
+        self.releases, self.github_failed = None, False
+        self.render()
+        self.check_github()
+
+    def root(self, args, on_done=None, failed_text="That didn't work."):
+        """Run a kirkus command as root through pkexec, without freezing the window."""
+        p = QProcess(self)
+        p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+
+        def finished(code, _status):
+            out = bytes(p.readAll()).decode("utf-8", "replace").strip()
+            ok = None if code in (126, 127) else code == 0   # 126/127: the password dialog was cancelled
+            if ok is False:
+                QMessageBox.warning(self, "System Update", failed_text + (f"\n\n{out}" if out else ""))
+            if on_done:
+                on_done(ok)
+            p.deleteLater()
+        p.finished.connect(finished)
+        p.start(PKEXEC, args)
+
+    def start(self, goto=None):
+        args = [BIN + "/kirk-update", "--start"] + (["--goto", goto] if goto else [])
+        self.root(args, on_done=lambda ok: self.poll(), failed_text="The update didn't start.")
+
+    def confirm_goto(self, v):
+        if not is_version(v):
+            return False
+        cur = self.local.get("VERSION", "")
+        back = is_version(cur) and newer(cur, v)
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Go Back" if back else "Switch Version")
+        if back:
+            box.setText(f"Go back to kirkus {v}?")
+            box.setInformativeText(
+                f"Your computer gets kirkus {v} and the system software that came with it. Your files, "
+                f"settings and apps from Discover stay as they are.\n\nkirkus won't install {cur} again by "
+                f"itself; it waits for the next version. It takes a few minutes, then you restart.")
+            yes = box.addButton(f"Go Back to {v}", QMessageBox.ButtonRole.AcceptRole)
+            yes.setIcon(icon("edit-undo"))
+        else:
+            box.setText(f"Install kirkus {v}?")
+            box.setInformativeText("Your computer gets this version and the system software that came "
+                                   "with it. It takes a few minutes, then you restart.")
+            yes = box.addButton(f"Install {v}", QMessageBox.ButtonRole.AcceptRole)
+            yes.setIcon(icon("system-software-update"))
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(yes)
+        box.exec()
+        if box.clickedButton() is not yes:
+            return False
+        self.start(goto=v)
+        return True
+
+    def show_whats_new(self):
+        ver = self.local.get("VERSION", "")
+        parts = []
+        for r in self.releases or []:
+            v = r["version"]
+            if is_version(ver) and not newer(v, ver):
+                break
+            day = self.days.get(v)
+            parts.append(f"## kirkus {v}\n\n" + (f"System software from {nice_day(day)}.\n\n" if day else "") +
+                         (r["notes"] or "No notes for this version."))
+        NotesDialog(self, "What's New", "\n\n".join(parts) or "Nothing new.").exec()
+
+    def restart(self):
+        # Plasma's own restart (saves the session), else systemd's
+        r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.kde.Shutdown", "--object-path",
+                            "/Shutdown", "--method", "org.kde.Shutdown.logoutAndReboot"],
+                           capture_output=True)
+        if r.returncode != 0:
+            subprocess.Popen(["systemctl", "reboot"])
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("System Update")
+    app.setDesktopFileName("kirkus-auto-update")
+    w = Window()
+    w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
