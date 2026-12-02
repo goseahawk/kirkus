@@ -159,7 +159,9 @@ Restart. That starts kirkus once. If it works, run the same commands without `--
 kirkus start by default. (Hold Option at power-on to choose macOS instead.)
 
 **My touchpad's click is stuck or broken.** Tap to click instead. To stop a stuck click from getting
-in the way, open System Settings → **Touchpad Clicks** and choose to ignore physical clicks.
+in the way, open System Settings → **Mouse & Touchpad** → **Touchpad**, choose the touchpad if there's
+more than one, tick **Physical clicks: Ignore** and click Apply. It takes effect after you log out and
+back in.
 
 **The desktop doesn't look like kirkus.** Open System Settings → **Global Theme**, choose **kirkus**
 and click Apply. If it still looks wrong, run `kirk-theme-check` in Konsole and

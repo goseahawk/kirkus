@@ -20,7 +20,8 @@ install and use kirkus, see the [README](README.md).
 | `overlay/hardware/mac/` | added only on Intel Macs |
 | `branding/` | the logo files (`build/`) and the tools that make every screen image from them (`tools/`) |
 | `site/` | the download website, published to GitHub Pages by `.github/workflows/website.yml` |
-| `.github/` | the Build ISO, Weekly release and Website workflows, and the weekly release's helper script |
+| `touchpad-page/` | System Settings' Touchpad page as kirkus ships it: KDE's page with "Physical clicks: Ignore" (see "Touchpad page") |
+| `.github/` | the Build ISO, Weekly release, Touchpad page and Website workflows, and the weekly release's helper script |
 | `tools/` | Intel Mac boot troubleshooting: a read-only diagnosis script and a repair script |
 
 ## Building the ISO
@@ -441,6 +442,53 @@ The Plasma splash, `org.kirkus.splash`, uses the same logo in the same place. Wh
 password field disappears and the logo stays until the desktop appears. It's the default for every
 account via `/etc/xdg/ksplashrc`; change it in System Settings → Colors & Themes → Splash Screen. The same
 package is the kirkus Global Theme (see "Desktop theme").
+
+## Touchpad page
+
+System Settings → Mouse & Touchpad → Touchpad is KDE's own page with one row added, **Physical
+clicks: Ignore**, for each touchpad: for a click that's stuck or broken. Ticking it turns tap to click
+on for that touchpad and keeps it on (tapping is then the only click). Apply asks for an administrator
+password, and the change takes effect at the next login.
+
+- **The setting** belongs to libinput. `kirk-touchpad-clicks-apply` (run as root through the polkit
+  action `org.kirkus.touchpad-clicks`) adds a section for each ignored touchpad to
+  `/etc/libinput/local-overrides.quirks`, matched by the vendor and product numbers KWin reports, that
+  drops its button events. Anything else in that file is kept. Libinput reads it when the compositor
+  starts: at login, and for the login screen. The script's comment lists its commands (`status`,
+  `list`, `set`). An earlier kirkus ignored every touchpad's clicks in one section, from a separate
+  "Touchpad Clicks" entry (now retired: its files stay, emptied, and `kirk-touchpad-clicks` just opens
+  the page). The page shows that old section as ticked for every touchpad; the first Apply that
+  changes a click setting replaces it with a section per touchpad.
+- **The page** can't be extended from outside: its QML is compiled into KDE's plugin. So kirkus ships
+  its own build of `kcm_touchpad.so`, from KDE's plasma-desktop source with
+  `touchpad-page/kirkus-clicks.patch` and `kirkusclicks.{h,cpp}`, in
+  `/usr/lib/kirkus/plugins/plasma/kcms/systemsettings/`. At login,
+  `/etc/xdg/plasma-workspace/env/kirkus-touchpad-page.sh` puts `/usr/lib/kirkus/plugins` first in
+  `QT_PLUGIN_PATH`, but only when line 1 of `/usr/lib/kirkus/touchpad-page.version` is the installed
+  plasma-desktop's version. Otherwise (in Arch mode after a Plasma update, say) System Settings shows
+  KDE's page as it comes, without the row; ignored clicks stay ignored.
+- **The build.** The **Touchpad page** workflow (`.github/workflows/touchpad-page.yml`) runs
+  `touchpad-page/ci.sh` in an Arch container brought to `arch-date`. It takes that day's plasma-desktop
+  version, downloads KDE's source and checks it against the checksum in Arch's own recipe (`.SRCINFO`
+  at that version's tag on gitlab.archlinux.org; it stops if Arch ever builds plasma-desktop with
+  patches), builds with `touchpad-page/build.sh`, checks the result with `touchpad-page/check.sh`, and
+  commits the plugin and `touchpad-page.version`. Line 2 of that file says what it was built from
+  (plasma-desktop, Qt and KDE Frameworks versions, the source's checksum); while that's unchanged,
+  nothing is rebuilt. The Weekly release runs it before building the release, and it runs when
+  `arch-date` or `touchpad-page/` change on main. If it fails it opens an issue, and the release goes
+  ahead with the page as it was.
+- **When the patch stops fitting** a new plasma-desktop (the issue says so): unpack the new source
+  (`download.kde.org/stable/plasma/<version>/plasma-desktop-<version>.tar.xz`), copy `kcms/touchpad`
+  to `a/kcms/touchpad` and `b/kcms/touchpad`, make the patch's changes in `b/` by hand (the row at the
+  top of the right-click section of `ui/main.qml`, Tap to click's `enabled` and `checked`, and the
+  small additions to `kcm.h`, `kcm.cpp` and `CMakeLists.txt`), then `diff -ruN a b`, without the
+  timestamps, is the new patch. Push it; the workflow builds it.
+- **Trying it** without a touchpad: `touchpad-page/mock-kwin.py` stands in for KWin's input devices
+  (two touchpads and a mouse) on a session bus of its own, and `check.sh` opens the page against it
+  with `kcmshell6`. To look at the page, build it with `build.sh` on a Plasma 6 system with the
+  development files, then under one `dbus-run-session` run `mock-kwin.py` and
+  `QT_PLUGIN_PATH=<out>/plugins systemsettings kcm_touchpad`. `KIRK_TEST_BIN` points the page at a
+  stand-in helper, and a fake `pkexec` on `PATH` lets Apply run.
 
 ## Other defaults
 

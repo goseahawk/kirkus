@@ -1,6 +1,7 @@
-# Every Thursday: move kirkus to Arch Linux as it was a week ago (arch-date), then build the ISO and
-# publish a release, which every kirkus computer installs within a few hours. The week's lag gives Arch's
-# own users a week to find problems first.
+# Every Thursday: move kirkus to Arch Linux as it was a week ago (arch-date), build System Settings'
+# Touchpad page for that day's Plasma (touchpad-page.yml), then build the ISO and publish a release,
+# which every kirkus computer installs within a few hours. The week's lag gives Arch's own users a week
+# to find problems first.
 #
 # It moves on by itself unless:
 #   - arch-date is already that recent (it never moves backwards), or
@@ -129,11 +130,20 @@ jobs:
           [[ $pushed == yes ]] || { echo "::error::Couldn't push arch-date to main"; exit 1; }
           echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  release:
+  # System Settings' Touchpad page, built for the new day's Plasma (commits it to main when it changed)
+  touchpad-page:
     needs: prepare
     if: needs.prepare.outputs.go == 'true'
+    uses: ./.github/workflows/touchpad-page.yml
+    with:
+      ref: ${{ needs.prepare.outputs.ref }}
+
+  release:
+    needs: [prepare, touchpad-page]
+    # If the Touchpad page couldn't be built, release anyway: computers then show KDE's page as it comes.
+    if: ${{ !cancelled() && needs.prepare.outputs.go == 'true' }}
     uses: ./.github/workflows/build-iso.yml
     with:
       publish: "Publish release"
       notes: ${{ needs.prepare.outputs.notes }}
-      ref: ${{ needs.prepare.outputs.ref }}
+      ref: ${{ needs.touchpad-page.outputs.ref || needs.prepare.outputs.ref }}

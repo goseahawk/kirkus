@@ -1,9 +1,8 @@
 [Desktop Entry]
+# Retired: "Physical clicks: Ignore" is on System Settings' own Touchpad page now. Updates overwrite
+# this file rather than delete it; hidden, it's left out of the menus and search.
 Type=Application
-Exec=/usr/local/bin/kirk-touchpad-clicks
-Icon=input-touchpad
 Name=Touchpad Clicks
-Comment=Ignore the touchpad's physical click if it is stuck or broken, and tap instead
-Keywords=touchpad;click;stuck;broken;button;tap;trackpad;
-Categories=Settings;HardwareSettings;
-X-KDE-Keywords=touchpad,click,stuck,broken,button,tap,trackpad
+Exec=/usr/local/bin/kirk-touchpad-clicks
+NoDisplay=true
+Hidden=true

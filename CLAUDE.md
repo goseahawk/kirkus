@@ -59,6 +59,12 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
 - System Settings entries are `.desktop` files in
   `overlay/installed/usr/share/plasma/systemsettings/externalmodules/` (plus a copy in
   `usr/share/applications/`). Discover's "Software Update" page is hidden in `/etc/xdg/kdeglobals`.
+  To retire one, keep its files emptied (no name, no category): updates never delete files.
+- System Settings' **Touchpad page** is KDE's own, rebuilt with `touchpad-page/kirkus-clicks.patch` to
+  add "Physical clicks: Ignore" per touchpad. The Touchpad page workflow builds it for each Arch date
+  (the Weekly release runs it first) and commits it to `overlay/installed/usr/lib/kirkus`; it's only
+  used when built for the installed plasma-desktop. Never commit a build made anywhere else.
+  DEVELOPMENT.md → "Touchpad page".
 
 ## GUI apps
 
@@ -126,7 +132,7 @@ There's no way to boot kirkus from here, so:
   paths redirected to a temporary folder, covering each case.
 - Say clearly what has only been tested that way.
 - Desktop look and theme logic can be checked in a real Plasma 6 session: debootstrap the newest
-  Ubuntu release from archive.ubuntu.com (Arch and Debian mirrors are blocked here) into a chroot,
+  Ubuntu release from archive.ubuntu.com (Debian mirrors are blocked here) into a chroot,
   install `plasma-desktop kwin-x11 xvfb`, run `kwin_x11` and `plasmashell` on Xvfb as a test user
   with `XDG_CONFIG_DIRS=$HOME/.config/kdedefaults:/etc/xdg` (as startplasma sets it), and screenshot
   with `import -window root`. Still say it was Ubuntu's Plasma under X11, not kirkus on hardware.
@@ -135,6 +141,11 @@ There's no way to boot kirkus from here, so:
   `python3-pyqt6`, `QT_QPA_PLATFORMTHEME=kde`, KWin, and kirkus's kdeglobals, colour schemes and icons
   copied in. `kirk-update` and `kirk-auto-update` take `KIRK_TEST_ROOT` and `KIRK_TEST_BIN` the same
   way.
+- The Touchpad page: `touchpad-page/mock-kwin.py` stands in for KWin's touchpads (run it and
+  `systemsettings kcm_touchpad` under one `dbus-run-session`, with `QT_PLUGIN_PATH` at the build), and
+  `check.sh` is the workflow's load test. Arch's servers are reachable here, so `ci.sh` can run in an
+  Arch bootstrap chroot (archive.archlinux.org/iso/) on Arch's real packages.
 
 Not yet confirmed on real hardware: tap to click and the first-login
-touchpad question, and the update system (the Arch date, `kirk-update`, System Update, going back).
+touchpad question, "Physical clicks: Ignore" on the Touchpad page, and the update system (the Arch
+date, `kirk-update`, System Update, going back).
