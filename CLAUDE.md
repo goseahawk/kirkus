@@ -51,6 +51,14 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   keep it that way.
 - New programs in the live ISO (`overlay/airootfs/usr/local/bin`) need an entry in `build.sh`'s
   `file_permissions`, or archiso makes them non-executable.
+- **GUI apps** of our own must look like KDE made them, to fit with Plasma: PyQt6, the Breeze widget
+  style, Breeze icons, KDE HIG capitalisation (Title Case for buttons and window titles, sentence
+  case for labels and descriptions), no stylesheets (use palette roles and the colour scheme's
+  colours). In Plasma all that comes from KDE's platform theme. The live USB has no Plasma, and
+  `plasma-integration` would cost about 290 MiB of ISO, so its start screen
+  (`overlay/airootfs/usr/share/kirkus/live/launcher.py`) sets the style, the palette from
+  `/etc/xdg/kdeglobals`, KDE's icon recolouring and Noto Sans itself; it renders pixel-identical to
+  KDE's own. The live USB's Openbox has a matching theme (`usr/share/themes/kirkus`).
 - System Settings entries are `.desktop` files in
   `overlay/installed/usr/share/plasma/systemsettings/externalmodules/` (plus a copy in
   `usr/share/applications/`). Discover's "Software Update" page is hidden in `/etc/xdg/kdeglobals`.
