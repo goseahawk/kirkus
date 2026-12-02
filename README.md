@@ -9,8 +9,8 @@ those decisions for you, so you get a complete, good-looking KDE Plasma desktop 
   detected and installed automatically.
 - **Mistakes can be undone.** Go back to the version you had before with one click, or start your
   computer from a snapshot right from the boot menu.
-- **Updates take care of themselves.** Each kirkus version comes with system software it was tested
-  with, and installs by itself. Your apps update once a week.
+- **Updates take care of themselves.** A new kirkus version comes out every week, with system
+  software a week behind Arch Linux, so Arch's own users have tried it first. It installs by itself.
 
 It's still Arch underneath, so nothing is hidden or locked down: pacman, the AUR and the
 [Arch wiki](https://wiki.archlinux.org/) all work as usual whenever you want to go further.
@@ -109,8 +109,8 @@ password you chose.
 
 ## Updates
 
-kirkus keeps itself up to date. Each version of kirkus comes with the system software it was tested
-with, and new versions install by themselves; your Flatpak apps update once a week. It waits until
+kirkus keeps itself up to date. Each version of kirkus comes with its own set of system software, a
+week behind Arch Linux, and new versions install by themselves; your Flatpak apps update once a week. It waits until
 you're plugged in and not on a metered connection, and a notification tells you when it's done and
 whether to restart.
 

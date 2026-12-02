@@ -8,11 +8,11 @@ Everything about updates is in one place: System Settings → **System Update**.
 
 ## How kirkus updates
 
-Each version of kirkus comes with the system software it was tested with: the Linux kernel, Plasma,
-Firefox, drivers and the rest (Arch Linux's packages as they were on one day). Your computer only gets
-new system software when a new version of kirkus comes out, after it has been tried first. A new
-version comes out every week, a week behind Arch Linux. System Update shows which version you have and
-what's in the next one.
+Each version of kirkus comes with its own set of system software: the Linux kernel, Plasma, Firefox,
+drivers and the rest (Arch Linux's packages as they were on one day). Your computer only gets new
+system software when a new version of kirkus comes out. A new version comes out every week, a week
+behind Arch Linux, so Arch's own users have tried it first. System Update shows which version you have
+and what's in the next one.
 
 - kirkus waits until you're **plugged in** and **not on a metered connection** (like a phone
   hotspot), so it won't drain your battery or your data. If you're offline, it tries again later.

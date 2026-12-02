@@ -443,9 +443,9 @@ class VersionsDialog(QDialog):
         self.setWindowTitle("kirkus Versions")
         self.resize(660, 460)
         lay = QVBoxLayout(self)
-        lay.addWidget(text_label("Each version is kirkus together with the system software it was tested "
-                                 "with. Switching takes a few minutes and a restart; your files and apps "
-                                 "stay as they are."))
+        lay.addWidget(text_label("Each version is kirkus together with its own set of system software. "
+                                 "Switching takes a few minutes and a restart; your files and apps stay as "
+                                 "they are."))
         row = QHBoxLayout()
         self.list = QListWidget()
         self.list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
