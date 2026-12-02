@@ -14,11 +14,16 @@
 #
 # Without PyQt6 it hands over to the plain kdialog version, kirk-auto-update-settings.
 #
+# Arch mode (Updates from > Change...) gets packages straight from Arch Linux; the window then shows
+# Arch's news since the last update, and going back to a kirkus version isn't offered.
+#
 # For testing only: KIRK_TEST_ROOT (a folder standing in for /), KIRK_TEST_BIN (instead of
 # /usr/local/bin), KIRK_TEST_GITHUB (a folder with releases.json and <version>/arch-date, standing in for
-# GitHub) and KIRK_TEST_PKEXEC (instead of pkexec).
+# GitHub), KIRK_TEST_ARCHNEWS (a file standing in for Arch's news feed) and KIRK_TEST_PKEXEC (instead of
+# pkexec).
 import configparser
 import datetime
+import email.utils
 import json
 import os
 import re
@@ -27,16 +32,19 @@ import sys
 import threading
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 
 ROOT = os.environ.get("KIRK_TEST_ROOT", "")
 BIN = os.environ.get("KIRK_TEST_BIN", "/usr/local/bin")
 TEST_GITHUB = os.environ.get("KIRK_TEST_GITHUB", "")
 PKEXEC = os.environ.get("KIRK_TEST_PKEXEC", "pkexec")
+ARCH_NEWS = os.environ.get("KIRK_TEST_ARCHNEWS", "https://archlinux.org/feeds/news/")
 RUN = ROOT + "/run/kirkus"
 HISTORY = ROOT + "/var/log/kirkus/history"
 VERSION_RE = re.compile(r"\d{2}\.\d{2}\.\d{2}(\.\d+)?")
 DEFAULT_MODE = "yes"                                    # automatic updates out of the box
 MODE_ARG = {"yes": "on", "notify": "notify", "no": "off"}   # what kirk-auto-update takes
+SOURCES = {"no": "kirkus versions (recommended)", "yes": "Arch Linux directly (Arch mode)"}   # ARCH_MODE
 
 try:
     from PyQt6.QtCore import QObject, QProcess, QRectF, Qt, QTimer, QUrl, pyqtSignal
@@ -188,7 +196,18 @@ def describe(action, frm, to):
         return f"Switched to kirkus {to}"
     if action == "main":
         return f"Installed the newest changes (kirkus {to})"
+    if action == "arch-on":
+        return "Switched to Arch mode"
+    if action == "arch-off":
+        return "Left Arch mode"
     return action
+
+
+def nice_source(day):
+    """A history line's system software: a day, or Arch mode's newest."""
+    if day == "arch":
+        return "Newest from Arch"
+    return nice_day(day) if day and day != "-" else ""
 
 
 def scheme_color(key, fallback):
@@ -248,6 +267,26 @@ def arch_date_of(repo, version):
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", line.strip()):
             return line.strip()
     return None
+
+
+def arch_news(since):
+    """Arch's news posted after `since` (epoch seconds), newest first, as (epoch, title, link)."""
+    if ARCH_NEWS.startswith("/"):
+        with open(ARCH_NEWS, "rb") as f:
+            data = f.read()
+    else:
+        data = urllib.request.urlopen(urllib.request.Request(
+            ARCH_NEWS, headers={"User-Agent": "kirkus-system-update"}), timeout=20).read()
+    found = []
+    for item in ET.fromstring(data).iter("item"):
+        try:
+            when = int(email.utils.parsedate_to_datetime(item.findtext("pubDate") or "").timestamp())
+        except (TypeError, ValueError):
+            continue
+        if when > since:
+            found.append((when, (item.findtext("title") or "").strip(),
+                          item.findtext("link") or "https://archlinux.org/news/"))
+    return sorted(found, reverse=True)
 
 
 class Job(QObject):
@@ -421,8 +460,7 @@ class HistoryDialog(QDialog):
         tree.setHeaderLabels(["When", "What", "System Software", "Result"])
         rows = read_history()
         for when, action, frm, to, day, result in reversed(rows):
-            item = QTreeWidgetItem([nice_time(when), describe(action, frm, to),
-                                    nice_day(day) if day != "-" else "",
+            item = QTreeWidgetItem([nice_time(when), describe(action, frm, to), nice_source(day),
                                     "Done" if result == "ok" else "Didn't finish"])
             item.setIcon(3, icon("dialog-ok-apply" if result == "ok" else "dialog-warning"))
             tree.addTopLevelItem(item)
@@ -432,6 +470,44 @@ class HistoryDialog(QDialog):
         if not rows:
             lay.addWidget(muted(text_label("No updates yet.")))
         lay.addWidget(close_buttons(self))
+
+
+class SourceDialog(QDialog):
+    """Where the system software comes from: kirkus versions, or straight from Arch (Arch mode)."""
+    def __init__(self, parent, current):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowTitle("Update Source")
+        self.setMinimumWidth(520)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(6)
+        lay.addWidget(text_label("Where your computer's system software comes from:"))
+        lay.addSpacing(4)
+        self.radios = {"no": QRadioButton(SOURCES["no"]), "yes": QRadioButton("Arch mode: straight from Arch Linux")}
+        notes = {
+            "no": "Arch Linux's packages from a week before, so Arch's own users have tried them first, "
+                  "installed as kirkus versions. If something goes wrong, you can go back to an earlier "
+                  "version.",
+            "yes": "Every update as soon as Arch publishes it, so everything is as new as it gets. Read "
+                   "Arch's news before updating: now and then an update needs a manual step, and automatic "
+                   "updates wait when there's news. Going back to an earlier kirkus version isn't "
+                   "available; snapshots still are."}
+        for mode in ("no", "yes"):
+            lay.addWidget(self.radios[mode])
+            note = muted(text_label(notes[mode]))
+            note.setContentsMargins(24, 0, 0, 8)
+            lay.addWidget(note)
+        self.radios[current].setChecked(True)
+        lay.addWidget(muted(text_label("Leaving Arch mode keeps the newer software you have; kirkus versions "
+                                       "take over again as they catch up.")))
+        buttons = QDialogButtonBox(SB.Ok | SB.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addSpacing(6)
+        lay.addWidget(buttons)
+
+    def choice(self):
+        return "yes" if self.radios["yes"].isChecked() else "no"
 
 
 class VersionsDialog(QDialog):
@@ -536,12 +612,15 @@ class Window(QDialog):
         self.watching = False         # saw an update running while open
         self.last_local = time.time()
         self.choice = None            # the automatic update setting picked but not applied yet
+        self.source_choice = None     # Arch mode picked but not applied yet ("yes"/"no")
+        self.news = []                # Arch's news since the last update (Arch mode)
         self.setting_radios = False
         self.closing = False
         self.build()
         self.resize(660, 10)
         self.render()
         self.check_github()
+        self.check_news()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(1000)
@@ -576,6 +655,14 @@ class Window(QDialog):
         restart_btn.clicked.connect(self.restart)
         self.restart_msg.add_button(restart_btn)
         root.addWidget(self.restart_msg)
+
+        # Arch mode: Arch's news since the last update
+        self.news_msg = InlineMessage("warning")
+        news_btn = QPushButton(icon("internet-services", "applications-internet"), "Read the News")
+        news_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(
+            self.news[0][2] if self.news else "https://archlinux.org/news/")))
+        self.news_msg.add_button(news_btn)
+        root.addWidget(self.news_msg)
 
         # the update card: a Breeze-drawn frame
         self.card = QFrame()
@@ -654,6 +741,17 @@ class Window(QDialog):
         self.back_note = muted(text_label())
         back.addWidget(self.back_note)
         form.addRow(text_label("Going back:", wrap=False), back)
+
+        source = QHBoxLayout()
+        source.setSpacing(12)
+        self.source_label = text_label(wrap=False)
+        source.addWidget(self.source_label)
+        b_source = QPushButton(icon("configure"), "Change…")
+        b_source.setAutoDefault(False)
+        b_source.clicked.connect(self.change_source)
+        source.addWidget(b_source)
+        source.addStretch(1)
+        form.addRow(text_label("Updates from:", wrap=False), source)
         root.addLayout(form)
 
         root.addStretch(1)
@@ -692,6 +790,22 @@ class Window(QDialog):
     def saved_mode(self):
         return self.local.get("AUTO") if self.local.get("AUTO") in MODE_ARG else DEFAULT_MODE
 
+    def saved_source(self):
+        return "yes" if self.local.get("ARCH_MODE") == "yes" else "no"
+
+    def arch_mode(self):          # as saved: what this computer does now
+        return self.saved_source() == "yes"
+
+    def check_news(self):
+        if not self.arch_mode():
+            self.news = []
+            return
+        Job(self, self.got_news, arch_news, safe_int(self.local.get("LAST_UPDATE")))
+
+    def got_news(self, news, error):
+        self.news = news if error is None else []
+        self.render()
+
     def newest(self):
         return self.releases[0]["version"] if self.releases else ""
 
@@ -722,6 +836,7 @@ class Window(QDialog):
             self.local = local_state()          # it just finished: new version, restart flag...
             self.last_local = time.time()
             self.check_github()
+            self.check_news()
         elif time.time() - self.last_local > 30:
             self.local = local_state()
             self.last_local = time.time()
@@ -757,9 +872,13 @@ class Window(QDialog):
         ver = loc.get("VERSION", "")
         self.title.setText(f"kirkus {ver}" if ver else "kirkus")
         day = loc.get("ARCH_DATE", "")
-        self.sub1.setText(f"System software from {nice_day(day)}" if day else "")
-        self.sub1.setToolTip(f"Arch Linux packages as they were on {nice_day(day)}" if day else "")
-        self.sub1.setVisible(bool(day))
+        if self.arch_mode():
+            self.sub1.setText("System software: the newest from Arch Linux (Arch mode)")
+            self.sub1.setToolTip("Packages come straight from Arch Linux's mirrors")
+        else:
+            self.sub1.setText(f"System software from {nice_day(day)}" if day else "")
+            self.sub1.setToolTip(f"Arch Linux packages as they were on {nice_day(day)}" if day else "")
+        self.sub1.setVisible(bool(self.sub1.text()))
         last = nice_time(loc.get("LAST_UPDATE", ""))
         main = "  ·  unreleased changes" if loc.get("SOURCE", "").startswith("main") else ""
         self.sub2.setText((f"Last updated {last}{main}  ·  " if last else "") + '<a href="history">Update history</a>')
@@ -774,30 +893,44 @@ class Window(QDialog):
         else:
             self.card_check(loc)
         self.restart_msg.setVisible(restart and state not in ("running", "starting") and not shows_restart)
+        if self.arch_mode() and self.news and state not in ("running", "starting"):
+            title = self.news[0][1]
+            more = f" (and {len(self.news) - 1} more)" if len(self.news) > 1 else ""
+            self.news_msg.text.setText(f"Arch Linux has posted news since your last update: \u201c{title}\u201d{more}. "
+                                       "Read it before updating: it may ask you to do something first.")
+            self.news_msg.show()
+        else:
+            self.news_msg.hide()
 
         # automatic updates: what's saved, unless something else is picked and not applied yet
         self.setting_radios = True
         self.radios[self.choice or self.saved_mode()].setChecked(True)
         self.setting_radios = False
-        changed = self.choice is not None
+        self.source_label.setText(SOURCES[self.source_choice or self.saved_source()])
+        changed = self.choice is not None or self.source_choice is not None
         self.buttons.button(SB.Apply).setEnabled(changed)
         self.buttons.button(SB.Reset).setEnabled(changed)
-        self.buttons.button(SB.RestoreDefaults).setEnabled((self.choice or self.saved_mode()) != DEFAULT_MODE)
+        self.buttons.button(SB.RestoreDefaults).setEnabled(
+            (self.choice or self.saved_mode()) != DEFAULT_MODE or (self.source_choice or self.saved_source()) != "no")
 
         # going back: only to a version that names its Arch day
         prev = loc.get("PREVIOUS", "")
         busy = self.busy()
-        can_go_back = bool(prev) and bool(self.days.get(prev))
+        can_go_back = bool(prev) and bool(self.days.get(prev)) and not self.arch_mode()
         self.b_back.setText(f"Go Back to kirkus {prev}…" if prev else "Go Back")
         self.b_back.setVisible(can_go_back)
         self.b_back.setEnabled(not busy)
-        self.back_note.setText(
-            "If something stopped working after an update, go back to the version you had before. Your "
-            "files and apps stay as they are, and kirkus waits for the next version before updating by "
-            "itself again." if can_go_back else
-            "If something stops working after an update, you can go back to the version you had before "
-            "here, or pick any other version.")
-        self.b_versions.setEnabled(not busy and bool(self.releases))
+        if self.arch_mode():
+            self.back_note.setText("Going back to an earlier kirkus version isn't available in Arch mode. If "
+                                   "something stops working after an update, restore a snapshot.")
+        else:
+            self.back_note.setText(
+                "If something stopped working after an update, go back to the version you had before. Your "
+                "files and apps stay as they are, and kirkus waits for the next version before updating by "
+                "itself again." if can_go_back else
+                "If something stops working after an update, you can go back to the version you had before "
+                "here, or pick any other version.")
+        self.b_versions.setEnabled(not busy and bool(self.releases) and not self.arch_mode())
         self.b_snapshots.setVisible(loc.get("FS") == "btrfs")
         self.fit()
 
@@ -856,11 +989,20 @@ class Window(QDialog):
                               main_icon="system-software-update", main_fn=lambda: self.confirm_goto(n),
                               notes=True)
                 return
-            body = "New features and newer system software"
-            body += f" (from {nice_day(day)})." if day else "."
+            if self.arch_mode():
+                body = "New kirkus features. Your system software comes straight from Arch Linux (Arch mode)."
+            else:
+                body = "New features and newer system software"
+                body += f" (from {nice_day(day)})." if day else "."
             body += " It takes a few minutes, and you can keep working while it installs."
             self.set_card(("system-software-update",), f"kirkus {n} is ready", body, main="Update Now",
                           main_icon="system-software-update", main_fn=lambda: self.start(), notes=True)
+            return
+        if self.arch_mode():
+            self.set_card(("system-software-update",), "Updates come straight from Arch Linux",
+                          "Update Now installs the newest software Arch has published, and updates your apps "
+                          "from Discover." + (f" You have the newest kirkus version, {ver}." if ver else ""),
+                          main="Update Now", main_icon="system-software-update", main_fn=lambda: self.start())
             return
         self.set_card(("dialog-positive", "dialog-ok-apply"), "Your computer is up to date",
                       (f"kirkus {ver} is the newest version. " if ver else "") +
@@ -874,35 +1016,76 @@ class Window(QDialog):
         self.choice = mode if mode != self.saved_mode() else None
         self.render()
 
+    def change_source(self):
+        d = SourceDialog(self, self.source_choice or self.saved_source())
+        if d.exec() == QDialog.DialogCode.Accepted:
+            mode = d.choice()
+            self.source_choice = mode if mode != self.saved_source() else None
+            self.render()
+
     def defaults(self):
         self.choice = DEFAULT_MODE if self.saved_mode() != DEFAULT_MODE else None
+        self.source_choice = "no" if self.saved_source() != "no" else None
         self.render()
 
     def reset(self):
         self.choice = None
+        self.source_choice = None
         self.render()
 
     def apply(self, then=None):
-        if self.choice is None:
-            if then:
-                then()
+        """Apply the changed settings one after the other (each asks for the password), then `then`."""
+        if self.choice is not None:
+            def auto_done(ok):
+                self.local = local_state()
+                if ok:
+                    self.choice = None
+                self.render()
+                if ok:
+                    self.apply(then)
+            self.root([BIN + "/kirk-auto-update", MODE_ARG[self.choice]], on_done=auto_done,
+                      failed_text="The setting wasn't changed.")
             return
+        if self.source_choice is not None:
+            turning_on = self.source_choice == "yes"
 
-        def done(ok):
-            self.local = local_state()
-            if ok:
-                self.choice = None
-            self.render()
-            if ok and then:
-                then()
-        self.root([BIN + "/kirk-auto-update", MODE_ARG[self.choice]], on_done=done,
-                  failed_text="The setting wasn't changed.")
+            def source_done(ok):
+                self.local = local_state()
+                if ok:
+                    self.source_choice = None
+                    self.check_news()
+                self.render()
+                if ok and turning_on and not then:
+                    self.offer_update()
+                if ok and then:
+                    then()
+            self.root([BIN + "/kirk-update", "--arch-mode", "on" if turning_on else "off"],
+                      on_done=source_done, failed_text="The update source wasn't changed.")
+            return
+        if then:
+            then()
+
+    def offer_update(self):
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Arch Mode")
+        box.setText("Arch mode is on. Update now?")
+        box.setInformativeText("Your computer gets the newest software Arch Linux has published. Read "
+                               "Arch's news first if it has posted any since your last update.")
+        now = box.addButton("Update Now", QMessageBox.ButtonRole.AcceptRole)
+        now.setIcon(icon("system-software-update"))
+        box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(now)
+        box.exec()
+        if box.clickedButton() is now:
+            self.start()
 
     def ok(self):
         self.apply(then=self.close_now)
 
     def cancel(self):
         self.choice = None
+        self.source_choice = None
         self.close_now()
 
     def close_now(self):
@@ -913,7 +1096,7 @@ class Window(QDialog):
         self.close()
 
     def closeEvent(self, event):
-        if self.closing or self.choice is None:
+        if self.closing or (self.choice is None and self.source_choice is None):
             event.accept()
             return
         answer = QMessageBox.warning(

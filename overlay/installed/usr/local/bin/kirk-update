@@ -7,6 +7,11 @@
 #   sudo kirk-update --goto 26.11.28   switch to that kirkus version, packages included: back, after an
 #                                      update caused a problem, or forward, to a version you skipped
 #   sudo kirk-update --main            install the newest unreleased changes (GitHub's main branch)
+#   sudo kirk-update --arch-mode on    Arch mode: packages straight from Arch Linux's mirrors, always the
+#                                      newest. kirkus versions still bring kirkus's own files, but going
+#                                      back to one (--goto) isn't available. "off" follows kirkus versions
+#                                      again; packages newer than this version's day are kept until it
+#                                      catches up.
 #   kirk-update --check                is there a newer kirkus version?
 #
 # Used by the rest of kirkus:
@@ -25,8 +30,9 @@
 # /run/kirkus/update.log, and /run/kirkus/restart-needed once a restart is due. Each run adds a line to
 # /var/log/kirkus/history:
 #     EPOCH <tab> ACTION <tab> FROM <tab> TO <tab> ARCH_DATE <tab> RESULT
-# ACTION is install, update, goto or main; RESULT is ok or failed. It lives in /var/log so that restoring
-# a snapshot doesn't rewind it. Logs: journalctl -u kirk-update-now -u kirk-auto-update
+# ACTION is install, update, goto or main, or arch-on / arch-off for switching Arch mode (not updates);
+# ARCH_DATE is "arch" for updates in Arch mode; RESULT is ok or failed. It lives in /var/log so that
+# restoring a snapshot doesn't rewind it. Logs: journalctl -u kirk-update-now -u kirk-auto-update
 set -uo pipefail
 ARGS=("$@")
 R=${KIRK_TEST_ROOT:-}                 # tests only: a folder standing in for /
@@ -34,9 +40,14 @@ BIN=${KIRK_TEST_BIN:-/usr/local/bin}  # tests only: where kirk-notify and kirk-a
 
 AUTO_SYSTEM_UPDATE=yes
 AUTO_UPDATE=yes
+ARCH_MODE=no
 REPO=goseahawk/kirkus
-[[ -r $R/etc/kirk-update.conf ]] && . "$R/etc/kirk-update.conf"
+CONF=$R/etc/kirk-update.conf
+# shellcheck source=/dev/null
+[[ -r $CONF ]] && . "$CONF"
+[[ $ARCH_MODE == yes ]] || ARCH_MODE=no
 RELEASE=$R/etc/kirk-release
+MIRRORS=$R/etc/pacman.d/mirrorlist
 RUN=$R/run/kirkus
 STATUS=$RUN/status
 LOG=$RUN/update.log
@@ -47,6 +58,7 @@ ver_re='^[0-9]{2}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$'
 
 usage() {
   echo "usage: kirk-update [--goto VERSION | --main | --check | --status | --newest]"
+  echo "       kirk-update --arch-mode on|off"
   echo "       kirk-update --start [--goto VERSION]"
   exit "${1:-2}"
 }
@@ -72,6 +84,27 @@ auto_mode() {
   esac
 }
 
+# pacman's mirrorlist for the mode this computer is in: Arch's mirrors in Arch mode, otherwise the day
+# its kirkus version names (left alone when that isn't known yet)
+write_mirrorlist() {
+  local day tmp
+  if [[ $ARCH_MODE == yes ]]; then
+    tmp=$(sh "$BIN/kirk-mirrorlist" --arch) || return 1
+  else
+    day=$(release_key ARCH_DATE)
+    [[ -n $day ]] || return 0
+    tmp=$(sh "$BIN/kirk-mirrorlist" "$day") || return 1
+  fi
+  mkdir -p "${MIRRORS%/*}"
+  printf '%s\n' "$tmp" > "$MIRRORS.kirkus-new" && mv -f "$MIRRORS.kirkus-new" "$MIRRORS"
+}
+
+set_conf() {   # set_conf KEY VALUE COMMENT in /etc/kirk-update.conf
+  touch "$CONF"
+  if grep -q "^$1=" "$CONF"; then sed -i "s|^$1=.*|$1=$2|" "$CONF"
+  else printf '\n# %s\n%s=%s\n' "$3" "$1" "$2" >> "$CONF"; fi
+}
+
 # The newest published release: github.com/<repo>/releases/latest redirects to .../releases/tag/<tag>
 latest_release() {
   local url tag
@@ -90,7 +123,7 @@ skip_ceiling() {
   cur=$(installed)
   [[ -r $HIST ]] || return 0
   while IFS=$'\t' read -r _t action from to _d result; do
-    [[ $result == ok && $to =~ $ver_re ]] || continue
+    [[ $result == ok && $to =~ $ver_re && $action =~ ^(install|update|goto|main)$ ]] || continue
     if [[ $action == goto && $from =~ $ver_re ]] && newer "$from" "$to"; then
       if [[ -z $ceiling ]] || newer "$from" "$ceiling"; then ceiling=$from; fi
     fi
@@ -104,10 +137,11 @@ skip_ceiling() {
 
 # The version this computer had before it moved up to the one it has now: where "Go back" goes.
 previous_version() {
-  local cur prev="" _t _a from to _d result
+  local cur prev="" _t action from to _d result
   cur=$(installed)
   [[ -r $HIST && $cur =~ $ver_re ]] || return 0
-  while IFS=$'\t' read -r _t _a from to _d result; do
+  while IFS=$'\t' read -r _t action from to _d result; do
+    [[ $action =~ ^(update|goto|main)$ ]] || continue
     [[ $result == ok && $to == "$cur" && $from =~ $ver_re ]] && newer "$cur" "$from" && prev=$from
   done < "$HIST"
   echo "$prev"
@@ -116,7 +150,7 @@ previous_version() {
 # When this computer was last updated (epoch seconds): kirkus's history, else pacman's log.
 last_update() {
   local t=""
-  [[ -r $HIST ]] && t=$(awk -F'\t' '$6 == "ok" {t = $1} END {print t}' "$HIST")
+  [[ -r $HIST ]] && t=$(awk -F'\t' '$6 == "ok" && $2 ~ /^(install|update|goto|main)$/ {t = $1} END {print t}' "$HIST")
   if [[ -z $t ]]; then
     t=$(grep -a 'starting full system upgrade' "$R/var/log/pacman.log" 2>/dev/null | tail -1 | grep -o '^\[[^]]*\]' | tr -d '[]')
     [[ -n $t ]] && t=$(date -d "$t" +%s 2>/dev/null)
@@ -249,6 +283,7 @@ fetched_arch_date() {
 # taken back for everyone. Its packages then go back to that day too (pacman -Syuu).
 back_in_time() {
   local cur
+  [[ $ARCH_MODE == yes ]] && return 0      # Arch mode never goes back
   cur=$(release_key ARCH_DATE)
   if [[ -n $cur && -n $TO_DATE && $TO_DATE < $cur ]]; then
     echo "Going back to Arch packages from $TO_DATE (this computer has $cur)." >&2
@@ -298,6 +333,8 @@ do_update() {
   begin update "Updating" 4
   step 1 "Checking for a new version of kirkus"
   wait_for_pacman || fail "Another program kept the package manager busy for an hour. Try again later."
+  write_mirrorlist || fail "Couldn't set where the packages come from."
+  if [[ $ARCH_MODE == yes ]]; then echo "Arch mode: packages come straight from Arch Linux."; fi
   if tag=$(latest_release); then
     if [[ ! $FROM =~ $ver_re ]] || newer "$tag" "$FROM"; then
       ceiling=$(skip_ceiling)
@@ -329,10 +366,14 @@ do_update() {
     apply_fetched "$target" $(back_in_time) \
       || fail "Installing kirkus $target didn't finish. Show details says why; try again later."
     set_release_key SOURCE "release $target"
+  elif [[ $ARCH_MODE == yes ]]; then
+    step 3 "Installing the newest software from Arch Linux"
+    system_packages || fail "Couldn't update the system software. Check your internet connection and try again."
   else
     step 3 "Installing system updates"
     system_packages || fail "Couldn't update the system software. Check your internet connection and try again."
   fi
+  [[ $ARCH_MODE == yes ]] && TO_DATE=arch
 
   step 4 "Updating apps"
   update_apps
@@ -358,6 +399,11 @@ do_update() {
 do_goto() {
   local v=$1 verb="Switching to"
   [[ $v =~ $ver_re ]] || { echo "Not a kirkus version: '$v' (they look like 26.11.28)"; exit 2; }
+  if [[ $ARCH_MODE == yes ]]; then
+    echo "Switching kirkus versions isn't available in Arch mode: its packages come straight from Arch."
+    echo "Turn Arch mode off first (System Update, or: sudo kirk-update --arch-mode off)."
+    exit 2
+  fi
   FROM=$(installed) TO=$v TO_DATE=""
   if [[ $FROM =~ $ver_re ]] && newer "$FROM" "$v"; then verb="Going back to"; fi
   begin goto "$verb kirkus $v" 3
@@ -410,6 +456,7 @@ do_main() {
     || fail "Installing the newest changes didn't finish. Show details says why."
   set_release_key SOURCE "main ${sha:0:7}"
   step 3 "Finishing"
+  [[ $ARCH_MODE == yes ]] && TO_DATE=arch
   history_add main "$FROM" "$TO" "$TO_DATE" ok
   touch "$RUN/restart-needed"
   finish "kirkus $version (main ${sha:0:7}) is installed. Restart your computer to finish." \
@@ -420,6 +467,7 @@ do_main() {
 do_check() {
   local tag cur ceiling
   cur=$(installed)
+  [[ $ARCH_MODE == yes ]] && echo "Arch mode is on: packages come straight from Arch Linux."
   tag=$(latest_release) || { echo "Couldn't reach GitHub to check for a new version of kirkus."; exit 1; }
   if [[ $cur =~ $ver_re ]] && ! newer "$tag" "$cur"; then
     echo "kirkus $cur is up to date (newest version: $tag)."
@@ -449,7 +497,33 @@ do_status() {
     "SKIP=$(skip_ceiling)" \
     "RESTART=$restart" \
     "FS=$(findmnt -no FSTYPE / 2>/dev/null)" \
-    "REPO=$REPO"
+    "REPO=$REPO" \
+    "ARCH_MODE=$ARCH_MODE"
+}
+
+# sudo kirk-update --arch-mode on|off
+do_arch_mode() {
+  local want=$1 was=$ARCH_MODE day
+  [[ $want == on || $want == off ]] || usage
+  mkdir -p "$RUN" && chmod 755 "$RUN"
+  exec 9>"$LOCK"
+  flock -n 9 || { echo "An update is running. Try again once it has finished."; exit 1; }
+  if [[ $want == on ]]; then ARCH_MODE=yes; else ARCH_MODE=no; fi
+  set_conf ARCH_MODE "$ARCH_MODE" "Arch mode: yes gets packages straight from Arch Linux (always the newest); no follows kirkus versions"
+  write_mirrorlist || { echo "Couldn't write the mirrorlist."; exit 1; }
+  # the package lists to match, so pacman -S installs from the right place (fine to fail offline)
+  pacman -Sy --noconfirm 9>&- >/dev/null 2>&1 || echo "Couldn't refresh the package lists now; the next update will."
+  if [[ $ARCH_MODE != "$was" ]]; then
+    if [[ $ARCH_MODE == yes ]]; then day=arch; else day=$(release_key ARCH_DATE); fi
+    history_add "arch-$want" "$(installed)" "$(installed)" "$day" ok
+  fi
+  if [[ $ARCH_MODE == yes ]]; then
+    echo "Arch mode is on: packages now come straight from Arch Linux. Update to get the newest: sudo kirk-update"
+    echo "Read Arch's news before updating (archlinux.org/news): some updates need a manual step."
+  else
+    echo "Arch mode is off: kirkus versions choose the packages again. Your computer keeps the newer"
+    echo "packages it has until kirkus catches up."
+  fi
 }
 
 # pkexec kirk-update --start [--goto VERSION]: the same, as a service that outlives System Update's window
@@ -472,6 +546,7 @@ case ${1:-} in
   "")       need_root; do_update ;;
   --goto)   [[ -n ${2:-} ]] || usage; need_root; do_goto "$2" ;;
   --main)   need_root; do_main ;;
+  --arch-mode) [[ -n ${2:-} ]] || usage; need_root; do_arch_mode "$2" ;;
   --check)  do_check ;;
   --newest) newest_installable ;;
   --status) do_status ;;

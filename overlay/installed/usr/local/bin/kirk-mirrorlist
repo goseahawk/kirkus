@@ -2,6 +2,7 @@
 # Points pacman at Arch Linux as it was on one day, from the Arch Linux Archive.
 #
 #     kirk-mirrorlist 2026-12-01      print a mirrorlist for that day
+#     kirk-mirrorlist --arch          print a mirrorlist for Arch mode: today's Arch, from its mirrors
 #     kirk-mirrorlist --read FILE     print the day an arch-date file names (fails if it names none)
 #
 # Each kirkus version names its day in the project's arch-date file. apply-to-installed.sh, the
@@ -15,6 +16,7 @@
 set -eu
 ARCHIVE=https://archive.archlinux.org/repos
 MIRROR=https://geo.mirror.pkgbuild.com
+MIRROR2=https://mirror.rackspace.com/archlinux     # Arch mode's second choice
 
 valid() {   # a real calendar day, written YYYY-MM-DD
   case $1 in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) return 1 ;; esac
@@ -27,8 +29,16 @@ case ${1:-} in
     d=$(sed -n 's/^[[:space:]]*\([0-9-]\{10\}\)[[:space:]]*$/\1/p' "$2" | head -1)
     valid "$d" || { echo "kirk-mirrorlist: $2 names no day (YYYY-MM-DD)" >&2; exit 1; }
     echo "$d" ;;
+  --arch)
+    cat <<EOF
+# kirkus: Arch mode. This computer gets packages straight from Arch Linux's mirrors, as soon as Arch
+# publishes them. kirkus rewrites this file; turn Arch mode off in System Settings > System Update.
+Server = $MIRROR/\$repo/os/\$arch
+Server = $MIRROR2/\$repo/os/\$arch
+EOF
+    ;;
   ''|-*)
-    echo "usage: kirk-mirrorlist YYYY-MM-DD | --read FILE" >&2; exit 2 ;;
+    echo "usage: kirk-mirrorlist YYYY-MM-DD | --arch | --read FILE" >&2; exit 2 ;;
   *)
     valid "$1" || { echo "kirk-mirrorlist: '$1' isn't a day (YYYY-MM-DD)" >&2; exit 1; }
     cat <<EOF

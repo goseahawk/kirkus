@@ -42,6 +42,11 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   date is taken back by publishing a newer version with an earlier date, with the weekly workflow
   disabled meanwhile. Package lists come only from the archive's copy of the day; packages come from
   Arch's mirrors first (a pacman `CacheServer`). Both addresses are only in `kirk-mirrorlist`.
+- **Arch mode** (`ARCH_MODE=yes` in `/etc/kirk-update.conf`, `kirk-update --arch-mode on|off`, or System
+  Update → Updates from) takes packages straight from Arch's mirrors. kirkus versions still apply
+  their files, but in Arch mode nothing goes back (`--goto` is refused, `apply-to-installed.sh` never
+  uses `-Syuu`), and automatic updates wait for new Arch news to be read. Every future
+  `apply-to-installed.sh` must keep reading `ARCH_MODE`.
 - **`kirk-update` does every update** (one at a time, progress in `/run/kirkus`, a line per update in
   `/var/log/kirkus/history`); other scripts don't run `pacman -Syu`. After going back, an older
   `kirk-update` reads what newer ones wrote, so only ever add to the history format and the

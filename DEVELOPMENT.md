@@ -82,6 +82,18 @@ from the same day, so it can't cause a partial upgrade.
   it's out and updates the apps once 7 days have passed since the last update, both only on mains
   power and not on a metered connection; `notify` only sends a notification, once per version; `no`
   does neither. The older `AUTO_UPDATE=no` counts as `notify`. Updates never overwrite that file.
+- **Arch mode** (`ARCH_MODE=yes` in `/etc/kirk-update.conf`) gets packages straight from Arch's
+  mirrors (`kirk-mirrorlist --arch`) instead of a kirkus version's day. `kirk-update --arch-mode
+  on|off` switches (under the update lock): it sets the key, rewrites the mirrorlist, refreshes
+  pacman's lists and adds an `arch-on` or `arch-off` line to the history, which doesn't count as an
+  update. In Arch mode, every update rewrites the mirrorlist for the mode first and then upgrades
+  from Arch; new kirkus versions still apply their files, and their `apply-to-installed.sh` reads
+  `ARCH_MODE` itself (Arch's mirrors, never `-Syuu`) while still recording the version's
+  `ARCH_DATE`. `--goto` is refused, and automatic updates wait when Arch has posted news since the
+  last update (one notification per news date, `/var/lib/kirkus/news-told`). Leaving Arch mode
+  points pacman back at the current version's day and keeps the newer packages until a kirkus
+  version passes them; `kirk-update --goto <that version>` matches its packages exactly. History
+  lines in Arch mode have `arch` as their day.
 - **System Update** is the window for all of it (see below). Notifications come from `kirk-notify`,
   which sends to every logged-in Plasma session.
 - Going back can bring an earlier Firefox, which would then refuse the profile ("You've launched an
@@ -146,6 +158,9 @@ Btrfs); and the update history.
 - Changes go through pkexec: `org.kirkus.update` for `kirk-update --start [--goto VERSION]`, which
   starts `kirk-update-now.service` or `kirk-update-goto@VERSION.service`, so closing the window never
   stops an update; `org.kirkus.auto-update` for `kirk-auto-update on|notify|off`.
+- **Updates from** shows the source; **Change…** opens the Update Source dialog (kirkus versions or Arch
+  mode), applied like the other setting. In Arch mode the window shows Arch's news since the last update
+  (from archlinux.org's feed) and doesn't offer Go Back or Other Versions.
 - It looks and behaves like KDE's own settings windows: the setting changes on Apply, with Help,
   Defaults, Reset, OK, Apply and Cancel along the bottom, and asks before closing with an unapplied
   change. See "GUI apps" in CLAUDE.md.

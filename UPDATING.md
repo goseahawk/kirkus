@@ -33,7 +33,7 @@ on, and a notification tells you when it's done.
   lists every update so far.
 
 In Konsole, `sudo kirk-update` does the same. `sudo pacman -Syu` on its own won't find anything new,
-because kirkus decides which system software your computer uses.
+because kirkus decides which system software your computer uses (except in Arch mode, below).
 
 **Just your apps:** System Settings → **Flatpak Update** (or Discover → **Updates**), then click
 **Update All**.
@@ -49,12 +49,30 @@ In System Update, choose one, then click **Apply**:
 - **Don't check for updates:** nothing happens by itself. Open System Update now and then and click
   **Update Now**.
 
+## Arch mode
+
+kirkus normally gives you Arch Linux's packages a week after Arch, as kirkus versions. If you'd rather
+have every update as soon as Arch publishes it, switch to **Arch mode**: in System Update, next to
+**Updates from**, click **Change…**, choose **Arch mode**, click **OK**, then **Apply**.
+
+In Arch mode:
+
+- **Update Now** gets the newest software Arch has published.
+- Read [Arch's news](https://archlinux.org/news/) before updating: now and then an update needs a
+  manual step. System Update shows any news posted since your last update, and automatic updates wait
+  until you've updated by hand.
+- New versions of kirkus still bring kirkus's own improvements.
+- Going back to an earlier kirkus version isn't available, but snapshots are.
+
+To leave Arch mode, choose **kirkus versions** the same way. Your computer keeps the newer software it
+has, and kirkus versions take over again as they catch up.
+
 ## If an update breaks something
 
-**Go back to the version you had before.** Open System Update and click **Go Back to kirkus …**, then
-restart when it's done. Your files, settings and apps from Discover stay as they are. kirkus then
-won't install the version you went back from by itself; it waits for the next one. To pick another
-version, click **Other Versions…**.
+**Go back to the version you had before** (not in Arch mode). Open System Update and click **Go
+Back to kirkus …**, then restart when it's done. Your files, settings and apps from Discover stay as
+they are. kirkus then won't install the version you went back from by itself; it waits for the next
+one. To pick another version, click **Other Versions…**.
 
 **If your computer doesn't start properly,** start it from a snapshot instead (with the default
 Btrfs filesystem):
@@ -81,6 +99,7 @@ higher number is newer.
 | `kirk-update --check` | is there a newer version of kirkus? |
 | `sudo kirk-update --goto 26.11.28` | switch to that version of kirkus, system software included |
 | `sudo kirk-update --main` | install the very newest kirkus changes, even ones not released yet |
+| `sudo kirk-update --arch-mode on` / `off` | Arch mode on or off, the same as in System Update |
 | `kirk-auto-update status` | the automatic update setting, and when you last updated |
 | `sudo kirk-auto-update on` / `notify` / `off` | the same as the choice in System Update |
 | `journalctl -u kirk-update-now -u kirk-auto-update` | what the updates did |

@@ -62,9 +62,18 @@ fi
 
 # ---------------------------------------------------------------------------------------- packages
 # This version uses the Arch Linux packages of one day (arch-date). Point pacman there, then bring the
-# whole system to that day, adding anything kirkus needs that's missing.
+# whole system to that day, adding anything kirkus needs that's missing. In Arch mode (System Update),
+# pacman points at Arch's mirrors instead, for the newest packages, and never goes back.
 ARCH_DATE=$(sh "$SRC/usr/local/bin/kirk-mirrorlist" --read "$HERE/arch-date")
-echo "== packages: Arch Linux as of $ARCH_DATE =="
+ARCH_MODE=$(sed -n 's/^ARCH_MODE=//p' /etc/kirk-update.conf 2>/dev/null | tail -1 || true)
+if [[ $ARCH_MODE == yes ]]; then
+  echo "== packages: Arch mode, the newest from Arch Linux =="
+  MIRRORS_FOR=--arch
+  KIRK_ALLOW_DOWNGRADE=no
+else
+  echo "== packages: Arch Linux as of $ARCH_DATE =="
+  MIRRORS_FOR=$ARCH_DATE
+fi
 PKGS=(kinfocenter fastfetch discover flatpak kdialog xf86-input-libinput plymouth power-profiles-daemon
       zram-generator ufw plasma-firewall python-pyqt6)
 case $KIRK_CPU in
@@ -81,7 +90,7 @@ for p in "${PKGS[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || MISSING+=("$p"); do
 ML=/etc/pacman.d/mirrorlist
 PREV_ML=$(mktemp)
 cp "$ML" "$PREV_ML" 2>/dev/null || true
-sh "$SRC/usr/local/bin/kirk-mirrorlist" "$ARCH_DATE" > "$ML.kirkus-new"
+sh "$SRC/usr/local/bin/kirk-mirrorlist" "$MIRRORS_FOR" > "$ML.kirkus-new"
 mv "$ML.kirkus-new" "$ML"
 pkgs_ok=yes
 if [[ ${KIRK_ALLOW_DOWNGRADE:-no} == yes ]]; then

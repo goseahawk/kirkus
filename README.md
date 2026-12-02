@@ -110,9 +110,9 @@ password you chose.
 ## Updates
 
 kirkus keeps itself up to date. Each version of kirkus comes with its own set of system software, a
-week behind Arch Linux, and new versions install by themselves; your Flatpak apps update once a week. It waits until
-you're plugged in and not on a metered connection, and a notification tells you when it's done and
-whether to restart.
+week behind Arch Linux, and new versions install by themselves; your Flatpak apps update once a
+week. It waits until you're plugged in and not on a metered connection, and a notification tells you
+when it's done and whether to restart.
 
 Everything is in System Settings → **System Update**:
 
@@ -120,6 +120,7 @@ Everything is in System Settings → **System Update**:
   on its own won't find anything new, because kirkus decides which system software you get.
 - **Automatic updates:** update automatically, just get a notification, or neither.
 - **Go back:** return to the version you had before, if an update caused a problem.
+- **Arch mode:** every update as soon as Arch publishes it (**Updates from** → **Change…**).
 - **Just your apps:** System Settings → **Flatpak Update**, or Discover → Updates.
 
 See [UPDATING.md](UPDATING.md) for the details.
