@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Openbox for the live USB: one desktop, new windows centred and focused, and only the basic
+<!-- Openbox for the live USB: one desktop, new windows centred and focused, title bars like KDE's Breeze
+     (the kirkus theme in /usr/share/themes/kirkus), and only the basic
      mouse and keyboard controls (move by the title bar, close button, Alt+Tab, Alt+F4). -->
 <openbox_config xmlns="http://openbox.org/3.4/rc">
   <focus><focusNew>yes</focusNew><followMouse>no</followMouse></focus>
   <placement><policy>Smart</policy><center>yes</center></placement>
   <theme>
-    <name>Clearlooks</name>
+    <name>kirkus</name>
     <titleLayout>NLC</titleLayout>
-    <font place="ActiveWindow"><name>Noto Sans</name><size>10</size><weight>Bold</weight></font>
-    <font place="InactiveWindow"><name>Noto Sans</name><size>10</size><weight>Bold</weight></font>
+    <font place="ActiveWindow"><name>Noto Sans</name><size>10</size><weight>Normal</weight></font>
+    <font place="InactiveWindow"><name>Noto Sans</name><size>10</size><weight>Normal</weight></font>
   </theme>
   <desktops><number>1</number></desktops>
   <keyboard>

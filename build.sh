@@ -41,10 +41,16 @@ sed -i '/^broadcom-wl$/d' "$P/packages.x86_64"
 # linux-headers + dkms are needed so broadcom-wl-dkms can build the 'wl' module into the ISO.
 for pkg in networkmanager wpa_supplicant broadcom-wl-dkms dkms linux-headers gptfdisk dosfstools \
            e2fsprogs btrfs-progs arch-install-scripts archinstall parted \
-           xorg-server xorg-xinit xorg-xsetroot xorg-setxkbmap xf86-input-libinput mesa openbox xterm tk noto-fonts; do
-  # the second line is the small graphical start screen (kirk-live-gui)
+           xorg-server xorg-xinit xorg-xsetroot xorg-setxkbmap xf86-input-libinput mesa openbox xterm noto-fonts \
+           python-pyqt6 qt6-svg breeze breeze-icons; do
+  # the last two lines are the graphical start screen (kirk-live-gui): Openbox, and a Qt app in KDE's
+  # Breeze style and icons
   grep -qx "$pkg" "$P/packages.x86_64" || echo "$pkg" >> "$P/packages.x86_64"
 done
+# Breeze's widget style comes in the same package as KDE's wallpapers (38 MiB); the live USB has no use
+# for them. This only affects building the live image, not what the installer installs.
+sed -i 's|^#\?NoExtract *=.*|NoExtract   = usr/share/wallpapers/*|' "$P/pacman.conf"
+grep -q '^NoExtract *= usr/share/wallpapers' "$P/pacman.conf" || { echo "Couldn't set NoExtract in pacman.conf"; exit 1; }
 
 # iwd does not work with the Broadcom wl driver, so use NetworkManager + wpa_supplicant instead
 find "$P/airootfs/etc/systemd/system" \( -name 'iwd.service' -o -name 'systemd-networkd.service' \
@@ -67,6 +73,8 @@ cp -a "$HERE/overlay/hardware/." "$P/airootfs/root/kirk-hardware/"
 install -Dm755 "$HERE/overlay/installed/usr/local/bin/kirk-detect" "$P/airootfs/usr/local/bin/kirk-detect"
 install -Dm644 "$HERE/overlay/hardware/broadcom-wl/etc/modprobe.d/broadcom-wl.conf" \
   "$P/airootfs/usr/share/kirkus/broadcom-wl-blacklist.conf"
+# the kirkus colours (KDE's kdeglobals) for the start screen, which reads them like any KDE app
+install -Dm644 "$HERE/overlay/installed/etc/xdg/kdeglobals" "$P/airootfs/etc/xdg/kdeglobals"
 ln -sf /etc/systemd/system/kirk-live-wifi.service \
   "$P/airootfs/etc/systemd/system/multi-user.target.wants/kirk-live-wifi.service"
 

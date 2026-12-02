@@ -14,7 +14,7 @@ install and use kirkus, see the [README](README.md).
 | `UPDATING.md` | how to keep an installed system up to date |
 | `DEVELOPMENT.md` | this file |
 | `CLAUDE.md` | project notes that Claude Code reads automatically |
-| `overlay/airootfs/` | files for the live USB: `install.sh`, `kirk-install-backend`, live Wi-Fi detection |
+| `overlay/airootfs/` | files for the live USB: `install.sh`, `kirk-install-backend`, the start screen, live Wi-Fi detection |
 | `overlay/installed/` | files copied into every installed system (incl. `kirk-detect`) |
 | `overlay/hardware/broadcom-wl/` | added only when a chip needs the `wl` driver |
 | `overlay/hardware/mac/` | added only on Intel Macs |
@@ -154,6 +154,23 @@ Btrfs); and the update history.
   workflow puts above the install instructions.
 
 ## The installer
+
+### The start screen
+
+On the live USB, logging in on the first console starts X with `kirk-live-gui`: Openbox, with its
+kirkus theme (title bars like KDE's Breeze, `usr/share/themes/kirkus`), and the start screen,
+`/usr/share/kirkus/live/launcher.py`. It's a PyQt6 app that looks like KDE made it: two Breeze
+buttons (Connect to Wi-Fi, Install kirkus), each opening an xterm, the network status from `nmcli`,
+and Restart / Shut Down / Text Console. While the installer's window is open, those three ask first.
+"Text Console" ends the X session and shows the text instructions (`welcome`; `gui` restarts it).
+
+The live USB has no Plasma, so the start screen sets what Plasma's platform theme would: the Breeze
+style, the palette from `/etc/xdg/kdeglobals` (`build.sh` copies the installed system's), Breeze Dark
+icons recoloured to the scheme as KDE does, Noto Sans, and a display scale from the screen height
+(100% at 900 pixels, up to 200%). In a Plasma 6 test it rendered pixel-identical to KDE's own
+theming. Its window is an X "desktop" window, so Openbox keeps it under the terminal windows. It needs
+`python-pyqt6`, `qt6-svg`, `breeze` and `breeze-icons` (about 85 MiB of ISO); `build.sh` leaves out
+the wallpapers that come with `breeze`.
 
 ### Hardware detection
 
