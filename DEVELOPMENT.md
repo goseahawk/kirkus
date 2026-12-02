@@ -126,9 +126,11 @@ when it moves, and an old day's keyring can hold packagers' keys that have expir
 refuses. If a published date turns out bad, publish a newer version with an earlier date: computers
 then take their packages back to it. Disable the weekly release first, or it moves on again.
 
-The archive is `archive.archlinux.org`: one server run by Arch, not their mirror network. Its address
-is only in `kirk-mirrorlist`, so moving to a mirror of the archive, or a copy of our own, is a
-one-line change.
+The package lists come from `archive.archlinux.org`, the Arch Linux Archive: one server run by Arch,
+not their mirror network, and it slows right down under a whole install's worth of downloads. So the
+packages themselves come from Arch's own mirrors first (`geo.mirror.pkgbuild.com`, as a pacman
+`CacheServer`, which is never used for package lists), and from the archive only when a mirror no
+longer has that version. Both addresses are only in `kirk-mirrorlist`.
 
 ## System Update
 

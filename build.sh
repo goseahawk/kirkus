@@ -76,9 +76,11 @@ ln -sf /etc/systemd/system/kirk-live-wifi.service \
 MIRRORLIST="$HERE/overlay/installed/usr/local/bin/kirk-mirrorlist"
 ARCH_DATE=$(sh "$MIRRORLIST" --read "$HERE/arch-date")
 echo "Arch packages from $ARCH_DATE"
-SERVER=$(sh "$MIRRORLIST" "$ARCH_DATE" | sed -n 's/^Server = //p')
-sed -i "s|^Include = /etc/pacman.d/mirrorlist$|Server = $SERVER|" "$P/pacman.conf"
-grep -qF "Server = $SERVER" "$P/pacman.conf" || { echo "Couldn't point the build at $ARCH_DATE in pacman.conf"; exit 1; }
+# each repository's mirrorlist Include becomes that day's server lines
+SERVERS=$(sh "$MIRRORLIST" "$ARCH_DATE" | grep -E '^(CacheServer|Server) = ')
+SERVERS=$SERVERS awk '$0 == "Include = /etc/pacman.d/mirrorlist" {print ENVIRON["SERVERS"]; next} {print}' \
+  "$P/pacman.conf" > "$P/pacman.conf.kirkus" && mv "$P/pacman.conf.kirkus" "$P/pacman.conf"
+grep -qF "$(grep '^Server' <<<"$SERVERS")" "$P/pacman.conf" || { echo "Couldn't point the build at $ARCH_DATE in pacman.conf"; exit 1; }
 mkdir -p "$P/airootfs/etc/pacman.d"
 sh "$MIRRORLIST" "$ARCH_DATE" > "$P/airootfs/etc/pacman.d/mirrorlist"
 echo "$ARCH_DATE" > "$P/airootfs/etc/kirk-arch-date"

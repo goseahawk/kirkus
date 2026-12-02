@@ -40,7 +40,8 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   waits). Moving it by hand: read Arch's news first (kirkus computers no longer see it; manual steps
   go in `apply-to-installed.sh`), use yesterday or earlier, keep it within a week or two of Arch. A bad
   date is taken back by publishing a newer version with an earlier date, with the weekly workflow
-  disabled meanwhile. The archive's address is only in `kirk-mirrorlist`.
+  disabled meanwhile. Package lists come only from the archive's copy of the day; packages come from
+  Arch's mirrors first (a pacman `CacheServer`). Both addresses are only in `kirk-mirrorlist`.
 - **`kirk-update` does every update** (one at a time, progress in `/run/kirkus`, a line per update in
   `/var/log/kirkus/history`); other scripts don't run `pacman -Syu`. After going back, an older
   `kirk-update` reads what newer ones wrote, so only ever add to the history format and the

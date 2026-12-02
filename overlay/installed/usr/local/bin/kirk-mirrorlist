@@ -5,9 +5,16 @@
 #     kirk-mirrorlist --read FILE     print the day an arch-date file names (fails if it names none)
 #
 # Each kirkus version names its day in the project's arch-date file. apply-to-installed.sh, the
-# installer and build.sh all write their mirrorlist with this, so the archive's address is only here.
+# installer and build.sh all write their mirrorlist with this, so the addresses are only here.
+#
+# The package lists come from the archive's copy of that day, and only from there. The packages
+# themselves are fetched from Arch's own mirror network first (a CacheServer, which pacman never uses
+# for package lists): every package that hasn't changed since that day is still there. Only versions
+# the mirrors have replaced since come from the archive, a single server that slows right down under a
+# whole install's worth of downloads.
 set -eu
 ARCHIVE=https://archive.archlinux.org/repos
+MIRROR=https://geo.mirror.pkgbuild.com
 
 valid() {   # a real calendar day, written YYYY-MM-DD
   case $1 in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) return 1 ;; esac
@@ -28,6 +35,7 @@ case ${1:-} in
 # kirkus: this computer uses Arch Linux packages as they were on $1, from the Arch Linux
 # Archive. kirkus updates move to a newer day and rewrite this file, so don't edit it by hand.
 # See System Settings > System Update, or: kirk-update --check
+CacheServer = $MIRROR/\$repo/os/\$arch
 Server = $ARCHIVE/$(echo "$1" | tr - /)/\$repo/os/\$arch
 EOF
     ;;
