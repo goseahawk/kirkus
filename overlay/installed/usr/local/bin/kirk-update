@@ -53,6 +53,7 @@ STATUS=$RUN/status
 LOG=$RUN/update.log
 LOCK=$RUN/lock
 HIST=$R/var/log/kirkus/history
+TOLD=$R/var/lib/kirkus/failure-told   # the failed automatic update last notified about
 CACHE=$R/var/cache/kirkus
 ver_re='^[0-9]{2}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$'
 
@@ -216,8 +217,15 @@ on_exit() {
   [[ -n $S_RESULT ]] || S_RESULT="The update stopped unexpectedly."
   write_status
   history_add "$S_ACTION" "$FROM" "$TO" "$TO_DATE" failed
+  # Automatic updates (KIRK_AUTO=yes, from kirk-auto-update) that keep failing say so once per version,
+  # not every time they try again.
+  if [[ ${KIRK_AUTO:-} == yes && $(cat "$TOLD" 2>/dev/null) == "$S_ACTION $TO" ]]; then
+    echo "(Not saying again that this update didn't finish.)"
+    return
+  fi
   "$BIN/kirk-notify" "Update didn't finish" \
     "Open System Update in System Settings to see what happened and try again." 9>&- || true
+  if [[ ${KIRK_AUTO:-} == yes ]]; then mkdir -p "${TOLD%/*}" && echo "$S_ACTION $TO" > "$TOLD"; fi
 }
 
 fail() { echo; echo "$1"; S_RESULT=$1; exit 1; }   # stop, saying why (System Update shows it)
@@ -228,6 +236,7 @@ finish() {
   S_STATE="done" S_RESULT=$1 S_FINISHED=$(date +%s) S_STEP_NO=$S_STEPS S_STEP=""
   write_status
   DONE=yes
+  rm -f "$TOLD"
   [[ -n ${2:-} ]] && "$BIN/kirk-notify" "$2" "$3" 9>&-
   return 0
 }
@@ -296,17 +305,38 @@ apply_fetched() {   # apply_fetched VERSION [ENV...]: run the downloaded version
   inhibit env KIRK_VERSION="$v" KIRK_SNAPSHOT_TAKEN=yes "$@" bash "$SRC/apply-to-installed.sh" 9>&-
 }
 
+# pacman, tried up to three times, as apply-to-installed.sh does: Arch's servers can stall in a big
+# download, and on a computer that has been off for months some of Arch's signing keys can have expired
+# since. Arch's own archlinux-keyring-wkd-sync renews them from archlinux.org.
+KEYS_RENEWED=no
+pacman_tries() {
+  local try
+  for try in 1 2 3; do
+    inhibit pacman "$@" 9>&- && return 0
+    (( try < 3 )) || break
+    if [[ $KEYS_RENEWED == no ]] && command -v archlinux-keyring-wkd-sync >/dev/null 2>&1; then
+      echo "Renewing Arch Linux's signing keys from archlinux.org, then trying again..."
+      archlinux-keyring-wkd-sync 9>&- >/dev/null 2>&1 || true   # a few can't be renewed; that's fine
+      KEYS_RENEWED=yes
+    else
+      echo "Trying again in a minute..."
+      sleep 60
+    fi
+  done
+  return 1
+}
+
 system_packages() {   # bring the packages to this computer's day (normally there already)
-  pacman -Sy --noconfirm 9>&- || return 1
+  pacman_tries -Sy --noconfirm || return 1
   if [[ -z $(pacman -Qqu 2>/dev/null) ]]; then
     pacman -Su --noconfirm 9>&-    # nothing to do, but pacman's log notes the update
     return
   fi
   snapshot "Before system updates"
   if pacman -Qqu archlinux-keyring >/dev/null 2>&1; then
-    inhibit pacman -S --noconfirm archlinux-keyring 9>&- || return 1
+    pacman_tries -S --noconfirm archlinux-keyring || return 1
   fi
-  inhibit pacman -Su --noconfirm 9>&-
+  pacman_tries -Su --noconfirm
 }
 
 APPS=no

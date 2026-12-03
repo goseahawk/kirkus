@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = grub
+
+[Action]
+Description = Updating GRUB on the EFI partition (kirk-grub-update)...
+When = PostTransaction
+Exec = /usr/local/bin/kirk-grub-update

@@ -1,0 +1,141 @@
+# Long jump test: does a kirkus computer that hasn't been updated for months update cleanly to this
+# version? It sets up kirkus computers as they were half a year and a year before this version's Arch
+# date, then wakes them up and updates them the way kirkus computers update (tools/long-jump.sh). The
+# old days come from arch-date-history, each with the kirkus release that used it; until kirkus is that
+# old, it starts from kirkus's first Arch date.
+#
+# The Weekly release workflow runs it on the new Arch date before releasing, and waits if it fails. Run
+# it by hand from Actions > Long jump test > Run workflow, optionally from any day you like (one no kirkus
+# computer ever had works too: it's then an Arch system with kirkus's packages).
+name: Long jump test
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Start from this day (YYYY-MM-DD); empty: half a year and a year back"
+        required: false
+        default: ""
+  workflow_call:               # from the Weekly release workflow
+    inputs:
+      ref:
+        description: "The commit to test"
+        type: string
+        default: ""
+      day:
+        description: "Test as if arch-date named this day (the new day, before it's committed)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      jumps: ${{ steps.plan.outputs.jumps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0          # the release tags, to set up each old computer with its release
+
+      - name: Pick the days to start from
+        id: plan
+        env:
+          DAY: ${{ inputs.day }}
+          FROM: ${{ inputs.from }}
+        run: |
+          day_re='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          new=${DAY:-$(grep -m1 -Ex '[0-9]{4}-[0-9]{2}-[0-9]{2}' arch-date || true)}
+          [[ $new =~ $day_re ]] || { echo "::error::No Arch date to test"; exit 1; }
+          mapfile -t known < <(grep -Ex '[0-9]{4}-[0-9]{2}-[0-9]{2}' arch-date-history | sort -u)
+          (( ${#known[@]} )) || known=("$new")
+          release_for() {   # the newest release whose arch-date is that day
+            local t
+            for t in $(git tag --list '[0-9][0-9].[0-9][0-9].[0-9][0-9]*' | sort -rV); do
+              if [[ $(git show "$t:arch-date" 2>/dev/null | grep -m1 -Ex '[0-9]{4}-[0-9]{2}-[0-9]{2}') == "$1" ]]; then
+                echo "$t"; return
+              fi
+            done
+          }
+          days=()
+          if [[ -n $FROM ]]; then
+            [[ $FROM =~ $day_re && $FROM < $new ]] || { echo "::error::'$FROM' isn't a day before $new"; exit 1; }
+            days=("$FROM")
+          else
+            for months in 6 12; do
+              back=$(date -ud "$new -$months months" +%F)
+              d=${known[0]}                     # the latest known day on or before that
+              for k in "${known[@]}"; do [[ $k > $back ]] && break; d=$k; done
+              # nothing worth testing within two weeks, and no day twice
+              (( ($(date -ud "$new" +%s) - $(date -ud "$d" +%s)) / 86400 >= 14 )) || continue
+              [[ " ${days[*]} " == *" $d "* ]] || days+=("$d")
+            done
+          fi
+          jumps=$(for d in "${days[@]}"; do
+                    jq -nc --arg from "$d" --arg version "$(release_for "$d")" '{from: $from, version: $version}'
+                  done | jq -sc .)
+          if (( ${#days[@]} )); then echo "Testing the update to $new from: ${days[*]}"
+          else echo "Nothing to test yet: kirkus's first Arch date is less than two weeks before $new."; fi
+          echo "jumps=$jumps" >> "$GITHUB_OUTPUT"
+
+  jump:
+    needs: plan
+    if: needs.plan.outputs.jumps != '[]'
+    name: From ${{ matrix.jump.from }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        jump: ${{ fromJSON(needs.plan.outputs.jumps) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+
+      - name: Use the new Arch date
+        if: inputs.day != ''
+        env:
+          DAY: ${{ inputs.day }}
+        run: |
+          sed -i -E "s/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/$DAY/" arch-date
+          grep -qx "$DAY" arch-date
+          grep -qx "$DAY" arch-date-history || echo "$DAY" >> arch-date-history
+
+      - name: Make room on the test machine
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/boost /usr/local/.ghcup || true
+          df -h / /mnt
+
+      - name: Set up a kirkus computer from ${{ matrix.jump.from }} and update it
+        env:
+          FROM: ${{ matrix.jump.from }}
+          VERSION: ${{ matrix.jump.version }}
+        run: |
+          set -o pipefail
+          # the disk with the most room
+          work=/mnt/long-jump
+          if (( $(df --output=avail / | tail -1) > $(df --output=avail /mnt 2>/dev/null | tail -1 || echo 0) )); then
+            work=/var/tmp/long-jump
+          fi
+          echo "WORK=$work" >> "$GITHUB_ENV"
+          sudo tools/long-jump.sh "$work" "$FROM" $VERSION 2>&1 | tee "$RUNNER_TEMP/long-jump.log"
+
+      - name: Summary
+        if: always()
+        run: |
+          if [[ -f $WORK/summary.md ]]; then cat "$WORK/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          else echo "### Long jump from ${{ matrix.jump.from }}: didn't get as far as the update" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Keep the log with this run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: long-jump-from-${{ matrix.jump.from }}
+          path: ${{ runner.temp }}/long-jump.log
+          retention-days: 30

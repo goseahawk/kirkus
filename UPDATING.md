@@ -15,10 +15,14 @@ behind Arch Linux, so Arch's own users have tried it first. System Update shows 
 and what's in the next one.
 
 - kirkus waits until you're **plugged in** and **not on a metered connection** (like a phone
-  hotspot), so it won't drain your battery or your data. If you're offline, it tries again later.
+  hotspot), so it won't drain your battery or your data. If you're offline, it tries again later. If
+  an update doesn't finish, it tells you once and tries again the next day.
 - With the default Btrfs filesystem, it takes a **snapshot** first, so you can go back if something
   goes wrong (see "If an update breaks something").
 - Your computer won't switch off or go to sleep while system software is being installed.
+- If your computer hasn't been updated for months, the next update catches up in steps, so it takes
+  longer and downloads more. Leave it plugged in. If it's interrupted, it carries on from where it got
+  to next time.
 
 ## Updating right now
 

@@ -7,5 +7,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/kirk-update
-TimeoutStartSec=3h
+# long enough for a computer that has been off for months to catch up in steps; stopping pacman
+# half way would leave a broken system
+TimeoutStartSec=12h
 Environment=HOME=/root

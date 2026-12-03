@@ -11,6 +11,7 @@ install and use kirkus, see the [README](README.md).
 | `build-docker.sh` | builds the ISO on any other OS, in a container |
 | `apply-to-installed.sh` | updates an existing install to the current project |
 | `arch-date` | the day of Arch Linux packages this version of kirkus uses (see "The Arch date") |
+| `arch-date-history` | every Arch date a release has used; computers far behind catch up through them (see "Long jumps") |
 | `UPDATING.md` | how to keep an installed system up to date |
 | `DEVELOPMENT.md` | this file |
 | `CLAUDE.md` | project notes that Claude Code reads automatically |
@@ -21,8 +22,8 @@ install and use kirkus, see the [README](README.md).
 | `branding/` | the logo files (`build/`) and the tools that make every screen image from them (`tools/`) |
 | `site/` | the download website, published to GitHub Pages by `.github/workflows/website.yml` |
 | `touchpad-page/` | System Settings' Touchpad page as kirkus ships it: KDE's page with "Physical clicks: Ignore" (see "Touchpad page") |
-| `.github/` | the Build ISO, Weekly release, Touchpad page and Website workflows, and the weekly release's helper script |
-| `tools/` | Intel Mac boot troubleshooting: a read-only diagnosis script and a repair script |
+| `.github/` | the Build ISO, Weekly release, Long jump test, Touchpad page and Website workflows, and the weekly release's helper script |
+| `tools/` | Intel Mac boot troubleshooting (a read-only diagnosis script and a repair script), and the long jump test (`long-jump.sh`) |
 
 ## Building the ISO
 
@@ -44,9 +45,10 @@ or `git pull` in an existing copy), then run from its folder:
 
 It takes a snapshot first (Btrfs), points pacman at the project's Arch date and brings every package
 to it (see "The Arch date"), then installs the same files and settings as the installer (branding,
-splash screens, login screen, About page, updates, hardware support) without reinstalling. It never
-touches the EFI partition or reinstalls GRUB, so the way the computer boots stays as it is, and it's
-safe to run more than once. The version it records is today's date; set `KIRK_VERSION=26.11.18` to
+splash screens, login screen, About page, updates, hardware support) without reinstalling. When the
+grub package has changed, it puts that GRUB on the EFI partition, where the computer already starts it
+(see "GRUB on the EFI partition"), so the way the computer boots stays as it is. It's safe to run more
+than once. The version it records is today's date; set `KIRK_VERSION=26.11.18` to
 choose it. `KIRK_ALLOW_DOWNGRADE=yes` also takes packages newer than the Arch date back to it.
 
 `sudo kirk-update --main` does the same with the newest commit on GitHub's main branch, without a
@@ -74,6 +76,12 @@ from the same day, so it can't cause a partial upgrade.
   - `/run/kirkus/restart-needed`, gone at the next start
   - `/var/log/kirkus/history`: a line per update (format in `kirk-update`). It's in `/var/log` so
     that restoring a snapshot doesn't rewind it; the installer writes the first line.
+
+  Every pacman run in an update is tried three times (the archive can stall). After the first failure
+  it renews Arch's signing keys from archlinux.org (`archlinux-keyring-wkd-sync`), which a computer
+  that has been off for months can need. The update services allow 12 hours.
+- **Far behind:** a computer whose packages are more than half a year older than the new version's day
+  catches up in steps, through the days in `arch-date-history` (see "Long jumps").
 - **Going back:** automatic updates never install a version the computer went back from, with
   `--goto` or by restoring a snapshot (the computer is then on an older version than the history's
   last line). They wait for the next version; `kirk-update --goto` installs it anyway.
@@ -83,6 +91,8 @@ from the same day, so it can't cause a partial upgrade.
   it's out and updates the apps once 7 days have passed since the last update, both only on mains
   power and not on a metered connection; `notify` only sends a notification, once per version; `no`
   does neither. The older `AUTO_UPDATE=no` counts as `notify`. Updates never overwrite that file.
+  An automatic update that doesn't finish is tried again once a day (a newer version at once), and
+  says so in one notification per version (`/var/lib/kirkus/failure-told`).
 - **Arch mode** (`ARCH_MODE=yes` in `/etc/kirk-update.conf`) gets packages straight from Arch's
   mirrors (`kirk-mirrorlist --arch`) instead of a kirkus version's day. `kirk-update --arch-mode
   on|off` switches (under the update lock): it sets the key, rewrites the mirrorlist, refreshes
@@ -116,6 +126,11 @@ computers stay a week or two behind Arch: Arch's own users find a bad update fir
 (What's New in System Update) list the notable version changes: Linux, Plasma, Firefox and so on.
 
 - It never moves the date backwards, so a week after a manual release with a newer date, it skips.
+- Before it moves the date, the **Long jump test** updates kirkus computers from half a year and a
+  year back to the new day (see "Long jumps"). If that fails, it opens an issue and waits. Fix what
+  broke, then run the workflow by hand. **Release even if the long jump test fails** is only for when
+  the test itself is at fault (an Arch server down, say).
+- Each date it releases is added to `arch-date-history`.
 - It waits, and opens an issue, when Arch has posted news since the last date that mentions a manual
   step or security. Read the news, make any change kirkus computers need in `apply-to-installed.sh`,
   then run the workflow by hand (Actions → Weekly release → Run workflow) with **Release despite Arch
@@ -129,21 +144,65 @@ computers stay a week or two behind Arch: Arch's own users find a bad update fir
 1. Read [Arch's news](https://archlinux.org/news/) since the current date. kirkus computers no longer
    see it, so any manual step it asks for is kirkus's job now: do it in `apply-to-installed.sh`, or
    stay on an earlier day.
-2. Change the date in `arch-date` to yesterday or earlier, and push to main.
-3. Try it on a kirkus computer: `sudo kirk-update --main`. Use it for a day or two.
+2. Change the date in `arch-date` to yesterday or earlier, add it to the end of `arch-date-history`,
+   and push to main.
+3. Try it on a kirkus computer: `sudo kirk-update --main`. Use it for a day or two. Run Actions → Long
+   jump test too.
 4. Publish a release (the Build ISO workflow). Computers with automatic updates install it within a
    few hours, once they're plugged in.
 
 Keep the date recent, a week or two behind Arch at most: kirkus computers only get security fixes
 when it moves, and an old day's keyring can hold packagers' keys that have expired since, which pacman
 refuses. If a published date turns out bad, publish a newer version with an earlier date: computers
-then take their packages back to it. Disable the weekly release first, or it moves on again.
+then take their packages back to it. Disable the weekly release first, or it moves on again. Delete the
+bad date from `arch-date-history` too, so no computer catches up through it.
 
 The package lists come from `archive.archlinux.org`, the Arch Linux Archive: one server run by Arch,
 not their mirror network, and it slows right down under a whole install's worth of downloads. So the
 packages themselves come from Arch's own mirrors first (`geo.mirror.pkgbuild.com`, as a pacman
 `CacheServer`, which is never used for package lists), and from the archive only when a mirror no
 longer has that version. Both addresses are only in `kirk-mirrorlist`.
+
+### Long jumps
+
+A kirkus computer can sit unused for months and then update in one go. Three things make that work:
+
+- **Catching up in steps.** `apply-to-installed.sh` never moves the packages more than half a year at
+  once (`STEP_DAYS`). From the computer's day (`ARCH_DATE` in `/etc/kirk-release`) it goes to the latest
+  day in `arch-date-history` within half a year, and so on, then to the new day. Each step points
+  pacman at its day, installs the newest keyring first, removes packages Arch has dropped that nothing
+  will need any more (`drop_gone_deps`, only ones Arch packaged), downloads everything, does the
+  one-time fixes Arch's news asked for (`before_step`) and upgrades. Each step but the last records its
+  day, so an update that stops part way carries on from there. In Arch mode the last step is Arch's
+  mirrors.
+- **One-time fixes stay.** A fix for a manual step in Arch's news stays in `before_step` for good:
+  computers that skipped that week still need it, in the step that crosses it. Make it safe on any
+  older kirkus computer and when it's already done, and decide by what's installed (package versions),
+  never by dates. The linux-firmware split of June 2025 is the model.
+- **Old computers update with their own old `kirk-update`.** It downloads the newest release
+  (`github.com/goseahawk/kirkus/archive/refs/tags/<tag>.tar.gz`, tags as bare versions) and runs its
+  `apply-to-installed.sh` with `KIRK_VERSION`, `KIRK_SNAPSHOT_TAKEN` and `KIRK_ALLOW_DOWNGRADE`. Keep all
+  of that working: the repository's address, the tag names, `apply-to-installed.sh` at the top of the
+  project, and those variables.
+
+**The long jump test** (`tools/long-jump.sh`, run by `.github/workflows/long-jump.yml`) checks this on
+Arch's real packages. In a chroot it sets up a kirkus computer as it was on an old day: Arch's bootstrap
+from then, the installer's packages from that day, Arch's signing keys as they were that day, and the
+release that used that day. Then it wakes the computer up today, updates it as `kirk-update` does, and
+checks the result: every package at the new day, none missing a dependency, the boot image and the
+Broadcom driver built for the new kernel, and Plasma, KWin, System Settings, PyQt6, SDDM and
+`kirk-update` able to start. The Weekly release runs it on the new day from half a year and a year back
+(the latest day in `arch-date-history` on or before each; until kirkus is that old, its first day).
+
+- Run it by hand from Actions → Long jump test → Run workflow, optionally from any day. A day no kirkus
+  computer had works too: it's then plain Arch with kirkus's packages. The run's summary lists the
+  checks, and the full log is kept with the run.
+- Or on any Linux computer with 25 GB to spare: `sudo tools/long-jump.sh /var/tmp/jump 2026-06-04`
+  (add a release tag to start from that release). The old computer stays in that folder, so running it
+  again only repeats the update.
+- It can't boot anything: GRUB, the boot splash and the desktop itself aren't covered.
+- When it fails, look for the first error in the log. Usually Arch changed something that needs a
+  manual step (the fix goes in `before_step`), or a package has gone that `drop_gone_deps` can't remove.
 
 ## System Update
 
@@ -271,6 +330,32 @@ falling back to Noto Sans or GRUB's built-in font.
 To change it, edit `GRUB_TIMEOUT` / `GRUB_TIMEOUT_STYLE` in `/etc/default/grub` (`menu` shows it every
 time), then `sudo grub-mkconfig -o /boot/grub/grub.cfg`. Don't set the timeout to 0: the menu can
 become unreachable.
+
+### GRUB on the EFI partition
+
+`grub-mkconfig` writes the boot menu for the installed grub package, and an older GRUB may not read a
+newer menu, so GRUB on the EFI partition has to follow the package. `kirk-grub-update` does that: a
+pacman hook (`kirk-grub.hook`) runs it whenever grub is installed, upgraded or taken back, and every
+kirkus update runs it too.
+
+- It writes one self-contained file (`grub-mkstandalone`, about 2.5 MB) with GRUB's modules inside
+  and a small menu that finds this system's file system by its ID and reads `/boot/grub/grub.cfg`
+  (and grub-btrfs's snapshot menu) from there. Nothing else comes from the disk. A plain `grub-install`
+  would load modules from `/boot/grub/x86_64-efi`, so restoring a snapshot from before a GRUB update
+  would mix two versions, which stops at a `grub>` prompt.
+- It replaces GRUB where this system's GRUB already is: `EFI/kirkus/grubx64.efi` and
+  `EFI/BOOT/BOOTX64.EFI`, each only if it's a GRUB that starts this system (it names this file system,
+  or this partition of its own disk, as `grub-install` writes it). Windows' boot loader, rEFInd and
+  other systems' GRUBs are left alone, and firmware boot entries aren't touched. On a Mac that's
+  `EFI/BOOT/BOOTX64.EFI`, so "EFI Boot" and a `bless` setup keep working.
+- The new file is written next to the old one, then moved over it. Nothing happens when the computer
+  didn't start with UEFI or `/boot/grub` is on encryption, RAID or LVM.
+- The first time, it replaces the installer's GRUB whatever its version. After that it writes when
+  the grub package or the kind of file changes: `/var/lib/kirkus/grub-efi` records both, so changing
+  how the file is made (bump `KIND`) reaches every computer with the next update. `sudo
+  kirk-grub-update --check` says what it would do; `--force` writes it anyway.
+- If a computer doesn't start afterwards, `tools/kirk-boot-fix.sh` from the live USB puts back a plain
+  `grub-install`.
 
 ## Versions and releases
 

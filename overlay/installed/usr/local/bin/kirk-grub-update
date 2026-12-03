@@ -1,0 +1,132 @@
+#!/bin/bash
+# Keeps GRUB on the EFI partition the same version as the grub package. grub-mkconfig writes the boot
+# menu for the installed grub package, and an older GRUB on the EFI partition may not read it (a newer
+# one always can). pacman runs this when grub is installed or upgraded (kirk-grub.hook), and every
+# kirkus update runs it too. The first time, it replaces the installer's GRUB whatever its version.
+#
+# GRUB is written as one self-contained file (grub-mkstandalone) that reads only its menu from the
+# disk, so rolling the system back to a snapshot can never leave GRUB half old and half new. It
+# replaces only this system's own GRUB, in the same place, so the computer starts the same way as
+# before (a Mac's "EFI Boot", or whatever bless pointed at): EFI/kirkus/grubx64.efi and
+# EFI/BOOT/BOOTX64.EFI, each only if it's a GRUB that starts this system. Windows' boot loader,
+# rEFInd and other systems' GRUBs are left alone. Each new file is written next to the old one first,
+# then moved over it.
+#
+#     sudo kirk-grub-update           write GRUB if the grub package changed since it was last written
+#                                     (or it's still the installer's)
+#     sudo kirk-grub-update --force   write it anyway
+#     sudo kirk-grub-update --check   say what it would do, changing nothing
+set -uo pipefail
+R=${KIRK_TEST_ROOT:-}                 # tests only: a folder standing in for /
+ESP=$R/efi
+REC=$R/var/lib/kirkus/grub-efi        # what this last wrote: the grub package's version, and KIND
+KIND=standalone-1                     # the kind of file this writes; a new kind is written to every computer
+MODE=${1:-}
+case $MODE in ''|--force|--check) ;; *) echo "usage: kirk-grub-update [--force|--check]"; exit 2 ;; esac
+say() { echo "kirk-grub-update: $*"; }
+
+current=$(pacman -Q grub 2>/dev/null | awk '{print $2}' || true)
+[[ -n $current ]] || { say "GRUB isn't installed; nothing to do."; exit 0; }
+[[ -d $R/sys/firmware/efi ]] || { say "this computer didn't start with UEFI; nothing to do."; exit 0; }
+[[ -d $ESP/EFI ]] || { say "the EFI partition isn't at /efi; nothing to do."; exit 0; }
+
+# Where the boot menu is: the file system's ID, and the folder within it (/@/boot/grub on Btrfs)
+uuid=$(grub-probe --target=fs_uuid "$R/boot/grub" 2>/dev/null || true)
+fs=$(grub-probe --target=fs "$R/boot/grub" 2>/dev/null || true)
+partmap=$(grub-probe --target=partmap "$R/boot/grub" 2>/dev/null || true)
+layers=$(grub-probe --target=abstraction "$R/boot/grub" 2>/dev/null || true)
+rel=$(grub-mkrelpath "$R/boot/grub" 2>/dev/null || true)
+if [[ -z $uuid || -z $fs || -z $partmap || -z $rel ]]; then
+  say "couldn't tell where /boot/grub is; GRUB was left as it is."; exit 1
+fi
+if [[ -n $layers ]]; then
+  say "/boot/grub is on $layers, which this doesn't set up; GRUB was left as it is."; exit 0
+fi
+
+# grub-install names /boot/grub's partition by its number on GRUB's own disk, as (,gpt2)/@/boot/grub,
+# when the EFI partition is on the same disk, and searches for the file system's ID otherwise
+drive=$(grub-probe --target=drive "$R/boot/grub" 2>/dev/null || true)
+esp_drive=$(grub-probe --target=drive "$ESP" 2>/dev/null || true)
+own_prefix=
+if [[ $drive == *,* && $esp_drive == *,* && ${drive%%,*} == "${esp_drive%%,*}" ]]; then
+  own_prefix="(,${drive#*,}$rel"       # (hostdisk//dev/sda,gpt2) -> (,gpt2)/@/boot/grub
+fi
+
+# A GRUB file for this system: an EFI program with GRUB's "mods" section that names this file system,
+# or this partition of its own disk
+is_grub() {
+  local f=$1 pe n opt off i
+  pe=$(od -An -tu4 -j60 -N4 "$f" 2>/dev/null | tr -d ' ')
+  [[ $pe =~ ^[0-9]+$ ]] || return 1
+  [[ $(od -An -c -j"$pe" -N2 "$f" 2>/dev/null | tr -d ' ') == PE ]] || return 1
+  n=$(od -An -tu2 -j$((pe + 6)) -N2 "$f" | tr -d ' ')
+  opt=$(od -An -tu2 -j$((pe + 20)) -N2 "$f" | tr -d ' ')
+  off=$((pe + 24 + opt))
+  for ((i = 0; i < n && i < 32; i++)); do
+    [[ $(dd if="$f" bs=1 skip=$((off + 40 * i)) count=8 2>/dev/null | tr -d '\0') == mods ]] && return 0
+  done
+  return 1
+}
+ours() {
+  [[ -f $1 ]] && is_grub "$1" || return 1
+  grep -qaF "$uuid" "$1" && return 0
+  [[ -n $own_prefix ]] || return 1
+  # the folder GRUB starts from is kept as a text that ends with a zero byte
+  tr '\0' '\n' < "$1" | awk -v p="$own_prefix" 'substr($0, length($0) - length(p) + 1) == p { f = 1 } END { exit !f }'
+}
+
+targets=()
+for f in EFI/kirkus/grubx64.efi EFI/BOOT/BOOTX64.EFI; do
+  if ours "$ESP/$f"; then targets+=("$f"); fi
+done
+if (( ${#targets[@]} == 0 )); then
+  say "no GRUB for this system on the EFI partition (another boot loader starts it); nothing to do."
+  exit 0
+fi
+
+# What's there: as this last wrote it, or else still the installer's (no record yet)
+made='' kind=''
+if [[ -f $REC ]]; then read -r made kind _ < "$REC" || true; fi
+if [[ $made == "$current" && $kind == "$KIND" && $MODE != --force ]]; then
+  say "GRUB on the EFI partition is up to date ($current)."; exit 0
+fi
+if [[ $MODE == --check ]]; then
+  say "would write GRUB $current (now: ${made:-as installed}) to ${targets[*]}"; exit 0
+fi
+
+# The file: a small menu inside it finds the disk and reads the real one, keeping the path in
+# kirk_boot. grub-btrfs looks for its snapshot menu where GRUB's own files are, so that's passed on too.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/grub.cfg" <<EOF
+# kirkus (kirk-grub-update): find this system's disk and read its boot menu
+insmod part_$partmap
+insmod $fs
+search --no-floppy --fs-uuid --set=root $uuid
+set kirk_boot=(\$root)$rel
+export kirk_boot
+configfile \$kirk_boot/grub.cfg
+EOF
+cat > "$tmp/grub-btrfs.cfg" <<'EOF'
+# kirkus (kirk-grub-update): the snapshot menu is on the disk
+if [ -f "$kirk_boot/grub-btrfs.cfg" ]; then configfile "$kirk_boot/grub-btrfs.cfg"; fi
+EOF
+if ! grub-mkstandalone -O x86_64-efi --compress=xz --fonts=unicode --locales= --themes= -o "$tmp/grubx64.efi" \
+       "boot/grub/grub.cfg=$tmp/grub.cfg" "boot/grub/grub-btrfs.cfg=$tmp/grub-btrfs.cfg" \
+   || ! ours "$tmp/grubx64.efi"; then
+  say "couldn't make the GRUB file; GRUB was left as it is."; exit 1
+fi
+size=$(stat -c %s "$tmp/grubx64.efi")
+for f in "${targets[@]}"; do
+  if (( $(df --output=avail -B1 "$ESP" | tail -1) < size + 1048576 )); then
+    say "not enough room on the EFI partition for $f; it was left as it is."; exit 1
+  fi
+  if cp "$tmp/grubx64.efi" "$ESP/$f.kirkus-new" && sync "$ESP/$f.kirkus-new" && mv -f "$ESP/$f.kirkus-new" "$ESP/$f"; then
+    sync "$ESP/$f"
+    say "wrote GRUB $current to $f"
+  else
+    rm -f "$ESP/$f.kirkus-new"
+    say "couldn't write $f; it was left as it is."; exit 1
+  fi
+done
+mkdir -p "${REC%/*}" && echo "$current $KIND" > "$REC"

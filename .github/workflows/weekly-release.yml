@@ -1,13 +1,16 @@
 # Every Thursday: move kirkus to Arch Linux as it was a week ago (arch-date), build System Settings'
 # Touchpad page for that day's Plasma (touchpad-page.yml), then build the ISO and publish a release,
 # which every kirkus computer installs within a few hours. The week's lag gives Arch's own users a week
-# to find problems first.
+# to find problems first. Before it moves, the long jump test (long-jump.yml) checks that kirkus
+# computers from half a year and a year back update cleanly to the new day.
 #
 # It moves on by itself unless:
 #   - arch-date is already that recent (it never moves backwards), or
 #   - Arch has posted news since the last date that may need a manual step, or about security. Then it
 #     opens an issue and waits: read the news, make any change kirkus needs, then run this workflow by
 #     hand (Actions > Weekly release > Run workflow) with "Release despite Arch news" ticked.
+#   - the long jump test fails. Then it opens an issue and waits: fix what broke (apply-to-installed.sh),
+#     then run this workflow by hand again.
 #
 # To hold back a bad week: Actions > Weekly release > ... > Disable workflow, and enable it again later.
 name: Weekly release
@@ -25,6 +28,10 @@ on:
         description: "Release despite Arch news (read it first)"
         type: boolean
         default: false
+      despite_long_jump:
+        description: "Release even if the long jump test fails (only when it's sure to be the test)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write              # to commit arch-date and publish the release
@@ -39,7 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       go: ${{ steps.day.outputs.go == 'yes' && steps.news.outputs.go == 'yes' }}
-      ref: ${{ steps.commit.outputs.ref }}
+      new: ${{ steps.day.outputs.new }}
+      sha: ${{ steps.day.outputs.sha }}
       notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +71,7 @@ jobs:
           # the archive must have that day
           curl -fsSI --retry 3 "https://archive.archlinux.org/repos/${new//-//}/core/os/x86_64/core.db" >/dev/null \
             || { echo "::error::The Arch Linux Archive has no copy of $new"; exit 1; }
-          { echo "old=$old"; echo "new=$new"; echo "go=yes"; } >> "$GITHUB_OUTPUT"
+          { echo "old=$old"; echo "new=$new"; echo "sha=$(git rev-parse HEAD)"; echo "go=yes"; } >> "$GITHUB_OUTPUT"
 
       - name: Check Arch's news
         id: news
@@ -110,15 +118,61 @@ jobs:
           echo "$notes"
           { echo "notes<<KIRKUS_NOTES"; echo "$notes"; echo "KIRKUS_NOTES"; } >> "$GITHUB_OUTPUT"
 
+  # Do kirkus computers from half a year and a year back update cleanly to the new day?
+  long-jump:
+    needs: prepare
+    if: needs.prepare.outputs.go == 'true'
+    uses: ./.github/workflows/long-jump.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      day: ${{ needs.prepare.outputs.new }}
+
+  long-jump-failed:
+    needs: [prepare, long-jump]
+    if: ${{ !cancelled() && needs.prepare.outputs.go == 'true' && needs.long-jump.result == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say why it's waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ needs.prepare.outputs.new }}
+          DESPITE: ${{ inputs.despite_long_jump || false }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ $DESPITE == true ]]; then
+            echo "::warning::The long jump test failed; releasing anyway, as asked."; exit 0
+          fi
+          title="Weekly release waiting: the long jump test to $NEW failed"
+          body="The weekly release (Arch packages from $NEW) is waiting: the long jump test found that a kirkus computer that hadn't updated for months didn't update cleanly to it. Every computer that far behind would hit the same thing. The run, with a log for each jump: $RUN
+
+          Find what broke in the log, fix it in apply-to-installed.sh (a one-time fix stays there for good and must be safe on any older kirkus computer; DEVELOPMENT.md, \"Long jumps\"), push the fix, then run Actions → Weekly release → Run workflow again. If the test itself went wrong (Arch's servers were down, say), just run it again; tick **Release even if the long jump test fails** only when it's sure to be the test. Until then, kirkus computers stay where they are.
+
+          (Opened by the Weekly release workflow.)"
+          if [[ -z $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[].number') ]]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+          echo "::error::Waiting: the long jump test failed (see the issue)."
+          exit 1
+
+  move-date:
+    needs: [prepare, long-jump, long-jump-failed]
+    if: ${{ !cancelled() && needs.prepare.outputs.go == 'true' && (needs.long-jump.result == 'success' || needs.long-jump-failed.result == 'success') }}
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.commit.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
       - name: Move arch-date
         id: commit
-        if: steps.day.outputs.go == 'yes' && steps.news.outputs.go == 'yes'
         env:
-          OLD: ${{ steps.day.outputs.old }}
-          NEW: ${{ steps.day.outputs.new }}
+          NEW: ${{ needs.prepare.outputs.new }}
         run: |
           sed -i -E "s/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/$NEW/" arch-date
           grep -qx "$NEW" arch-date
+          grep -qx "$NEW" arch-date-history || echo "$NEW" >> arch-date-history
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -qam "Move to Arch packages from $NEW"
@@ -132,18 +186,17 @@ jobs:
 
   # System Settings' Touchpad page, built for the new day's Plasma (commits it to main when it changed)
   touchpad-page:
-    needs: prepare
-    if: needs.prepare.outputs.go == 'true'
+    needs: move-date
     uses: ./.github/workflows/touchpad-page.yml
     with:
-      ref: ${{ needs.prepare.outputs.ref }}
+      ref: ${{ needs.move-date.outputs.ref }}
 
   release:
-    needs: [prepare, touchpad-page]
+    needs: [prepare, move-date, touchpad-page]
     # If the Touchpad page couldn't be built, release anyway: computers then show KDE's page as it comes.
-    if: ${{ !cancelled() && needs.prepare.outputs.go == 'true' }}
+    if: ${{ !cancelled() && needs.move-date.result == 'success' }}
     uses: ./.github/workflows/build-iso.yml
     with:
       publish: "Publish release"
       notes: ${{ needs.prepare.outputs.notes }}
-      ref: ${{ needs.touchpad-page.outputs.ref || needs.prepare.outputs.ref }}
+      ref: ${{ needs.touchpad-page.outputs.ref || needs.move-date.outputs.ref }}

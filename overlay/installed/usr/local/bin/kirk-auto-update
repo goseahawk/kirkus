@@ -4,7 +4,8 @@
 # /etc/kirk-update.conf):
 #   yes      a new kirkus version is installed once it's out (kirkus itself and the Arch packages that
 #            version uses), and the apps are updated once 7 days have passed since the last update.
-#            Both wait until you're plugged in and not on a metered connection.
+#            Both wait until you're plugged in and not on a metered connection. An update that didn't
+#            finish is tried again once a day, and you're told once.
 #   notify   a notification when a new kirkus version is ready (once per version), nothing else
 #   no       nothing
 # The update itself is kirk-update. Versions this computer went back from are left alone.
@@ -111,6 +112,14 @@ if [[ $(key ARCH_MODE) == yes ]]; then
     exit 0
   fi
 fi
+# The same update didn't finish less than a day ago: try it again tomorrow rather than every few hours
+# (kirk-update has already said so once). A newer version is tried at once.
+if IFS=$'\t' read -r t action _from to _day result < <(tail -n 1 "$R/var/log/kirkus/history" 2>/dev/null) \
+   && [[ $action == update && $result == failed && $to == "${newest:-$(key VERSION)}" && $t =~ ^[0-9]+$ ]] \
+   && (( now - t < 86400 )); then
+  echo "The update to kirkus $to didn't finish $(( (now - t) / 3600 )) hours ago; trying again tomorrow."
+  exit 0
+fi
 # on battery? (a battery exists and no charger is plugged in)
 if ls "$R"/sys/class/power_supply/BAT* >/dev/null 2>&1; then
   plugged=no
@@ -124,4 +133,4 @@ if nmcli -t -f GENERAL.METERED device show 2>/dev/null | grep -q ':yes'; then
 fi
 
 if [[ -n $newest ]]; then echo "kirkus $newest is out; updating."; else echo "A week since the last update; updating."; fi
-exec "$BIN/kirk-update"
+KIRK_AUTO=yes exec "$BIN/kirk-update"

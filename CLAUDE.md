@@ -36,12 +36,29 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
 - **The Arch date** (`arch-date`) is the day of Arch packages a kirkus version uses; the ISO, the
   installer and every update follow it, and pacman on installed systems only sees that day. The
   **Weekly release** workflow moves it to a week ago every Thursday and publishes a release, unless
-  Arch's news since the last date mentions a manual step or security (then it opens an issue and
-  waits). Moving it by hand: read Arch's news first (kirkus computers no longer see it; manual steps
-  go in `apply-to-installed.sh`), use yesterday or earlier, keep it within a week or two of Arch. A bad
-  date is taken back by publishing a newer version with an earlier date, with the weekly workflow
-  disabled meanwhile. Package lists come only from the archive's copy of the day; packages come from
+  Arch's news since the last date mentions a manual step or security, or the long jump test fails
+  (then it opens an issue and waits). Moving it by hand: read Arch's news first (kirkus computers no
+  longer see it; manual steps go in `apply-to-installed.sh`), use yesterday or earlier, keep it within
+  a week or two of Arch, and add it to `arch-date-history`. A bad date is taken back by publishing a
+  newer version with an earlier date, with the weekly workflow disabled meanwhile, and deleted from
+  `arch-date-history`. Package lists come only from the archive's copy of the day; packages come from
   Arch's mirrors first (a pacman `CacheServer`). Both addresses are only in `kirk-mirrorlist`.
+- **Computers that haven't updated for months** must still update cleanly. `apply-to-installed.sh`
+  catches up in steps of at most half a year through `arch-date-history`. Fixes for Arch's manual
+  steps go in its `before_step` and stay there for good: make each one safe on any older kirkus
+  computer and when it's already done, and decide by installed package versions, never by dates.
+  Old computers update with their own old `kirk-update`, so keep its path working: the repository's
+  address, bare-version tags, `apply-to-installed.sh` at the top of the release's tarball, and
+  `KIRK_VERSION`, `KIRK_SNAPSHOT_TAKEN`, `KIRK_ALLOW_DOWNGRADE`. The Long jump test
+  (`tools/long-jump.sh`) updates kirkus computers from 6 and 12 months back on Arch's real packages
+  before every weekly release. DEVELOPMENT.md → "Long jumps".
+- **GRUB on the EFI partition** follows the grub package: `kirk-grub-update` (pacman hook and every
+  update) writes one self-contained file (`grub-mkstandalone`) over this system's own GRUB, in place
+  (`EFI/BOOT/BOOTX64.EFI` on the Mac, so `bless` keeps working), and nothing else on the EFI
+  partition. Updates never run a plain `grub-install` (only the repair tool `tools/kirk-boot-fix.sh`
+  does): restoring a snapshot could then mix GRUB versions and stop at `grub>`. Changing how the file
+  is made: bump its `KIND`.
+  DEVELOPMENT.md → "GRUB on the EFI partition".
 - **Arch mode** (`ARCH_MODE=yes` in `/etc/kirk-update.conf`, `kirk-update --arch-mode on|off`, or System
   Update → Updates from) takes packages straight from Arch's mirrors. kirkus versions still apply
   their files, but in Arch mode nothing goes back (`--goto` is refused, `apply-to-installed.sh` never
@@ -52,8 +69,8 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   `kirk-update` reads what newer ones wrote, so only ever add to the history format and the
   `kirk-update --status` keys.
 - `apply-to-installed.sh` copies the whole `overlay/installed` tree (files in its `KEEP` list, like
-  `/etc/kirk-update.conf`, are only installed when missing). It has no migration code for old names;
-  keep it that way.
+  `/etc/kirk-update.conf`, are only installed when missing). It has no migration code for kirkus's
+  own old file names; keep it that way (Arch's manual steps are different: see above).
 - New programs in the live ISO (`overlay/airootfs/usr/local/bin`) need an entry in `build.sh`'s
   `file_permissions`, or archiso makes them non-executable.
 - System Settings entries are `.desktop` files in
@@ -125,7 +142,7 @@ The owner wants every custom window to look like KDE made it, to fit with Plasma
 
 ## Testing
 
-There's no way to boot kirkus from here, so:
+There's no way to try kirkus on real hardware from here, so:
 
 - Syntax-check every script (`bash -n`, `sh -n`, `python3 -m py_compile`) and validate XML/JSON.
 - Test scripts against mocks of the commands they call (pacman, nmcli, gdbus, curl, kdialog), with
@@ -145,7 +162,16 @@ There's no way to boot kirkus from here, so:
   `systemsettings kcm_touchpad` under one `dbus-run-session`, with `QT_PLUGIN_PATH` at the build), and
   `check.sh` is the workflow's load test. Arch's servers are reachable here, so `ci.sh` can run in an
   Arch bootstrap chroot (archive.archlinux.org/iso/) on Arch's real packages.
+- Update changes: `sudo tools/long-jump.sh WORK OLD_DAY` runs here too (about 25 GB; set `KIRK_TEST_CA`
+  to the proxy's certificate). Mock tests of the package steps can't show what Arch's real packages do.
+- Boot changes: QEMU with OVMF works, without KVM (a minute or two per boot). pacstrap a small Btrfs
+  system into a disk image from an Arch chroot (offset loop devices: this kernel shows no loop
+  partitions and can't mount FAT, so do EFI-partition work inside the VM and read it with mtools).
+  Boot it first with `-kernel`/`-initrd`, then through the firmware. A oneshot service writing to
+  `/dev/ttyS0` reports each boot (mask `serial-getty@ttyS0`, which takes the port over); the QEMU
+  monitor's `screendump` and `sendkey` drive the menus. `kirk-grub-update` takes `KIRK_TEST_ROOT`.
 
 Not yet confirmed on real hardware: tap to click and the first-login
-touchpad question, "Physical clicks: Ignore" on the Touchpad page, and the update system (the Arch
-date, `kirk-update`, System Update, going back).
+touchpad question, "Physical clicks: Ignore" on the Touchpad page, the update system (the Arch
+date, `kirk-update`, System Update, going back, catching up in steps), and the self-contained GRUB
+from `kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).

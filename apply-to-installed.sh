@@ -9,8 +9,9 @@
 #
 # It brings the Arch packages to the day this version names (arch-date), then installs the same files
 # and settings as the installer: branding, boot splash, GRUB theme, login screen, Plasma splash, About
-# page, updates, firewall and hardware support. It never touches the EFI partition or reinstalls GRUB,
-# so the way your computer boots stays as it is. Safe to run again.
+# page, updates, firewall and hardware support. When the grub package has changed, it puts the same
+# version of GRUB on the EFI partition, in the place your computer already starts it from
+# (kirk-grub-update), so the way your computer boots stays as it is. Safe to run again.
 #
 # KIRK_ALLOW_DOWNGRADE=yes also takes packages newer than that day back to it (kirk-update --goto,
 # going back to an earlier version). KIRK_SNAPSHOT_TAKEN=yes skips the snapshot (kirk-update takes one).
@@ -64,18 +65,22 @@ fi
 # This version uses the Arch Linux packages of one day (arch-date). Point pacman there, then bring the
 # whole system to that day, adding anything kirkus needs that's missing. In Arch mode (System Update),
 # pacman points at Arch's mirrors instead, for the newest packages, and never goes back.
+#
+# A computer that has been off for a long time catches up in steps: when its packages are more than
+# STEP_DAYS older than the day it's going to, it moves through days that earlier kirkus versions used
+# (arch-date-history), at most STEP_DAYS apart, so that no jump is bigger than what's tested before
+# every release (.github/workflows/long-jump.yml).
+STEP_DAYS=183
 ARCH_DATE=$(sh "$SRC/usr/local/bin/kirk-mirrorlist" --read "$HERE/arch-date")
 ARCH_MODE=$(sed -n 's/^ARCH_MODE=//p' /etc/kirk-update.conf 2>/dev/null | tail -1 || true)
 if [[ $ARCH_MODE == yes ]]; then
   echo "== packages: Arch mode, the newest from Arch Linux =="
-  MIRRORS_FOR=--arch
   KIRK_ALLOW_DOWNGRADE=no
 else
   echo "== packages: Arch Linux as of $ARCH_DATE =="
-  MIRRORS_FOR=$ARCH_DATE
 fi
-PKGS=(kinfocenter fastfetch discover flatpak kdialog xf86-input-libinput plymouth power-profiles-daemon
-      zram-generator ufw plasma-firewall python-pyqt6)
+PKGS=(linux-firmware kinfocenter fastfetch discover flatpak kdialog xf86-input-libinput plymouth
+      power-profiles-daemon zram-generator ufw plasma-firewall python-pyqt6)
 case $KIRK_CPU in
   intel) PKGS+=(intel-ucode thermald) ;;
   amd)   PKGS+=(amd-ucode) ;;
@@ -87,23 +92,189 @@ esac
 MISSING=()
 for p in "${PKGS[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || MISSING+=("$p"); done
 
+set_release_key() {   # KEY VALUE in /etc/kirk-release, read by kirk-branding, the About page and kirk-update
+  touch /etc/kirk-release
+  if grep -q "^$1=" /etc/kirk-release; then sed -i "s|^$1=.*|$1=$2|" /etc/kirk-release
+  else echo "$1=$2" >> /etc/kirk-release; fi
+}
+days_between() { echo $(( ($(date -ud "$2" +%s) - $(date -ud "$1" +%s)) / 86400 )); }
+
+# The day this computer's packages are from: its kirkus version's day; in Arch mode, or before kirkus
+# chose its packages, the day of its last full upgrade.
+packages_day() {
+  local d=""
+  [[ $ARCH_MODE == yes ]] || d=$(sed -n 's/^ARCH_DATE=//p' /etc/kirk-release 2>/dev/null | head -1 || true)
+  [[ $d =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
+    || d=$(grep -a 'starting full system upgrade' /var/log/pacman.log 2>/dev/null | tail -1 \
+             | grep -oE '^\[[0-9]{4}-[0-9]{2}-[0-9]{2}' | tr -d '[' || true)
+  echo "$d"
+}
+
+# steps FROM TO: the days to move through, oldest first, ending with TO. From each day, the latest
+# day in arch-date-history that's at most STEP_DAYS on (or, if there's none, the next one after).
+steps() {
+  local from=$1 to=$2 d best
+  local -a known=()
+  [[ -f $HERE/arch-date-history ]] && mapfile -t known < <(grep -Ex '[0-9]{4}-[0-9]{2}-[0-9]{2}' "$HERE/arch-date-history" | sort -u)
+  while [[ $from =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && (( $(days_between "$from" "$to") > STEP_DAYS )); do
+    best=""
+    for d in "${known[@]}"; do
+      [[ $d > $from && $d < $to ]] || continue
+      if (( $(days_between "$from" "$d") <= STEP_DAYS )); then best=$d
+      else [[ -z $best ]] && best=$d; break; fi
+    done
+    [[ -n $best ]] || break
+    echo "$best"
+    from=$best
+  done
+  echo "$to"
+}
+
+# pacman, tried up to three times: the Arch Linux Archive can stall during a big download (pacman
+# keeps what it got), and on a computer that has been off for months some of Arch's signing keys can
+# have expired since. Arch's own archlinux-keyring-wkd-sync renews them from archlinux.org.
+KEYS_RENEWED=no
+pacman_tries() {
+  local try
+  for try in 1 2 3; do
+    pacman "$@" && return 0
+    (( try < 3 )) || break
+    if [[ $KEYS_RENEWED == no ]] && command -v archlinux-keyring-wkd-sync >/dev/null; then
+      echo "Renewing Arch Linux's signing keys from archlinux.org, then trying again..."
+      archlinux-keyring-wkd-sync >/dev/null 2>&1 || true   # a few keys can't be renewed; that's fine
+      KEYS_RENEWED=yes
+    else
+      echo "Trying again in a minute..."
+      sleep 60
+    fi
+  done
+  return 1
+}
+
+# Packages Arch has dropped, that were only installed for other Arch packages: removed before upgrading
+# when everything that needs them is being upgraded too (or nothing does), since Arch's newer versions
+# don't need them. Kept, they'd block newer versions of the libraries they were built against ("installing
+# icu breaks dependency required by freerdp2"). Anything you installed yourself, or built (the AUR), and
+# anything still needed by something not being upgraded, is left alone.
+drop_gone_deps() {
+  local -a gone=()
+  local -A newer=() cand=() req=()
+  local name who r changed
+  mapfile -t gone < <(pacman -Qdmq 2>/dev/null)
+  (( ${#gone[@]} )) || return 0
+  while read -r name; do newer[$name]=1; done < <(pacman -Qqu 2>/dev/null)
+  while IFS=$'\t' read -r name who r; do
+    if [[ $who == *@archlinux.org* ]]; then cand[$name]=1; req[$name]=$r; fi
+  done < <(LC_ALL=C pacman -Qi "${gone[@]}" | awk '
+    /^Name / { name = $3 }
+    /^Packager / { sub(/^Packager *: */, ""); who[name] = $0 }
+    /^[A-Za-z]/ { inreq = ($1 == "Required" && $2 == "By"); if (inreq) { sub(/^Required By *: */, ""); req[name] = $0 }; next }
+    inreq { req[name] = req[name] " " $0 }
+    END { for (n in who) print n "\t" who[n] "\t" req[n] }')
+  changed=yes
+  while [[ $changed == yes ]]; do
+    changed=no
+    for name in "${!cand[@]}"; do
+      for r in ${req[$name]:-}; do
+        [[ $r == None || -n ${newer[$r]:-} || -n ${cand[$r]:-} ]] && continue
+        unset "cand[$name]"; changed=yes; break
+      done
+    done
+  done
+  (( ${#cand[@]} )) || return 0
+  echo "Removing packages Arch no longer has, which nothing will need: ${!cand[*]}"
+  pacman -Rdd --noconfirm "${!cand[@]}"
+}
+
+# Package files downloaded on the way to a later day and no longer installed: removed after each step
+# of a catch-up, so a computer that's far behind doesn't fill its disk. Files that were there before
+# are left alone.
+CACHE_DIR=/var/cache/pacman/pkg
+CACHE_BEFORE=$(mktemp)
+ls -1 "$CACHE_DIR" > "$CACHE_BEFORE" 2>/dev/null || true
+tidy_cache() {
+  local f file base rel ver name
+  local -A have=()
+  while read -r name ver; do have[$name]=$ver; done < <(pacman -Q)
+  for f in "$CACHE_DIR"/*.pkg.tar.*; do
+    file=${f##*/}
+    [[ -f $f && $file != *.sig && $file != *.part ]] || continue
+    grep -qxF "$file" "$CACHE_BEFORE" && continue
+    base=${file%.pkg.tar.*}; base=${base%-*}          # name-ver-rel (arch removed)
+    rel=${base##*-}; base=${base%-*}
+    ver=${base##*-}; name=${base%-*}
+    [[ ${have[$name]:-} == "$ver-$rel" ]] && continue
+    rm -f "$f" "$f.sig"
+  done
+  return 0
+}
+
+# Manual steps from Arch's news (archlinux.org/news), done in each step that needs them: the step's
+# packages are downloaded by then, so nothing is left half done if the internet goes. Like every
+# one-time fix in this script, they stay here for good, and each must be safe on any kirkus computer,
+# however old, and when run again: check the installed version, not the day. A fix can name packages
+# for the step to install (STEP_ADD).
+STEP_ADD=()
+before_step() {   # before_step DAY: the day this step goes to (today's, in Arch mode)
+  local have new
+  # 2025-06-21: linux-firmware was split into a package per vendor, whose files clash with the old
+  # package's. Remove the old one, then install the new one.
+  have=$(pacman -Q linux-firmware 2>/dev/null | awk '{print $2}' || true)
+  new=$(LC_ALL=C pacman -Si linux-firmware 2>/dev/null | awk '/^Version/ {print $3; exit}' || true)
+  if [[ -n $have && -n $new ]] \
+     && (( $(vercmp "$have" 20250613.12fe085f-5) < 0 && $(vercmp "$new" 20250613.12fe085f-5) >= 0 )); then
+    pacman -Rdd --noconfirm linux-firmware
+    STEP_ADD+=(linux-firmware)
+  fi
+  return 0
+}
+
 ML=/etc/pacman.d/mirrorlist
 PREV_ML=$(mktemp)
 cp "$ML" "$PREV_ML" 2>/dev/null || true
-sh "$SRC/usr/local/bin/kirk-mirrorlist" "$MIRRORS_FOR" > "$ML.kirkus-new"
-mv "$ML.kirkus-new" "$ML"
+UPGRADE=-Su
+if [[ ${KIRK_ALLOW_DOWNGRADE:-no} == yes ]]; then UPGRADE=-Suu; fi   # going back: take newer ones back too
 pkgs_ok=yes
-if [[ ${KIRK_ALLOW_DOWNGRADE:-no} == yes ]]; then
-  pacman -Syuu --noconfirm "${MISSING[@]}" || pkgs_ok=no
-elif pacman -Sy --noconfirm; then
-  # The keyring first, so packages signed by newer keys install. Only ever forwards.
-  if pacman -Qqu archlinux-keyring >/dev/null 2>&1; then
-    pacman -S --noconfirm archlinux-keyring || pkgs_ok=no
-  fi
-  [[ $pkgs_ok == yes ]] && { pacman -Su --noconfirm "${MISSING[@]}" || pkgs_ok=no; }
-else
-  pkgs_ok=no
+mapfile -t STEPS < <(steps "$(packages_day)" "$ARCH_DATE")
+if (( ${#STEPS[@]} == 0 )); then STEPS=("$ARCH_DATE"); fi
+n=${#STEPS[@]}
+if (( n > 1 )); then
+  echo "This computer's packages are from $(packages_day). Catching up in $n steps: ${STEPS[*]}"
 fi
+for i in "${!STEPS[@]}"; do
+  day=${STEPS[i]} last=no
+  if (( i == n - 1 )); then last=yes; fi
+  if [[ $last == yes && $ARCH_MODE == yes ]]; then day=--arch; fi
+  if (( n > 1 )); then
+    if [[ $day == --arch ]]; then echo "== step $((i + 1)) of $n: the newest from Arch Linux =="
+    else echo "== step $((i + 1)) of $n: Arch Linux as of $day =="; fi
+  fi
+  # one snapshot before the whole update: keep the pacman hook from taking more along the way
+  if [[ -n $(find /var/lib/kirk-last-presnapshot -mmin -120 2>/dev/null) ]]; then
+    touch /var/lib/kirk-last-presnapshot
+  fi
+  sh "$SRC/usr/local/bin/kirk-mirrorlist" "$day" > "$ML.kirkus-new" && mv "$ML.kirkus-new" "$ML" \
+    && pacman_tries -Sy --noconfirm || { pkgs_ok=no; break; }
+  # the keyring first, so packages signed with newer keys install
+  if pacman -Qqu archlinux-keyring >/dev/null 2>&1; then
+    pacman_tries -S --noconfirm archlinux-keyring || { pkgs_ok=no; break; }
+  fi
+  drop_gone_deps || { pkgs_ok=no; break; }
+  # everything this step installs, downloaded before anything is changed
+  up=-Su targets=()
+  if [[ $last == yes ]]; then up=$UPGRADE targets=("${MISSING[@]}"); fi
+  pacman_tries "${up}w" --noconfirm "${targets[@]}" || { pkgs_ok=no; break; }
+  STEP_ADD=()
+  before_step "${day/#--arch/$(date -u +%F)}"
+  pacman_tries "$up" --noconfirm "${targets[@]}" "${STEP_ADD[@]}" || { pkgs_ok=no; break; }
+  if [[ $last == no ]]; then
+    # This computer is now on that day. If a later step fails, it stays there and goes on from it.
+    [[ $ARCH_MODE == yes ]] || set_release_key ARCH_DATE "$day"
+    cp "$ML" "$PREV_ML"
+  fi
+  if (( n > 1 )); then tidy_cache; fi
+done
+rm -f "$CACHE_BEFORE"
 if [[ $pkgs_ok != yes ]]; then
   echo "Updating the packages failed. Putting the previous package source back; nothing else was changed."
   [[ -s $PREV_ML ]] && cp "$PREV_ML" "$ML"
@@ -126,11 +297,6 @@ copy_tree "$SRC"
 systemctl daemon-reload
 
 # version and hardware, read by kirk-branding, the About page and kirk-update
-touch /etc/kirk-release
-set_release_key() {
-  if grep -q "^$1=" /etc/kirk-release; then sed -i "s|^$1=.*|$1=$2|" /etc/kirk-release
-  else echo "$1=$2" >> /etc/kirk-release; fi
-}
 set_release_key VERSION "$VERSION"
 set_release_key ARCH_DATE "$ARCH_DATE"
 set_release_key HW_MAC "$KIRK_IS_MAC"
@@ -218,6 +384,11 @@ fi
 # leaves your current, working boot menu in place.
 grub-mkconfig -o /boot/grub/grub.cfg \
   || echo "WARNING: grub-mkconfig failed; your existing boot menu was left as it was and still works."
+# GRUB itself, on the EFI partition: the same version as the grub package, so it can read the menu
+# grub-mkconfig writes. pacman's hook does this when grub changes; this catches computers whose GRUB
+# is older than the hook.
+/usr/local/bin/kirk-grub-update \
+  || echo "WARNING: GRUB on the EFI partition couldn't be updated; it was left as it was."
 
 echo
 echo "kirkus $VERSION is installed. Restart to see everything."
