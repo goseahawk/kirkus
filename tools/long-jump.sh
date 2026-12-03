@@ -47,16 +47,22 @@ retry() {   # the Arch Linux Archive can stall in a big download
 }
 
 # ------------------------------------------------------------------------------- the test computer
+# The test computer's /proc, /sys and /dev, made fresh as arch-chroot makes them. Not bind mounts of
+# this computer's own: on a computer whose mounts are shared (systemd's default), unmounting those
+# could unmount this computer's own as well, or fail as busy.
 mounts() {
-  mountpoint -q "$R/proc" || mount -t proc proc "$R/proc"
-  mountpoint -q "$R/sys" || mount --rbind /sys "$R/sys"
-  mountpoint -q "$R/dev" || mount --rbind /dev "$R/dev"
-  mountpoint -q "$R/run" || mount -t tmpfs tmpfs "$R/run"
-  mountpoint -q "$R/tmp" || mount -t tmpfs tmpfs "$R/tmp"
+  mountpoint -q "$R/proc" || mount -t proc -o nosuid,noexec,nodev proc "$R/proc"
+  mountpoint -q "$R/sys" || mount -t sysfs -o nosuid,noexec,nodev,ro sys "$R/sys"
+  mountpoint -q "$R/dev" || mount -t devtmpfs -o mode=0755,nosuid udev "$R/dev"
+  mkdir -p "$R/dev/pts" "$R/dev/shm"
+  mountpoint -q "$R/dev/pts" || mount -t devpts -o mode=0620,gid=5,nosuid,noexec devpts "$R/dev/pts"
+  mountpoint -q "$R/dev/shm" || mount -t tmpfs -o mode=1777,nosuid,nodev shm "$R/dev/shm"
+  mountpoint -q "$R/run" || mount -t tmpfs -o mode=0755,nosuid,nodev run "$R/run"
+  mountpoint -q "$R/tmp" || mount -t tmpfs -o mode=1777,strictatime,nodev,nosuid tmp "$R/tmp"
   cp -L /etc/resolv.conf "$R/etc/resolv.conf"
 }
 unmount() {
-  local r p sig
+  local r p sig m
   for r in "$WORK/root" "$WORK/old"; do
     [[ -d $r/proc ]] || continue
     # gpg-agent and dirmngr keep running after pacman-key, and a check may leave something behind:
@@ -67,12 +73,15 @@ unmount() {
       done
       sleep 1
     done
-    umount -R "$r/proc" "$r/sys" "$r/dev" "$r/run" "$r/tmp" 2>/dev/null || true
+    for m in tmp run dev/shm dev/pts dev sys proc; do
+      if mountpoint -q "$r/$m"; then umount "$r/$m" || umount -l "$r/$m" || true; fi
+    done
   done
-  if mountpoint -q "$WORK/root"; then umount "$WORK/root"; fi
+  if mountpoint -q "$WORK/root"; then umount "$WORK/root" || echo "Couldn't unmount $WORK/root."; fi
 }
-trap unmount EXIT
-# Delete folders, but never anything mounted in them: the test computer has this machine's /dev inside.
+# Tidying up never changes the result
+trap 'rc=$?; unmount || true; exit $rc' EXIT
+# Delete folders, but never anything mounted in them: the test computer has this machine's devices in /dev.
 remove() {
   local d
   for d; do
