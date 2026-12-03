@@ -412,6 +412,9 @@ set_grub_var GRUB_TERMINAL_OUTPUT gfxterm /mnt/etc/default/grub
 set_grub_var GRUB_GFXMODE auto /mnt/etc/default/grub
 # keep the graphics mode into Linux, so GRUB hands over to the splash without a flicker
 set_grub_var GRUB_GFXPAYLOAD_LINUX keep /mnt/etc/default/grub
+# No "(EFI BootNext)" entries for the firmware's own boot options (GRUB 2.16 and later): starting
+# another system stays with the computer's boot menu, and the snapshots entry stays in view.
+set_grub_var GRUB_DISABLE_BOOTNEXT true /mnt/etc/default/grub
 arch-chroot /mnt /usr/local/bin/kirk-grub-theme-font || true
 sed -i "s|^GRUB_DISTRIBUTOR=.*|GRUB_DISTRIBUTOR=\"$BRAND\"|" /mnt/etc/default/grub
 # "splash" makes Plymouth show the graphical theme; without it you get text boot.
@@ -422,6 +425,9 @@ sed -i -E '/^GRUB_CMDLINE_LINUX_DEFAULT=/{/splash/!s/"$/ splash"/}' /mnt/etc/def
 if [[ $KIRK_FS == btrfs ]]; then
   mkdir -p /mnt/etc/default/grub-btrfs
   echo "GRUB_BTRFS_SUBMENUNAME=\"$BRAND snapshots\"" >> /mnt/etc/default/grub-btrfs/config
+  # Each snapshot as its date and what it was taken before. Its folder and Timeshift's tag letter
+  # mean little to people and made the lines too long to read.
+  set_grub_var GRUB_BTRFS_TITLE_FORMAT '("date" "description")' /mnt/etc/default/grub-btrfs/config
 fi
 
 if [[ $KIRK_IS_MAC == yes ]]; then

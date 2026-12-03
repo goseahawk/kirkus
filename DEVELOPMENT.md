@@ -327,6 +327,21 @@ When the menu does show, it uses the splash as its background with the entries u
 are in `/boot/grub/themes/kirkus/`. `kirk-grub-theme-font` builds its font from DM Sans,
 falling back to Noto Sans or GRUB's built-in font.
 
+The snapshots entry opens a page of its own, `snapshots.txt`: the same screen with a wider list in a
+monospaced font (Noto Sans Mono, also built by `kirk-grub-theme-font`), because grub-btrfs pads its
+columns with spaces and they only line up that way. Each snapshot shows its date and description
+(`GRUB_BTRFS_TITLE_FORMAT`; one without a comment shows N/A). GRUB can't give one submenu its own
+theme by itself, so the small menu inside kirk-grub-update's GRUB does it: the entry reads
+`grub-btrfs.cfg` from GRUB's own folder, and kirkus's version there sets `theme` to `snapshots.txt`
+(only when the kirkus theme is in use and the file is there), then reads the real list from the disk.
+Esc puts the main menu's theme back by itself. GRUB as the installer writes it (until the first
+update) shows the list in the main theme. The scrollbar images are `scrollbar_*.png`, from
+`make-screens.py`.
+
+`GRUB_DISABLE_BOOTNEXT=true` leaves out the entries GRUB 2.16 adds for each of the firmware's boot
+options ("… (EFI BootNext)"): they pushed the snapshots entry out of view, and the computer's own
+boot menu does the same job.
+
 To change it, edit `GRUB_TIMEOUT` / `GRUB_TIMEOUT_STYLE` in `/etc/default/grub` (`menu` shows it every
 time), then `sudo grub-mkconfig -o /boot/grub/grub.cfg`. Don't set the timeout to 0: the menu can
 become unreachable.
@@ -340,9 +355,9 @@ kirkus update runs it too.
 
 - It writes one self-contained file (`grub-mkstandalone`, about 2.5 MB) with GRUB's modules inside
   and a small menu that finds this system's file system by its ID and reads `/boot/grub/grub.cfg`
-  (and grub-btrfs's snapshot menu) from there. Nothing else comes from the disk. A plain `grub-install`
-  would load modules from `/boot/grub/x86_64-efi`, so restoring a snapshot from before a GRUB update
-  would mix two versions, which stops at a `grub>` prompt.
+  (and grub-btrfs's snapshot menu, on its own page: see above) from there. Nothing else comes from
+  the disk. A plain `grub-install` would load modules from `/boot/grub/x86_64-efi`, so restoring a
+  snapshot from before a GRUB update would mix two versions, which stops at a `grub>` prompt.
 - It replaces GRUB where this system's GRUB already is: `EFI/kirkus/grubx64.efi` and
   `EFI/BOOT/BOOTX64.EFI`, each only if it's a GRUB that starts this system (it names this file system,
   or this partition of its own disk, as `grub-install` writes it). Windows' boot loader, rEFInd and

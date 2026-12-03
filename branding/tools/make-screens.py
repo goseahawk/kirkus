@@ -7,6 +7,7 @@ Needs rsvg-convert (librsvg), Pillow and numpy. Writes straight into overlay/:
   sddm/themes/kirkus/mark.png, plasma splash images/mark.png   the bird for dark screens
   plymouth/themes/kirkus/wordmark.png, live/wordmark.svg       the word "kirkus" for dark screens
   grub/themes/kirkus/background.png                            Ink, with the bird
+  grub/themes/kirkus/scrollbar_*.png                           the boot menu's scrollbar
   plasma splash preview.png                                    the splash's preview in System Settings
   wallpapers/kirkus/                                           the wallpaper ("Quiet"), dark and light
   backgrounds/kirkus.svg                                       the same wallpaper, where older accounts look
@@ -120,6 +121,17 @@ print("wrote", os.path.relpath(os.path.join(LIVE, "wordmark.svg"), ROOT))
 bg = Image.new("RGBA", SCREEN, INK + (255,))
 centred(bg, mark)
 save(bg.convert("RGB"), INST, "boot/grub/themes/kirkus/background.png")
+
+# ---- GRUB menu scrollbar: a slim, round-ended thumb on a faint track ----
+# GRUB stretches the middle slice (_c) and puts the round ends (_n, _s) above and below it.
+SB = 6                                           # its width, px; theme.txt's scrollbar_width
+for part, colour in (("frame", FIELD_LINE), ("thumb", HINT)):
+    disc = Image.new("RGBA", (SB * 8, SB * 8), colour + (0,))
+    ImageDraw.Draw(disc).ellipse([0, 0, SB * 8 - 1, SB * 8 - 1], fill=colour + (255,))
+    disc = disc.resize((SB, SB), Image.LANCZOS)
+    save(disc.crop((0, 0, SB, SB // 2)), INST, f"boot/grub/themes/kirkus/scrollbar_{part}_n.png")
+    save(disc.crop((0, SB // 2, SB, SB)), INST, f"boot/grub/themes/kirkus/scrollbar_{part}_s.png")
+    save(Image.new("RGBA", (SB, 1), colour + (255,)), INST, f"boot/grub/themes/kirkus/scrollbar_{part}_c.png")
 
 # ---- Plasma splash preview: the bird at full strength ----
 save(bg.convert("RGB"), INST, "usr/share/plasma/look-and-feel/org.kirkus.splash/contents/previews/splash.png")

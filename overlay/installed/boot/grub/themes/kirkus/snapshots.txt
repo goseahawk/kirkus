@@ -1,0 +1,45 @@
+# kirkus GRUB theme, the snapshot list's page: the same screen with a wider list in a monospaced
+# font, so grub-btrfs's columns (date | description) line up. The small menu inside kirkus's GRUB
+# (kirk-grub-update) switches to it for the snapshots entry only.
+# Fonts: GRUB's built-in Unifont by default (monospaced too). kirk-grub-theme-font swaps in Noto Sans
+# Mono for the list and DM Sans for the hint line, as in theme.txt.
+
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#16171b"
+terminal-font: "Unifont Regular 16"
+
++ boot_menu {
+  left = 50%-370
+  top = 59%
+  width = 740
+  height = 32%
+  item_font = "Unifont Regular 16"
+  selected_item_font = "Unifont Regular 16"
+  item_color = "#8f8b83"
+  selected_item_color = "#f3efe6"
+  item_height = 30
+  item_padding = 10
+  item_spacing = 4
+  icon_width = 0
+  icon_height = 0
+  scrollbar = true
+  scrollbar_frame = "scrollbar_frame_*.png"
+  scrollbar_thumb = "scrollbar_thumb_*.png"
+  scrollbar_width = 6
+  scrollbar_slice = "center"
+  scrollbar_left_pad = 14
+  scrollbar_right_pad = 0
+  scrollbar_top_pad = 12
+  scrollbar_bottom_pad = 12
+}
+
++ label {
+  top = 93%
+  left = 0
+  width = 100%
+  align = "center"
+  font = "Unifont Regular 16"
+  color = "#77736b"
+  text = "Enter: choose     Esc: back"
+}

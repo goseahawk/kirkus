@@ -139,8 +139,9 @@ personal files in your home folder (you can add those in Timeshift → Settings 
 If your computer doesn't start properly after an update:
 
 1. Restart, and tap **Esc** while the kirkus logo is on screen to show the boot menu.
-2. Choose the **snapshots** entry, then the snapshot from just before the update. Your computer starts
-   as it was then. Changes you make while it's running are temporary.
+2. Choose the **snapshots** entry, then the snapshot from just before the update, then a line that
+   starts with **vmlinuz**. Your computer starts as it was then. Changes you make while it's running
+   are temporary.
 3. If everything works, open the **Timeshift** app, select that snapshot and click **Restore** to
    make it permanent. Then restart.
 

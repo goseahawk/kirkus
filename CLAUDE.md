@@ -138,6 +138,8 @@ The owner wants every custom window to look like KDE made it, to fit with Plasma
 - Every screen is Ink and centres its image at `x = W/2`, `y = H/2 - 50`, with even image sizes:
   GRUB background = the bird; boot splash (Plymouth) = the word "kirkus", fading in; login screen
   (SDDM) = the bird at 30% opacity; Plasma splash = the same bird brightening from 30% to full.
+- GRUB's snapshot list is a page of its own, `snapshots.txt` (monospaced, so grub-btrfs's columns
+  line up), which kirk-grub-update's GRUB switches to. Keep it in step with `theme.txt`.
 - Palette: Ink `#16171b`, Bone `#f3efe6`, Marigold `#f2a93b`. Text on Marigold is Ink.
 
 ## Testing

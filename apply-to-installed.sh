@@ -373,11 +373,13 @@ set_var GRUB_THEME '"/boot/grub/themes/kirkus/theme.txt"' $G
 set_var GRUB_TERMINAL_OUTPUT gfxterm $G
 set_var GRUB_GFXMODE auto $G
 set_var GRUB_GFXPAYLOAD_LINUX keep $G      # no flicker between GRUB and the boot splash
+set_var GRUB_DISABLE_BOOTNEXT true $G      # no "(EFI BootNext)" entries for the firmware's boot options
 if [[ $SPLASH_OK == yes ]]; then
   sed -i -E '/^GRUB_CMDLINE_LINUX_DEFAULT=/{/splash/!s/"$/ splash"/}' $G
 fi
 if [[ -f /etc/default/grub-btrfs/config ]]; then
   set_var GRUB_BTRFS_SUBMENUNAME "\"$BRAND snapshots\"" /etc/default/grub-btrfs/config
+  set_var GRUB_BTRFS_TITLE_FORMAT '("date" "description")' /etc/default/grub-btrfs/config
 fi
 /usr/local/bin/kirk-grub-theme-font || true
 # grub-mkconfig only replaces grub.cfg if the new one passes its syntax check, so a failure here

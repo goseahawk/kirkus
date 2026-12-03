@@ -1,4 +1,5 @@
-# kirkus GRUB theme: the boot splash as the background, the menu underneath it.
+# kirkus GRUB theme: the boot splash as the background, the menu underneath it. The snapshot list
+# has a page of its own, snapshots.txt.
 # Fonts: GRUB's built-in Unifont by default. kirk-grub-theme-font swaps in DM Sans (or Noto Sans)
 # if it can build one; if a font name here is ever wrong, GRUB just uses its default font.
 
@@ -21,7 +22,15 @@ terminal-font: "Unifont Regular 16"
   item_spacing = 4
   icon_width = 0
   icon_height = 0
-  scrollbar = false
+  scrollbar = true
+  scrollbar_frame = "scrollbar_frame_*.png"
+  scrollbar_thumb = "scrollbar_thumb_*.png"
+  scrollbar_width = 6
+  scrollbar_slice = "center"
+  scrollbar_left_pad = 14
+  scrollbar_right_pad = 0
+  scrollbar_top_pad = 12
+  scrollbar_bottom_pad = 12
 }
 
 + label {

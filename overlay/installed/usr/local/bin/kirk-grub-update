@@ -20,7 +20,7 @@ set -uo pipefail
 R=${KIRK_TEST_ROOT:-}                 # tests only: a folder standing in for /
 ESP=$R/efi
 REC=$R/var/lib/kirkus/grub-efi        # what this last wrote: the grub package's version, and KIND
-KIND=standalone-1                     # the kind of file this writes; a new kind is written to every computer
+KIND=standalone-2                     # the kind of file this writes; a new kind is written to every computer
 MODE=${1:-}
 case $MODE in ''|--force|--check) ;; *) echo "usage: kirk-grub-update [--force|--check]"; exit 2 ;; esac
 say() { echo "kirk-grub-update: $*"; }
@@ -108,8 +108,17 @@ export kirk_boot
 configfile \$kirk_boot/grub.cfg
 EOF
 cat > "$tmp/grub-btrfs.cfg" <<'EOF'
-# kirkus (kirk-grub-update): the snapshot menu is on the disk
-if [ -f "$kirk_boot/grub-btrfs.cfg" ]; then configfile "$kirk_boot/grub-btrfs.cfg"; fi
+# kirkus (kirk-grub-update): the snapshot menu is on the disk. With the kirkus theme it gets a page of
+# its own, snapshots.txt next to theme.txt; going back to the main menu goes back to theme.txt.
+if [ -f "$kirk_boot/grub-btrfs.cfg" ]; then
+  if regexp --set=1:kirk_themes '^(.*/themes/kirkus)/theme\.txt$' "$theme"; then
+    if [ -f "$kirk_themes/snapshots.txt" ]; then
+      set theme="$kirk_themes/snapshots.txt"
+      export theme
+    fi
+  fi
+  configfile "$kirk_boot/grub-btrfs.cfg"
+fi
 EOF
 if ! grub-mkstandalone -O x86_64-efi --compress=xz --fonts=unicode --locales= --themes= -o "$tmp/grubx64.efi" \
        "boot/grub/grub.cfg=$tmp/grub.cfg" "boot/grub/grub-btrfs.cfg=$tmp/grub-btrfs.cfg" \
