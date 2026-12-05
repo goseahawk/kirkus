@@ -9,7 +9,7 @@ Needs rsvg-convert (librsvg), Pillow and numpy. Writes straight into overlay/:
   grub/themes/kirkus/background.png                            Ink, with the bird
   grub/themes/kirkus/scrollbar_*.png                           the boot menu's scrollbar
   plasma splash preview.png                                    the splash's preview in System Settings
-  wallpapers/kirkus/                                           the wallpaper ("Quiet"), dark and light
+  wallpapers/kirkus/                                           the wallpaper ("Quiet"): Ink, Graphite for Light
   backgrounds/kirkus.svg                                       the same wallpaper, where older accounts look
   icons/.../kirkus-logo.svg                                    the app icon
   icons/.../kirkus-mark.svg                                    the bird alone (launcher button)
@@ -193,7 +193,9 @@ def quiet(bg, tone):
             f'<rect width="{W}" height="{H}" fill="{bg}"/>'
             + bird(0.70 * W, 0.15 * H, 1.0 * H, tone, tone, bg) + "</svg>\n")
 QUIET_DARK = quiet("#16171b", "#222327")        # Ink, and Bone at about 5% over it
-QUIET_LIGHT = quiet("#f3efe6", "#e4e0d8")       # Bone, and Ink at about 7% over it
+# kirkus Light: Graphite, a step lighter than Ink, and Bone at about 7% over it. Not a light colour:
+# Bone behind light windows made the whole screen glare.
+QUIET_LIGHT = quiet("#2e2f34", "#3b3c40")
 
 def write(text, *path):
     p = os.path.join(*path)

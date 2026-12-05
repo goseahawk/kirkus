@@ -128,9 +128,10 @@ The owner wants every custom window to look like KDE made it, to fit with Plasma
   (`kirk-set-theme` does). `kirk-theme-check` shows an account's real theme state; ask for its output.
 - The colour schemes, `/etc/xdg/kdeglobals` and Konsole's profile come from
   `branding/tools/make-color-schemes.py`.
-- The wallpaper is "Quiet": flat Ink with a large bird one shade lighter (flat Bone and one shade
-  darker for kirkus Light), as the package `/usr/share/wallpapers/kirkus`. No gradients (the owner
-  found the old one cheap; they band on real screens).
+- The wallpaper is "Quiet": flat Ink with a large bird one shade lighter (flat Graphite `#2e2f34`,
+  a step lighter than Ink, for kirkus Light), as the package `/usr/share/wallpapers/kirkus`. No
+  gradients (the owner found the old one cheap; they band on real screens), and no light colour for
+  kirkus Light: the owner found Bone behind light windows hurt their eyes.
 - The Global Theme previews are real screenshots of a fresh account in that theme (Dolphin at Home,
   Konsole running fastfetch), so they match what people get. Retake them after any look change.
 - SVGs Plasma loads must suit Qt's strict SVG reader: self-closing elements, nothing nested oddly,

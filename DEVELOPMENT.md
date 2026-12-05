@@ -472,7 +472,7 @@ twin:
 | Colors | **kirkus** (`KirkusDark.colors`): Ink backgrounds, Bone text | **kirkus Light** (`KirkusLight.colors`): Bone backgrounds, Ink text | `/usr/share/color-schemes/` |
 | Plasma Style | **kirkus** | **kirkus** | `/usr/share/plasma/desktoptheme/kirkus/` |
 | Icons | **kirkus**: Breeze Dark, with the bird as the start icon | **kirkus Light**: Breeze, with the bird | `/usr/share/icons/kirkus*/` |
-| Wallpaper | **kirkus**, dark picture | **kirkus**, light picture | `/usr/share/wallpapers/kirkus/` |
+| Wallpaper | **kirkus**, Ink picture | **kirkus**, Graphite picture | `/usr/share/wallpapers/kirkus/` |
 | Splash Screen | **kirkus** | **kirkus** | the `org.kirkus.splash` package |
 
 Both use Marigold for selections and focus (with Ink text on it), and KDE's Breeze window borders and
@@ -498,11 +498,13 @@ default is Breeze). A new account is fully kirkus from its first frame, with no 
   `ColorScheme-Text`), so it's Bone on a dark panel and Ink on a light one. `FollowsColorScheme=true`
   in their `index.theme` is what lets Breeze's icons take the Marigold accent, as Breeze's own do.
   `make-screens.py` makes them.
-- **Wallpaper ("Quiet"):** flat Ink with a large bird one shade lighter; on kirkus Light, flat Bone
-  with a bird one shade darker. It's a wallpaper package like KDE's own, with
-  `contents/images_dark/` and `contents/images/`, and Plasma picks the one that matches the colour
-  scheme. The Global Themes name it (`Image=kirkus`), so it's also the lock screen's wallpaper.
-  `/usr/share/backgrounds/kirkus.svg` is the same picture, kept for older accounts that point at it.
+- **Wallpaper ("Quiet"):** flat Ink with a large bird one shade lighter; on kirkus Light, flat
+  Graphite (`#2e2f34`, a step lighter than Ink) with the bird one shade lighter too. A light
+  wallpaper behind light windows made the whole screen glare. It's a wallpaper package like KDE's
+  own, with `contents/images_dark/` (Ink) and `contents/images/` (Graphite), and Plasma picks the
+  one that matches the colour scheme (an account shows a changed picture at its next login). The
+  Global Themes name it (`Image=kirkus`), so it's also the lock screen's wallpaper.
+  `/usr/share/backgrounds/kirkus.svg` is the Ink picture, kept for older accounts that point at it.
   No gradients: on 8-bit screens they show rings.
 
 Existing accounts are brought over once each, at login, by three autostart scripts. Each leaves a
