@@ -176,5 +176,6 @@ There's no way to try kirkus on real hardware from here, so:
 
 Not yet confirmed on real hardware: tap to click and the first-login
 touchpad question, "Physical clicks: Ignore" on the Touchpad page, the update system (the Arch
-date, `kirk-update`, System Update, going back, catching up in steps), and the self-contained GRUB
-from `kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).
+date, `kirk-update`, System Update, going back, catching up in steps), the self-contained GRUB
+from `kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac), and the win4wine desktop from
+`kirk-win4wine` (ReactOS set up in an Arch chroot and run on Xvfb; XP and Windows 7 only with mocks).

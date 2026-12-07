@@ -1,0 +1,705 @@
+#!/usr/bin/env bash
+# Sets up win4wine, a Windows XP desktop on Wine, as a desktop you pick on the login screen.
+#
+#   kirk-win4wine        set one up, or change its look, update, repair or remove it (it asks)
+#
+# win4wine (https://github.com/mikuta0407/win4wine, LGPL) runs the real taskbar, Start menu and folder
+# windows of Windows XP, taken from the user's own XP ISO, on a patched Wine, as an X11 session of its
+# own. It can run ReactOS's shell instead (downloaded, no ISO needed) or Windows 7's (from the user's
+# own ISO). This puts its checkout in ~/win4wine at the commit tested with kirkus (WIN4WINE_COMMIT;
+# "Update" in the menu moves to the newest) and runs its scripts/setup.sh with --no-greeter, which
+# keeps the login screen and adds the session to /usr/share/xsessions. The rest is setup.sh's own work
+# (Arch packages with pacman -S, building Wine, a few system files): see its INSTALL.md.
+#
+# Run it as the user who will log in, not as root: it asks for the password once and keeps sudo's
+# ticket fresh while it runs. Setting up takes about an hour on a laptop (it builds Wine), so it keeps
+# the computer awake (systemd-inhibit) and first waits for a kirkus update that's running. Stopped
+# part way, it carries on where it stopped the next time. Its notes: ~/.config/kirk-win4wine.conf
+# (the ISOs' paths, and a setup that hasn't finished).
+#
+# Tests only: KIRK_TEST_ROOT (a folder standing in for /), KIRK_WIN4WINE_REPO (another address for
+# the repository), KIRK_WIN4WINE_DIR (another checkout folder).
+set -euo pipefail
+
+R=${KIRK_TEST_ROOT:-}
+REPO_URL=${KIRK_WIN4WINE_REPO:-https://github.com/mikuta0407/win4wine.git}
+# The win4wine commit tested with kirkus: set up on Arch's packages of kirkus's arch-date (the ReactOS
+# shell), and its session started. A first setup uses it; "Update" moves to the newest.
+WIN4WINE_COMMIT=9f90c5c3da787bdef86d929bc72c828bd90115c6
+DIR=${KIRK_WIN4WINE_DIR:-$HOME/win4wine}
+CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+CONF=$CONFIG_HOME/kirk-win4wine.conf
+W4W_CONF=$CONFIG_HOME/win4wine        # setup.sh's session settings, a file per desktop
+XSESSIONS=$R/usr/share/xsessions
+WSESSIONS=$R/usr/share/wayland-sessions
+# Free space. A first setup with ReactOS, on Arch's packages of kirkus's Arch date, took 2.5 GB of Arch
+# packages (and 0.5 GB of downloads in pacman's cache) and 2.5 GB in ~/win4wine: Wine's source, build
+# and install 2.1 GB, the desktop's files and its C: drive 0.4 GB. XP's and Windows 7's keep a little
+# more, and need room for their ISO's files while they're taken out (Windows 7's install.wim: 3 GB).
+NEED_GB=10         # a first setup, whichever desktop
+NEED_GB_MORE=5     # another desktop, once Wine is built
+SHELLS=(xp reactos win7)
+export GIT_TERMINAL_PROMPT=0   # never stop to ask for a GitHub login (a repository that's gone asks)
+
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0; fi
+(( $# == 0 )) || { echo "usage: kirk-win4wine   (it asks what to do; --help for more)" >&2; exit 2; }
+
+if [[ -t 1 ]]; then b=$'\e[1m'; dim=$'\e[2m'; yel=$'\e[33m'; off=$'\e[0m'; else b='' dim='' yel='' off=''; fi
+heading() { echo; echo "${b}$*${off}"; }
+problem() { echo "  ${yel}$*${off}"; }
+note() { echo "  $*"; }
+die() { echo; echo "${yel}$*${off}" >&2; exit 1; }
+
+# ask VAR PROMPT [DEFAULT]: one line, the default used for an empty answer. End of input quits.
+ask() {
+  local _a _p=$2
+  [[ -n ${3-} ]] && _p+=" [$3]"
+  read -r -p "$_p: " _a || { echo; exit 1; }
+  printf -v "$1" '%s' "${_a:-${3-}}"
+}
+# choose MAX [DEFAULT]: a number from 1 to MAX into CHOICE, asking again until it is one
+choose() {
+  local a
+  while true; do
+    read -r -p "Type a number${2:+ [$2]}: " a || { echo; exit 1; }
+    a=${a:-${2-}}
+    if [[ $a =~ ^[0-9]+$ ]] && (( 10#$a >= 1 && 10#$a <= $1 )); then CHOICE=$((10#$a)); return; fi
+    problem "Please type a number from 1 to $1."
+  done
+}
+yes_no() {   # yes_no PROMPT DEFAULT(y|n)
+  local a
+  read -r -p "$1 " a || { echo; exit 1; }
+  a=${a:-$2}
+  [[ $a == [Yy]* ]]
+}
+
+# ------------------------------------------------------------------------------- the three desktops
+shell_name() { case $1 in xp) echo "Windows XP" ;; reactos) echo "ReactOS" ;; win7) echo "Windows 7" ;; esac; }
+session_id() { case $1 in xp) echo xp-shell ;; reactos) echo reactos-shell ;; win7) echo windows7-shell ;; esac; }
+config_name() { case $1 in xp) echo session.json ;; reactos) echo reactos-session.json ;; win7) echo win7-session.json ;; esac; }
+prefix_marker() {   # the file setup.sh writes last in a desktop's prefix
+  case $1 in xp) echo prefix/xp-shell.json ;; reactos) echo prefix-reactos/reactos-shell.json ;;
+    win7) echo prefix-win7/win7-shell.json ;; esac
+}
+desktop_key() { if [[ -r $2 ]]; then sed -n "/^$1=/{s///p;q}" "$2"; fi; }
+# The name the login screen shows: from the installed session file, else the checkout's copy
+login_name() {
+  local id n; id=$(session_id "$1")
+  n=$(desktop_key Name "$XSESSIONS/$id.desktop")
+  [[ -n $n ]] || n=$(desktop_key Name "$DIR/session/$id.desktop")
+  [[ -n $n ]] || case $1 in xp) n="XP Shell (Wine, X11)" ;; reactos) n="ReactOS Shell (Wine, X11)" ;;
+    win7) n="Windows 7 Shell (Wine, X11)" ;; esac
+  echo "$n"
+}
+is_set_up() { [[ -f $W4W_CONF/$(config_name "$1") && -f $DIR/.local/$(prefix_marker "$1") ]]; }
+on_login_screen() {
+  local f exe
+  f=$XSESSIONS/$(session_id "$1").desktop
+  [[ -f $f ]] || return 1
+  exe=$(desktop_key TryExec "$f"); [[ -n $exe ]] || exe=$(desktop_key Exec "$f")
+  [[ -x $R$exe ]]
+}
+has_wayland() { [[ -f $WSESSIONS/$(session_id "$1")-wayland.desktop ]]; }
+set_up_shells() { local s; for s in "${SHELLS[@]}"; do if is_set_up "$s"; then echo "$s"; fi; done; }
+# Plasma's session name, for going back to it (Plasma 6.8 has only the Wayland one)
+plasma_name() {
+  local n
+  n=$(desktop_key Name "$WSESSIONS/plasma.desktop")
+  [[ -n $n ]] || n=$(desktop_key Name "$XSESSIONS/plasma.desktop")
+  echo "${n:-Plasma}"
+}
+display_manager() {
+  local t
+  t=$(readlink -e "$R/etc/systemd/system/display-manager.service") || return 0
+  basename "$t" .service
+}
+
+# ------------------------------------------------------------------------------- notes it keeps
+conf_get() { if [[ -r $CONF ]]; then sed -n "s/^$1=//p" "$CONF" | tail -1; fi; }
+conf_set() {   # conf_set KEY VALUE (an empty VALUE forgets it)
+  local tmp
+  mkdir -p "$(dirname "$CONF")"
+  tmp=$(mktemp "$CONF.XXXXXX")
+  {
+    echo "# kirk-win4wine's notes: where your ISOs are, and a setup that hasn't finished yet"
+    grep -v -e '^#' -e "^$1=" "$CONF" 2>/dev/null || true
+    [[ -z $2 ]] || printf '%s=%s\n' "$1" "$2"
+  } > "$tmp"
+  mv -f "$tmp" "$CONF"
+}
+media_key() { case $1 in xp) echo XP_MEDIA ;; win7) echo WIN7_MEDIA ;; esac; }
+
+# ------------------------------------------------------------------------------- this computer
+is_arch() { [[ -x $R/usr/bin/pacman && -r $R/etc/arch-release ]]; }
+is_kirkus() { [[ -r $R/etc/kirk-release ]]; }
+gb_free() { { df -Pk "$1" 2>/dev/null || true; } | awk 'NR == 2 { printf "%d", $4 / 1048576 }'; }
+gb_used() { { du -sk "$1" 2>/dev/null || true; } | awk '{ printf "%d", $1 / 1048576 }'; }
+gb_memory() { awk '/^MemTotal:/ { printf "%.1f", $2 / 1048576 }' /proc/meminfo; }
+on_battery() {   # a battery, and no charger plugged in
+  local s bat=no ac=no
+  for s in "$R"/sys/class/power_supply/*; do
+    [[ -r $s/type ]] || continue
+    case $(<"$s/type") in
+      Battery) bat=yes ;;
+      Mains | USB) if [[ $(cat "$s/online" 2>/dev/null) == 1 ]]; then ac=yes; fi ;;
+    esac
+  done
+  [[ $bat == yes && $ac == no ]]
+}
+# Pixels per inch of the built-in screen (else the first one connected): its preferred mode, and the
+# width in cm its EDID gives
+screen_ppi() {
+  local c mode w cm
+  for c in "$R"/sys/class/drm/card*-eDP-* "$R"/sys/class/drm/card*-LVDS-* "$R"/sys/class/drm/card*-*; do
+    [[ $(cat "$c/status" 2>/dev/null) == connected && -r $c/edid ]] || continue
+    mode=$(head -1 "$c/modes" 2>/dev/null) w=${mode%%x*}
+    cm=$(od -An -tu1 -j21 -N1 "$c/edid" 2>/dev/null | tr -d ' ')
+    if [[ ! $w =~ ^[0-9]+$ || ! $cm =~ ^[0-9]+$ ]] || (( cm == 0 )); then continue; fi
+    echo $(( w * 254 / (cm * 100) ))
+    return 0
+  done
+  return 1
+}
+# The text size to suggest (1 to 4 in size_question's list). XP's 96 dpi looks like Plasma at 100%,
+# which suits screens up to about 135 ppi (a MacBook Air's is 128); above that, the next size up.
+suggested_size() {
+  local ppi
+  ppi=$(screen_ppi) || { echo 1; return; }
+  if (( ppi < 135 )); then echo 1; elif (( ppi < 165 )); then echo 2; elif (( ppi < 210 )); then echo 3; else echo 4; fi
+}
+# A first setup took 17 minutes, 15 of them building Wine, on 4 cloud processors (Xeon, 2.3 GHz) with
+# a fast connection. A laptop's are slower (a 2015 MacBook Air has 4, about half as fast), and a slower
+# connection adds to it.
+build_time() {
+  local n; n=$(nproc)
+  if (( n >= 8 )); then echo "about half an hour"; elif (( n >= 4 )); then echo "about an hour"; else echo "1 to 2 hours"; fi
+}
+wine_built() { [[ -x $DIR/.local/wine-install/bin/wine ]]; }
+# Libraries the Wine it built uses that this computer no longer has, after Arch moved one to a new
+# version: those it links to (but not Wine's own, which only Wine finds), and those it opens by name
+# (configure's SONAME_ list; a name with no version number there stands in for one it didn't find)
+wine_missing_libs() {
+  local known so unix=$DIR/.local/wine-install/lib/wine/x86_64-unix
+  wine_built || return 0
+  known=$(ldconfig -p 2>/dev/null || /usr/sbin/ldconfig -p 2>/dev/null) || true
+  {
+    { ldd "$DIR"/.local/wine-install/bin/wine "$unix"/*.so 2>/dev/null || true; } |
+      awk '/=> not found/ { print $1 }' | while read -r so; do if [[ ! -e $unix/$so ]]; then echo "$so"; fi; done
+    if [[ -n $known ]]; then
+      { sed -n 's/^#define SONAME_[A-Z0-9_]* "\(.*\.so\.[0-9][0-9.]*\)"$/\1/p' \
+          "$DIR"/.local/wine-build-release/include/config.h "$DIR"/.local/wine-build/include/config.h 2>/dev/null ||
+          true; } |
+        while read -r so; do if [[ $known != *$'\t'"$so ("* ]]; then echo "$so"; fi; done
+    fi
+  } | sort -u
+}
+# A win4wine session of this user that's running, by its name on the login screen
+running_session() {
+  local me; me=$(id -u)
+  pgrep -u "$me" -f "$DIR/session/supervisor.py" >/dev/null 2>&1 ||
+    pgrep -u "$me" -f "$DIR/wayland/session.sh" >/dev/null 2>&1 || return 1
+  if pgrep -u "$me" -f "win4wine/reactos-session.json" >/dev/null 2>&1; then login_name reactos
+  elif pgrep -u "$me" -f "win4wine/win7-session.json" >/dev/null 2>&1; then login_name win7
+  else login_name xp; fi
+}
+# GitHub, as git reaches it (with curl before git is installed)
+github_ok() {
+  if command -v git >/dev/null; then timeout 60 git ls-remote -q "$REPO_URL" HEAD >/dev/null 2>&1
+  else curl -fsS -o /dev/null --max-time 60 "$REPO_URL/info/refs?service=git-upload-pack" 2>/dev/null; fi
+}
+
+# ------------------------------------------------------------------------------- doing the work
+SUDO_KEEPER="" STARTED=no REPAIR_MOVED=no
+cleanup() {
+  if [[ -n $SUDO_KEEPER ]]; then kill "$SUDO_KEEPER" 2>/dev/null || true; fi
+  # a repair whose new build of Wine didn't finish: the old one is better than none
+  if [[ $REPAIR_MOVED == yes && ! -e $DIR/.local/wine-install && -d $DIR/.local/wine-install.old ]]; then
+    mv "$DIR/.local/wine-install.old" "$DIR/.local/wine-install" || true
+  fi
+}
+trap cleanup EXIT
+stopped() {
+  echo
+  if [[ $STARTED == yes ]]; then echo "Stopped. Run kirk-win4wine again to carry on where it stopped."
+  else echo "Stopped. Nothing was changed."; fi
+  exit 130
+}
+trap stopped INT TERM
+
+# need_sudo [WHY]: the password once; then sudo's ticket stays fresh while this runs, so win4wine's
+# setup doesn't stop to ask for it again part way through building Wine
+need_sudo() {
+  STARTED=yes
+  [[ -z $SUDO_KEEPER ]] || return 0
+  echo
+  echo "It needs your password ${1:-to install Arch packages and to add the desktop to the login screen}."
+  sudo -v || die "That didn't work. kirk-win4wine needs an account that can use sudo."
+  ( while sleep 60; do kill -0 "$$" 2>/dev/null || exit 0; sudo -n -v 2>/dev/null || exit 0; done ) &
+  SUDO_KEEPER=$!
+}
+
+# One thing changes packages at a time: wait for a kirkus update (kirk-update holds its lock) or
+# another pacman to finish
+wait_for_updates() {
+  local said=no lock=$R/run/kirkus/lock
+  while true; do
+    if [[ -e $lock ]] && ! flock -n -s "$lock" true 2>/dev/null; then :
+    elif [[ -e $R/var/lib/pacman/db.lck ]] && pgrep -x pacman >/dev/null 2>&1; then :
+    else break; fi
+    if [[ $said == no ]]; then echo "Waiting for a system update to finish first..."; said=yes; fi
+    sleep 10
+  done
+  if [[ -e $R/var/lib/pacman/db.lck ]]; then
+    die "pacman's lock file /var/lib/pacman/db.lck is left over from an update that stopped.
+If no update is running, remove it with:  sudo rm /var/lib/pacman/db.lck
+Then run kirk-win4wine again."
+  fi
+}
+
+# Keeps the computer from going to sleep while a command runs (where logind can: not in a chroot)
+awake() {
+  if systemd-inhibit --what=sleep:idle --who=kirk-win4wine --why=test --mode=block true >/dev/null 2>&1; then
+    systemd-inhibit --what=sleep:idle --who="kirk-win4wine" \
+      --why="Setting up win4wine (it builds Wine)" --mode=block "$@"
+  else
+    "$@"
+  fi
+}
+
+# git and python, which win4wine's setup needs before it installs anything itself
+base_tools() {
+  local missing=()
+  command -v git >/dev/null || missing+=(git)
+  command -v python3 >/dev/null || missing+=(python)
+  (( ${#missing[@]} == 0 )) && return 0
+  wait_for_updates
+  sudo pacman -S --needed --noconfirm "${missing[@]}" ||
+    die "Couldn't install ${missing[*]}. Update the system first (kirkus: System Update; Arch: sudo pacman -Syu)."
+}
+
+# win4wine's checkout in DIR: a new one at the tested commit, or the one that's there, as it is
+get_win4wine() {
+  local tmp
+  if [[ -d $DIR/.git ]]; then
+    [[ -x $DIR/scripts/setup.sh && -f $DIR/session/install.sh ]] ||
+      die "$DIR isn't a copy of win4wine. Move it away or rename it, then run kirk-win4wine again."
+    return 0
+  fi
+  [[ ! -e $DIR ]] || die "$DIR is in the way: it isn't a copy of win4wine. Move it away or rename it,
+then run kirk-win4wine again."
+  echo; echo "Downloading win4wine to $DIR"
+  tmp=$(mktemp -d "$(dirname "$DIR")/.win4wine-download.XXXXXX")
+  if ! git clone -q "$REPO_URL" "$tmp/w"; then rm -rf "$tmp"; die "Couldn't download win4wine from GitHub."; fi
+  if ! git -C "$tmp/w" reset -q --hard "$WIN4WINE_COMMIT" 2>/dev/null; then
+    problem "The version tested with kirkus isn't on GitHub any more, so it's the newest."
+  fi
+  mv "$tmp/w" "$DIR"
+  rmdir "$tmp"
+}
+
+# media_problem SHELL PATH: what's wrong with PATH as that desktop's Windows CD (an ISO, or for XP a
+# folder copied from the CD), if anything. setup.sh checks the files in it.
+media_problem() {
+  local min magic
+  if [[ $1 == xp ]]; then min=300; else min=2000; fi
+  if [[ ! -e $2 ]]; then echo "There's nothing at that path."; return; fi
+  if [[ ! -r $2 ]]; then echo "You can't read that (its permissions)."; return; fi
+  if [[ -d $2 ]]; then
+    if [[ $1 == win7 ]]; then echo "That's a folder; give the ISO file itself."
+    elif ! compgen -G "$2/[Ii]386" >/dev/null; then echo "That folder has no I386 folder in it, so it isn't a Windows XP CD."; fi
+    return
+  fi
+  if [[ ! -f $2 ]]; then echo "That isn't a file."; return; fi
+  if (( $(stat -c %s "$2") < min * 1048576 )); then echo "That's too small to be a $(shell_name "$1") CD or DVD."; return; fi
+  magic=$(dd if="$2" bs=1 skip=32769 count=5 2>/dev/null || true)
+  if [[ $magic != CD001 && $magic != BEA01 ]]; then echo "That doesn't look like a CD or DVD image (ISO)."; fi
+}
+# ask_media SHELL WHY: that desktop's ISO into MEDIA (and the notes), asked for when it isn't known
+ask_media() {
+  local shell=$1 path p kind
+  MEDIA=$(conf_get "$(media_key "$shell")")
+  if [[ -n $MEDIA && -z $(media_problem "$shell" "$MEDIA") ]]; then return 0; fi
+  if [[ $shell == xp ]]; then kind="Windows XP Professional SP3 CD (32-bit), English or Japanese"
+  else kind="Windows 7 SP1 DVD (64-bit); its language is the desktop's"; fi
+  heading "Your $(shell_name "$shell") ISO"
+  if [[ -n $MEDIA ]]; then problem "$2 It was at $MEDIA, which isn't there any more."; fi
+  note "The ISO file of a $kind."
+  note "win4wine takes only the files it needs from it. Nothing is downloaded from Microsoft."
+  note "Keep the ISO afterwards: changing the look and updating need it again."
+  note "Type its path, or drag the file from Dolphin onto this window and choose Paste Location."
+  while true; do
+    read -r -e -p "ISO file: " path || { echo; exit 1; }
+    path=${path#"${path%%[![:space:]]*}"}; path=${path%"${path##*[![:space:]]}"}
+    # a pasted path can come quoted, or with Tab completion's backslashes
+    if [[ $path == \'*\' || $path == \"*\" ]]; then path=${path:1:${#path}-2}
+    else path=$(printf '%s' "$path" | sed 's/\\\(.\)/\1/g'); fi
+    # shellcheck disable=SC2088  # a "~/" typed in
+    if [[ $path == "~/"* ]]; then path=$HOME/${path#\~/}; fi
+    [[ -n $path ]] || continue
+    p=$(media_problem "$shell" "$path")
+    [[ -n $p ]] || break
+    problem "$p"
+  done
+  MEDIA=$(realpath -e -- "$path")
+  conf_set "$(media_key "$shell")" "$MEDIA"
+}
+
+# run_setup SHELL [setup.sh options]: win4wine's own setup of one desktop. It skips what's done.
+run_setup() {
+  local shell=$1; shift
+  local args=(--shell "$shell" --no-greeter "$@")
+  if [[ $shell == xp || $shell == win7 ]]; then args+=(--media "$MEDIA"); fi
+  if has_wayland "$shell"; then args+=(--wayland); fi
+  heading "Setting up $(shell_name "$shell")"
+  note "${dim}win4wine's setup: scripts/setup.sh ${args[*]}${off}"
+  wait_for_updates
+  if ! (cd "$DIR" && awake ./scripts/setup.sh "${args[@]}"); then
+    echo
+    problem "Setting up $(shell_name "$shell") stopped with an error (above)."
+    note "Run kirk-win4wine again to try again: it carries on where it stopped. The logs are"
+    note "in $DIR/.local/ (wine-build.log, prefix*.log)."
+    exit 1
+  fi
+}
+
+# ------------------------------------------------------------------------------- the questions
+pick_desktop() {   # into SHELL_PICKED, from the ones not set up yet
+  local s n=0 avail=()
+  heading "Which desktop?"
+  for s in "${SHELLS[@]}"; do
+    if is_set_up "$s"; then continue; fi
+    avail+=("$s"); n=$((n + 1))
+    case $s in
+      xp) printf '  %d) Windows XP   from your own Windows XP Professional SP3 ISO (32-bit), English or Japanese\n' $n ;;
+      reactos) printf '  %d) ReactOS      free, downloaded for you; looks like Windows 2000\n' $n ;;
+      win7) printf '  %d) Windows 7    from your own Windows 7 SP1 ISO (64-bit); experimental\n' $n ;;
+    esac
+  done
+  choose $n
+  SHELL_PICKED=${avail[$((CHOICE - 1))]}
+}
+# look_question SHELL [keep]: setup.sh's --theme into THEME (with "keep", "" for no change)
+look_question() {
+  local themes=() names=() k=0 i
+  case $1 in
+    xp) themes=(luna classic); names=("Windows XP        the blue taskbar and the Bliss wallpaper"
+                                      "Windows Classic   grey, as in Windows 2000") ;;
+    reactos) themes=(classic lautus lunar mizu)
+             names=("Classic   grey, as in Windows 2000" "Lautus    one of ReactOS's own themes"
+                    "Lunar     one of ReactOS's own themes" "Mizu      one of ReactOS's own themes") ;;
+    *) THEME=""; return ;;
+  esac
+  heading "Look"
+  for i in "${!themes[@]}"; do printf '  %d) %s\n' $((i + 1)) "${names[$i]}"; done
+  if [[ ${2-} == keep ]]; then
+    k=$(( ${#themes[@]} + 1 )); printf '  %d) Keep it as it is\n' $k
+    choose $k $k
+  else
+    choose ${#themes[@]} 1
+  fi
+  if (( CHOICE == k )); then THEME=""; else THEME=${themes[$((CHOICE - 1))]}; fi
+}
+# size_question [keep]: XP's dpi into DPI (with "keep", "" for no change)
+size_question() {
+  local s i dpis=(96 120 144 192)
+  local names=("Normal (96 dpi)" "Large (120 dpi)" "Larger (144 dpi)" "Double (192 dpi), for high-resolution screens")
+  s=$(suggested_size)
+  heading "Text size"
+  for i in "${!dpis[@]}"; do
+    if (( i + 1 == s )); then printf '  %d) %s   (suggested for this screen)\n' $((i + 1)) "${names[$i]}"
+    else printf '  %d) %s\n' $((i + 1)) "${names[$i]}"; fi
+  done
+  if [[ ${1-} == keep ]]; then echo "  5) Keep it as it is"; choose 5 5; else choose 4 "$s"; fi
+  if (( CHOICE == 5 )); then DPI=""; else DPI=${dpis[$((CHOICE - 1))]}; fi
+}
+theme_words() {
+  case $1 in luna) echo "the Windows XP look" ;; classic) echo "the classic look" ;;
+    lautus | lunar | mizu) echo "the ${1^} look" ;; *) echo "its usual look" ;; esac
+}
+
+# ------------------------------------------------------------------------------- what it can do
+# Free space, GitHub, power. Stops when it can't go on.
+check_computer() {
+  local free need used
+  heading "Checking this computer"
+  free=$(gb_free "$(dirname "$DIR")")
+  if wine_built; then need=$NEED_GB_MORE; else need=$NEED_GB; fi
+  # a setup that stopped part way has already used some of it
+  if [[ -d $DIR ]]; then used=$(gb_used "$DIR"); need=$(( need - used > 2 ? need - used : 2 )); fi
+  note "$(nproc) processors, $(gb_memory) GB of memory, $free GB free in $(dirname "$DIR")"
+  if (( free < need )); then
+    die "Setting it up needs about $need GB free in $(dirname "$DIR"), and there's $free GB.
+Make some room (Filelight shows what takes it up), then run kirk-win4wine again."
+  fi
+  if [[ $(gb_memory | cut -d. -f1) -lt 3 ]]; then problem "Less than 4 GB of memory: building Wine will be slow."; fi
+  github_ok || die "Can't reach GitHub. Connect to the internet, then run kirk-win4wine again."
+  note "Connected to GitHub"
+  if on_battery; then problem "Running on battery: plug the charger in before it starts."; fi
+}
+
+# A new desktop, or (given one) carrying on with the one that didn't finish
+new_desktop() {
+  local shell theme="" dpi="" login dm opts=() go
+  check_computer
+  if [[ -n ${1-} ]]; then
+    shell=$1 theme=$(conf_get PENDING_THEME) dpi=$(conf_get PENDING_DPI)
+  else
+    pick_desktop; shell=$SHELL_PICKED
+  fi
+  MEDIA=""
+  if [[ $shell == xp || $shell == win7 ]]; then ask_media "$shell" ""; fi
+  if [[ -z ${1-} ]]; then
+    look_question "$shell"; theme=$THEME
+    size_question; dpi=$DPI
+    if [[ $dpi == 96 ]]; then dpi=""; fi     # a new prefix's own
+  fi
+
+  dm=$(display_manager)
+  if [[ -z $dm ]]; then login="there's none yet, so LightDM's is set up, with \"$(login_name "$shell")\""
+  elif [[ -f $WSESSIONS/plasma.desktop || -f $XSESSIONS/plasma.desktop ]]; then
+    login="adds \"$(login_name "$shell")\"; Plasma stays as it is"
+  else login="adds \"$(login_name "$shell")\""; fi
+  heading "Summary"
+  printf '  %-15s %s\n' "Desktop:" "$(shell_name "$shell")${theme:+, $(theme_words "$theme")}${dpi:+, text at $dpi dpi}"
+  if [[ -n $MEDIA ]]; then printf '  %-15s %s\n' "From:" "$MEDIA"; fi
+  printf '  %-15s %s\n' "Login screen:" "$login"
+  if wine_built; then
+    printf '  %-15s %s\n' "Goes into:" "$DIR, with the Wine already built there"
+    printf '  %-15s %s\n' "Takes:" "under half an hour"
+  else
+    printf '  %-15s %s\n' "Goes into:" "$DIR (about 3 GB)"
+    printf '  %-15s %s\n' "Takes:" "$(build_time) on this computer: it builds Wine from its source"
+    printf '  %-15s %s\n' "Also installs:" "about 2.5 GB of Arch packages: Wine's build tools, X11, CUPS printing"
+    printf '  %-15s %s\n' "" "(with a PDF printer), Samba and others."
+  fi
+  printf '  %-15s %s\n' "System files:" "a few go into /usr/local, /usr/share and /etc"
+  echo
+  note "win4wine is an experimental project, not made by kirkus: https://github.com/mikuta0407/win4wine"
+  note "Keep the computer plugged in; it stays awake while this runs. Ctrl+C stops it, and"
+  note "running kirk-win4wine again carries on where it stopped."
+  echo
+  ask go "Type yes to start"
+  [[ ${go,,} == yes ]] || { echo "Nothing was changed."; exit 0; }
+
+  need_sudo
+  base_tools
+  get_win4wine
+  conf_set PENDING "$shell"; conf_set PENDING_THEME "$theme"; conf_set PENDING_DPI "$dpi"
+  if [[ -n $theme ]]; then opts+=(--theme "$theme"); fi
+  if [[ -n $dpi ]]; then opts+=(--dpi "$dpi"); fi
+  run_setup "$shell" "${opts[@]}"
+  conf_set PENDING ""; conf_set PENDING_THEME ""; conf_set PENDING_DPI ""
+  finished "$shell"
+}
+
+finished() {
+  local name; name=$(login_name "$1")
+  on_login_screen "$1" || die "win4wine's setup finished, but \"$name\" isn't on the login screen. Run
+kirk-win4wine again and choose Repair."
+  heading "Done: $(shell_name "$1") is on the login screen"
+  note "1. Log out (or restart)."
+  if is_kirkus && [[ $(display_manager) == sddm ]]; then
+    note "2. On the login screen, click the name at the bottom left (\"$(plasma_name)\")"
+    note "   until it says \"$name\"."
+  else
+    note "2. On the login screen, choose \"$name\" as the session (desktop)."
+  fi
+  note "3. Type your password as usual."
+  echo
+  note "The login screen remembers your choice: choose \"$(plasma_name)\" there to go back to Plasma."
+  note "Your Linux apps are in its Start menu too, marked \"(Linux)\". Run kirk-win4wine again to"
+  note "change its look, update it or remove it."
+}
+
+pick_set_up() {   # pick_set_up WHAT: one of the desktops set up, into SHELL_PICKED
+  local have i
+  mapfile -t have < <(set_up_shells)
+  if (( ${#have[@]} == 1 )); then SHELL_PICKED=${have[0]}; return; fi
+  heading "Which one $1?"
+  for i in "${!have[@]}"; do printf '  %d) %s\n' $((i + 1)) "$(shell_name "${have[$i]}")"; done
+  choose ${#have[@]}
+  SHELL_PICKED=${have[$((CHOICE - 1))]}
+}
+
+change_look() {
+  local shell opts=()
+  pick_set_up "to change"; shell=$SHELL_PICKED
+  look_question "$shell" keep
+  size_question keep
+  if [[ -n $THEME ]]; then opts+=(--theme "$THEME"); fi
+  if [[ -n $DPI ]]; then opts+=(--dpi "$DPI"); fi
+  (( ${#opts[@]} )) || { echo "Nothing to change."; exit 0; }
+  MEDIA=""
+  if [[ $shell == xp || $shell == win7 ]]; then ask_media "$shell" "It needs the ISO again."; fi
+  need_sudo "for win4wine's setup, which checks its Arch packages and system files"
+  run_setup "$shell" "${opts[@]}"
+  heading "Done"
+  note "$(shell_name "$shell") looks like that from your next login to \"$(login_name "$shell")\"."
+}
+
+# Every desktop that's set up, again: what changed is rebuilt, what's missing is put back
+setup_all_again() {
+  local s
+  for s in $(set_up_shells); do
+    MEDIA=""
+    if [[ $s == xp || $s == win7 ]]; then ask_media "$s" "It needs the ISO again."; fi
+    run_setup "$s"
+  done
+}
+
+update() {
+  local behind newest
+  heading "Update win4wine"
+  [[ -d $DIR/.git ]] || die "$DIR isn't a git copy of win4wine, so it can't be updated here."
+  echo "Looking for a newer version..."
+  git -C "$DIR" fetch -q origin || die "Can't reach GitHub. Connect to the internet and try again."
+  behind=$(git -C "$DIR" rev-list --count "HEAD..@{upstream}" 2>/dev/null) ||
+    die "$DIR isn't on a branch that follows GitHub's, so it can't be updated here."
+  if (( behind == 0 )); then echo "You have the newest win4wine."; exit 0; fi
+  newest=$(git -C "$DIR" log -1 --format=%cd --date=format:'%-d %B %Y' "@{upstream}")
+  note "$behind newer changes on GitHub, the newest from $newest."
+  note "The newest win4wine hasn't been tried with kirkus. Updating rebuilds what changed: up to"
+  note "$(build_time) when Wine itself changed. Your desktops' settings and files stay."
+  yes_no "Update now? [y/N]" n || { echo "Nothing was changed."; exit 0; }
+  need_sudo "for win4wine's setup, which checks its Arch packages and system files"
+  git -C "$DIR" pull -q --ff-only || die "Couldn't update $DIR (was it changed by hand?). See: git -C $DIR status"
+  setup_all_again
+  heading "Done"
+  note "The new version runs from your next login."
+}
+
+repair() {
+  local missing s
+  heading "Repair"
+  mapfile -t missing < <(wine_missing_libs)
+  if (( ${#missing[@]} )); then
+    note "A system update replaced libraries its Wine uses (${missing[*]}),"
+    note "so Wine is built again: $(build_time)."
+  else
+    note "This sets each desktop up again: anything missing is put back."
+  fi
+  yes_no "Repair now? [Y/n]" y || { echo "Nothing was changed."; exit 0; }
+  need_sudo "for win4wine's setup, which checks its Arch packages and system files"
+  base_tools
+  if (( ${#missing[@]} )); then
+    rm -rf "$DIR/.local/wine-install.old"
+    mv "$DIR/.local/wine-install" "$DIR/.local/wine-install.old"
+    REPAIR_MOVED=yes
+  fi
+  setup_all_again
+  rm -rf "$DIR/.local/wine-install.old"
+  REPAIR_MOVED=no
+  heading "Done"
+  for s in $(set_up_shells); do
+    if on_login_screen "$s"; then note "\"$(login_name "$s")\" is on the login screen."
+    else problem "\"$(login_name "$s")\" still isn't on the login screen: see win4wine's setup above."; fi
+  done
+}
+
+remove() {
+  local s size entries="" ids=(xp-shell reactos-shell windows7-shell) id files=()
+  for s in $(set_up_shells); do entries+="${entries:+ and }\"$(login_name "$s")\""; done
+  [[ -n $entries ]] || entries="its desktops"
+  heading "Remove win4wine"
+  note "This takes $entries off the login screen and removes what win4wine"
+  note "put outside your home folder: its programs in /usr/local, its cursors, the helper for XP's"
+  note "User Accounts. The Arch packages it installed stay (they do no harm)."
+  yes_no "Remove it? [y/N]" n || { echo "Nothing was changed."; exit 0; }
+  need_sudo "to take it off the login screen and remove its system files"
+  for id in "${ids[@]}"; do
+    files+=("$XSESSIONS/$id.desktop" "$WSESSIONS/$id-wayland.desktop"
+            "$R/usr/local/bin/$id-session" "$R/usr/local/bin/$id-wayland-session")
+  done
+  sudo rm -f "${files[@]}" "$R/etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf"
+  sudo rm -rf "$R/usr/share/icons/win4wine-xp" "$R/usr/share/icons/win4wine-reactos" "$R/usr/share/icons/win4wine-win7"
+  if [[ -f $DIR/session/account_setup.py ]]; then
+    sudo python3 "$DIR/session/account_setup.py" --undo --root "${R:-/}" >/dev/null ||
+      problem "Couldn't remove the helper for XP's User Accounts."
+  fi
+  if [[ -f $DIR/session/samba_setup.py && -e $R/etc/samba/smb.conf.win4wine-orig ]]; then
+    sudo python3 "$DIR/session/samba_setup.py" --undo --root "${R:-/}" >/dev/null || problem "Couldn't put Samba's settings back."
+  fi
+  # XP's own login screen (setup.sh --greeter, if it was ever run by hand): LightDM's own back
+  if [[ -e $R/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf && -x $DIR/greeter/install.sh ]]; then
+    "$DIR/greeter/install.sh" --remove >/dev/null || problem "Couldn't put LightDM's own login screen back."
+  fi
+  rm -f "$HOME/.local/bin/win4wine-wine"
+  conf_set PENDING ""
+  note "Removed from the login screen."
+  if [[ -d $DIR ]]; then
+    size=$({ du -sh "$DIR" 2>/dev/null || true; } | cut -f1)
+    echo
+    note "$DIR ($size) holds the Wine win4wine built, and each desktop's files and C: drive,"
+    note "with any Windows programs installed there. Your own files elsewhere aren't touched either way."
+    if yes_no "Delete $DIR too? [y/N]" n; then
+      rm -rf "$DIR" "$W4W_CONF" "$HOME/.local/state/win4wine" "$CONF"
+      note "Deleted."
+    else
+      note "Kept. To put it back on the login screen, run kirk-win4wine and choose Repair."
+    fi
+  fi
+}
+
+menu() {
+  local s have=() actions=() labels=() i
+  heading "Set up on this computer"
+  for s in $(set_up_shells); do
+    if on_login_screen "$s"; then printf '  %-12s on the login screen as "%s"\n' "$(shell_name "$s")" "$(login_name "$s")"
+    else printf '  %-12s %s\n' "$(shell_name "$s")" "${yel}set up, but not on the login screen: choose Repair${off}"; fi
+  done
+  if [[ -d $DIR/.git ]]; then
+    note "${dim}win4wine $(git -C "$DIR" log -1 --format='%h from %cd' --date=format:'%-d %B %Y' 2>/dev/null), in $DIR${off}"
+  fi
+  if [[ -n $(wine_missing_libs) ]]; then
+    problem "A system update replaced libraries its Wine uses: choose Repair to build it again."
+  fi
+  mapfile -t have < <(set_up_shells)
+  heading "What would you like to do?"
+  if (( ${#have[@]} < ${#SHELLS[@]} )); then actions+=(new); labels+=("Set up another desktop"); fi
+  actions+=(look update repair remove quit)
+  labels+=("Change the look or text size" "Update win4wine to its newest version" "Repair (set it up again)"
+           "Remove it" "Quit")
+  for i in "${!labels[@]}"; do printf '  %d) %s\n' $((i + 1)) "${labels[$i]}"; done
+  choose ${#actions[@]}
+  case ${actions[$((CHOICE - 1))]} in
+    new) new_desktop ;;
+    look) change_look ;;
+    update) update ;;
+    repair) repair ;;
+    remove) remove ;;
+    quit) exit 0 ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------- start
+[[ $EUID -ne 0 ]] || die "Run kirk-win4wine as yourself, not with sudo: it sets the desktop up for your
+account, and asks for your password when it needs it."
+is_arch || die "kirk-win4wine is for Arch Linux (kirkus is Arch underneath)."
+[[ $(uname -m) == x86_64 ]] || die "win4wine needs a 64-bit Intel or AMD computer (x86_64)."
+[[ $DIR != *[[:space:]]* ]] || die "win4wine's folder can't have spaces in its path: $DIR"
+case ${XDG_CURRENT_DESKTOP:-} in
+  *XP-Shell* | *ReactOS-Shell* | *Windows7-Shell*)
+    die "Run kirk-win4wine from Plasma: log out of this desktop, choose \"$(plasma_name)\" on the login screen,
+and run it there." ;;
+esac
+if running=$(running_session); then
+  die "\"$running\" is running (perhaps on another screen). Log out of it first, then run kirk-win4wine again."
+fi
+
+echo "${b}Windows XP desktop (win4wine)${off}"
+echo
+echo "win4wine runs the real taskbar, Start menu and folder windows of Windows XP on Wine, as a"
+echo "desktop of its own next to Plasma: you pick it on the login screen. Your Linux apps open in it"
+echo "too. It can also run ReactOS's desktop (free, no Windows needed) or Windows 7's."
+
+pending=$(conf_get PENDING)
+if [[ -n $pending ]] && ! is_set_up "$pending"; then
+  heading "Setting up $(shell_name "$pending") didn't finish"
+  if yes_no "Carry on where it stopped? [Y/n]" y; then
+    new_desktop "$pending"
+    exit 0
+  fi
+  conf_set PENDING ""
+fi
+if [[ -z $(set_up_shells) ]]; then new_desktop; else menu; fi

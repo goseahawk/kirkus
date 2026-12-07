@@ -592,6 +592,42 @@ password, and the change takes effect at the next login.
   `QT_PLUGIN_PATH=<out>/plugins systemsettings kcm_touchpad`. `KIRK_TEST_BIN` points the page at a
   stand-in helper, and a fake `pkexec` on `PATH` lets Apply run.
 
+## Windows XP desktop (win4wine)
+
+`kirk-win4wine`, run in Konsole as yourself, sets up [win4wine](https://github.com/mikuta0407/win4wine)
+(not made by kirkus, LGPL) as a desktop of its own that people choose on the login screen, next to
+Plasma: Windows XP's real taskbar, Start menu and folder windows, taken from the user's own XP ISO, on
+a patched Wine, with the Linux apps in its Start menu. It can also set up ReactOS's shell (downloaded,
+no ISO needed) or Windows 7's (from the user's ISO), and afterwards change their look and text size,
+update win4wine, repair it or remove it; it asks what to do. Nothing of it is installed until someone
+runs it.
+
+- **What it does:** it clones win4wine into `~/win4wine` at `WIN4WINE_COMMIT` (the commit tested with
+  kirkus; the menu's Update moves to the newest) and runs its `scripts/setup.sh --shell xp|reactos|win7
+  --no-greeter`. That keeps SDDM and adds `/usr/share/xsessions/*-shell.desktop`, an X11 session, which
+  the login screen's session label then cycles to. The rest is setup.sh's own work: Arch packages with
+  `pacman -S --needed` (never `-Syu`, so the Arch date holds), Wine built from source in
+  `~/win4wine/.local`, CUPS with a PDF printer, cursors in `/usr/share/icons/win4wine-*`, and for XP a
+  helper for its User Accounts (`/usr/local/libexec/win4wine-account` and a polkit action).
+- **While it works:** it waits for a running `kirk-update` (its lock) or pacman, keeps sudo's ticket
+  fresh and the computer awake (`systemd-inhibit`), and a setup that stops part way carries on the next
+  time. `~/.config/kirk-win4wine.conf` notes that, and where the ISOs are. It refuses to run as root or
+  while a win4wine session of the user is running.
+- **After updates:** when an update replaces a library its Wine was built with (a new soname), the menu
+  says so and Repair builds Wine again. It reads that from `ldd` and from the `SONAME_` list in Wine's
+  `config.h` (a name without a version number there is configure's stand-in for a library it didn't
+  find). Updates never change `~/win4wine`.
+- **Space and time:** a first setup with ReactOS on Arch's packages of 2026-12-01 took 17 minutes on 4
+  cloud processors (15 of them building Wine), 2.5 GB in `~/win4wine` and 2.5 GB of Arch packages. It
+  asks for 10 GB free (XP's and Windows 7's ISO files take room while they're taken out), and says
+  "about an hour" for 4 processors.
+- **Moving `WIN4WINE_COMMIT`:** in an Arch bootstrap chroot at the current `arch-date` with SDDM and a
+  user, run `kirk-win4wine` as that user and set up ReactOS on the new commit; start
+  `/usr/local/bin/reactos-shell-session` on Xvfb under `dbus-run-session` and look at it (Start menu, a
+  Linux app); then try the menu's Change the look, Repair, and Remove followed by Repair. SDDM's
+  greeter lists Wayland sessions only when `/dev/dri` exists, so Plasma is missing from its test mode
+  in a container.
+
 ## Other defaults
 
 - zram swap with zstd, capped at 4 GB
