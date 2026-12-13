@@ -1,8 +1,8 @@
 # kirkus
 
-**kirkus is a simple, easy-to-use Arch Linux system.** Arch is fast, up to date and flexible, but
-setting it up yourself takes a lot of decisions and a lot of time on the command line. kirkus makes
-those decisions for you, so you get a complete, good-looking KDE Plasma desktop that just works.
+**kirkus is an operating system for Kirk, by Kirk.** It's a computer set up the way Kirk likes it: a
+calm, good-looking KDE Plasma desktop that installs in a few minutes, sets itself up and keeps itself
+up to date. If you like it too, it's yours to use.
 
 - **Easy to install.** A start screen and a guided installer that asks a few questions.
 - **Your hardware is set up for you.** Wi-Fi, graphics and CPU drivers, and Mac-specific fixes, are
@@ -10,13 +10,10 @@ those decisions for you, so you get a complete, good-looking KDE Plasma desktop 
 - **Mistakes can be undone.** Go back to the version you had before with one click, or start your
   computer from a snapshot right from the boot menu.
 - **Updates take care of themselves.** A new kirkus version comes out every week, with system
-  software a week behind Arch Linux, so Arch's own users have tried it first. It installs by itself.
+  software that others have already tried for a week. It installs by itself.
 
-It's still Arch underneath, so nothing is hidden or locked down: pacman, the AUR and the
-[Arch wiki](https://wiki.archlinux.org/) all work as usual whenever you want to go further.
-
-kirkus is an independent project **based on Arch Linux**. It is not affiliated with or endorsed by
-Arch Linux.
+kirkus is built on Arch Linux, so nothing is hidden or locked down if you want to dig in. It's an
+independent project, not affiliated with or endorsed by Arch Linux.
 
 ## What you need
 
@@ -109,8 +106,8 @@ password you chose.
 
 ## Updates
 
-kirkus keeps itself up to date. Each version of kirkus comes with its own set of system software, a
-week behind Arch Linux, and new versions install by themselves; your Flatpak apps update once a
+kirkus keeps itself up to date. Each version of kirkus comes with its own set of system software,
+tried for a week before it reaches you, and new versions install by themselves; your Flatpak apps update once a
 week. It waits until you're plugged in and not on a metered connection, and a notification tells you
 when it's done and whether to restart.
 
@@ -120,7 +117,7 @@ Everything is in System Settings → **System Update**:
   on its own won't find anything new, because kirkus decides which system software you get.
 - **Automatic updates:** update automatically, just get a notification, or neither.
 - **Go back:** return to the version you had before, if an update caused a problem.
-- **Arch mode:** every update as soon as Arch publishes it (**Updates from** → **Change…**).
+- **The newest software right away:** **Updates from** → **Change…**.
 - **Just your apps:** System Settings → **Flatpak Update**, or Discover → Updates.
 
 See [UPDATING.md](UPDATING.md) for the details.
