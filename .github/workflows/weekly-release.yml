@@ -1,8 +1,8 @@
-# Every Thursday: move kirkus to Arch Linux as it was a week ago (arch-date), build System Settings'
-# Touchpad page for that day's Plasma (touchpad-page.yml), then build the ISO and publish a release,
-# which every kirkus computer installs within a few hours. The week's lag gives Arch's own users a week
-# to find problems first. Before it moves, the long jump test (long-jump.yml) checks that kirkus
-# computers from half a year and a year back update cleanly to the new day.
+# Every Thursday: move kirkus to Arch Linux as it was a week ago (arch-date), with the newest Kirkshell,
+# then build the ISO and publish a release, which every kirkus computer installs within a few hours. The
+# week's lag gives Arch's own users a week to find problems first. Before it moves, the long jump test
+# (long-jump.yml) checks that kirkus computers from half a year and a year back update cleanly to the new
+# day, and the Kirkshell workflow (kirkshell.yml) that the desktop works on that day's packages.
 #
 # It moves on by itself unless:
 #   - arch-date is already that recent (it never moves backwards), or
@@ -11,6 +11,8 @@
 #     hand (Actions > Weekly release > Run workflow) with "Release despite Arch news" ticked.
 #   - the long jump test fails. Then it opens an issue and waits: fix what broke (apply-to-installed.sh),
 #     then run this workflow by hand again.
+#   - Kirkshell doesn't work on the new day's packages (a new Hyprland, say). Then too: fix it in
+#     Kirkshell, then run this workflow by hand again.
 #
 # To hold back a bad week: Actions > Weekly release > ... > Disable workflow, and enable it again later.
 name: Weekly release
@@ -154,49 +156,24 @@ jobs:
           echo "::error::Waiting: the long jump test failed (see the issue)."
           exit 1
 
-  move-date:
+  # Kirkshell's newest version on the new day's packages. If that works, this moves arch-date to the new
+  # day and commits both to main. (If only Kirkshell's newest version doesn't, kirkus keeps the one it has.)
+  kirkshell:
     needs: [prepare, long-jump, long-jump-failed]
     if: ${{ !cancelled() && needs.prepare.outputs.go == 'true' && (needs.long-jump.result == 'success' || needs.long-jump-failed.result == 'success') }}
-    runs-on: ubuntu-latest
-    outputs:
-      ref: ${{ steps.commit.outputs.ref }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Move arch-date
-        id: commit
-        env:
-          NEW: ${{ needs.prepare.outputs.new }}
-        run: |
-          sed -i -E "s/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/$NEW/" arch-date
-          grep -qx "$NEW" arch-date
-          grep -qx "$NEW" arch-date-history || echo "$NEW" >> arch-date-history
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qam "Move to Arch packages from $NEW"
-          pushed=no
-          for _ in 1 2 3; do
-            if git push -q origin HEAD:main; then pushed=yes; break; fi
-            git pull -q --rebase origin main
-          done
-          [[ $pushed == yes ]] || { echo "::error::Couldn't push arch-date to main"; exit 1; }
-          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-  # System Settings' Touchpad page, built for the new day's Plasma (commits it to main when it changed)
-  touchpad-page:
-    needs: move-date
-    uses: ./.github/workflows/touchpad-page.yml
+    uses: ./.github/workflows/kirkshell.yml
     with:
-      ref: ${{ needs.move-date.outputs.ref }}
+      day: ${{ needs.prepare.outputs.new }}
 
   release:
-    needs: [prepare, move-date, touchpad-page]
-    # If the Touchpad page couldn't be built, release anyway: computers then show KDE's page as it comes.
-    if: ${{ !cancelled() && needs.move-date.result == 'success' }}
+    needs: [prepare, kirkshell]
+    # (!cancelled(): without it, GitHub skips this along with long-jump-failed, which normally is)
+    if: ${{ !cancelled() && needs.kirkshell.result == 'success' }}
     uses: ./.github/workflows/build-iso.yml
     with:
       publish: "Publish release"
-      notes: ${{ needs.prepare.outputs.notes }}
-      ref: ${{ needs.touchpad-page.outputs.ref || needs.move-date.outputs.ref }}
+      notes: |-
+        ${{ needs.kirkshell.outputs.notes }}
+
+        ${{ needs.prepare.outputs.notes }}
+      ref: ${{ needs.kirkshell.outputs.ref }}

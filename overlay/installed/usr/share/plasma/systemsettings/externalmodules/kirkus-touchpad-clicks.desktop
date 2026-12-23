@@ -1,5 +1,0 @@
-[Desktop Entry]
-# Retired: "Physical clicks: Ignore" is on System Settings' own Touchpad page now. Updates overwrite
-# this file rather than delete it; with no name and no category, System Settings doesn't list it.
-Type=Service
-Hidden=true

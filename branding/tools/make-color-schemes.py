@@ -5,11 +5,11 @@ usage: make-color-schemes.py [PROJECT_DIR]        (default: the project this scr
 
   overlay/installed/usr/share/color-schemes/KirkusDark.colors    Ink, Bone and Marigold (default)
   overlay/installed/usr/share/color-schemes/KirkusLight.colors   Bone, Ink and Marigold
-  overlay/installed/etc/xdg/kdeglobals                           the dark scheme as everyone's default
-  overlay/installed/etc/xdg/plasmarc                             the kirkus Plasma Style as everyone's default
+  overlay/installed/etc/xdg/kdeglobals                           the dark scheme, icons and fonts, as everyone's default
   overlay/installed/usr/share/konsole/kirkus.colorscheme, .profile, etc/xdg/konsolerc   Konsole
 
-Selected items are Marigold with Ink text, as everywhere else in kirkus.
+Selected items are Marigold with Ink text, as everywhere else in kirkus. (On the desktop Kirkshell
+starts out with an accent color of its own on top of the dark scheme: see kirk-session.)
 """
 import os, re, sys
 
@@ -18,6 +18,10 @@ ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else
 INST = os.path.join(ROOT, "overlay", "installed")
 
 INK, BONE, MARIGOLD = (22, 23, 27), (243, 239, 230), (242, 169, 59)
+
+# The desktop's fonts, as KDE writes them (QFont's text form). Google Sans is Kirkshell's font.
+qfont = lambda family, size: f"{family},{size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+FONT, SMALL, FIXED = qfont("Google Sans", 10), qfont("Google Sans", 8), qfont("Hack", 10)
 
 
 def group(bg, bg_alt, fg, fg_dim, active, link, visited, neg, neutral, pos, focus=MARIGOLD):
@@ -92,10 +96,10 @@ start = "# ---- kirkus colours: written by branding/tools/make-color-schemes.py 
 end = "# ---- end of kirkus colours ----\n"
 old = re.sub(re.escape(start) + r".*?" + re.escape(end), "", old, flags=re.S).rstrip("\n")
 colours, icons = scheme(True)
-block = (start + "[General]\nColorScheme=KirkusDark\n\n[Icons]\nTheme=" + icons + "\n\n" + colours
-         # the Global Theme, and the pair "Switch to Dark Mode at Night" uses (KDE's default is Breeze)
-         + "[KDE]\nDefaultDarkLookAndFeel=org.kirkus.splash\nDefaultLightLookAndFeel=org.kirkus.light\n"
-         + "LookAndFeelPackage=org.kirkus.splash\ncontrast=4\nwidgetStyle=Breeze\n" + end)
+colours = colours.replace("[WM]\n", f"[WM]\nactiveFont={FONT}\n")
+block = (start + f"[General]\nColorScheme=KirkusDark\nfixed={FIXED}\nfont={FONT}\nmenuFont={FONT}\n"
+         f"smallestReadableFont={SMALL}\ntoolBarFont={FONT}\n\n[Icons]\nTheme={icons}\n\n" + colours
+         + "[KDE]\ncontrast=4\nwidgetStyle=Breeze\n" + end)
 open(p, "w").write((old + "\n\n" if old else "") + block)
 print("wrote", os.path.relpath(p, ROOT))
 
@@ -127,11 +131,6 @@ open(p, "w").write("".join(out) + "[General]\nBlur=false\nColorRandomization=fal
 print("wrote", os.path.relpath(p, ROOT))
 p = os.path.join(INST, "usr/share/konsole/kirkus.profile")
 open(p, "w").write("[Appearance]\nColorScheme=kirkus\n\n[General]\nName=kirkus\nParent=FALLBACK/\n")
-print("wrote", os.path.relpath(p, ROOT))
-# ---- the Plasma Style everyone starts with: kirkus (see usr/share/plasma/desktoptheme/kirkus) ----
-p = os.path.join(INST, "etc/xdg/plasmarc")
-open(p, "w").write("# kirkus: the kirkus Plasma Style is everyone's default (System Settings → Plasma Style).\n"
-                   "[Theme]\nname=kirkus\n")
 print("wrote", os.path.relpath(p, ROOT))
 p = os.path.join(INST, "etc/xdg/konsolerc")
 open(p, "w").write("# kirkus: the kirkus profile (kirkus colours) is Konsole's default. Pick another in\n"

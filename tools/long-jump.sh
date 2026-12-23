@@ -5,12 +5,17 @@
 #     sudo tools/long-jump.sh WORK OLD_DAY [OLD_VERSION]
 #
 # In the folder WORK it sets up a computer as it was on OLD_DAY: Arch's bootstrap from that month,
-# kirkus's packages from that day (the installer's list, with the Intel Mac and Btrfs extras), Arch's
-# signing keys as they were that day, and, given OLD_VERSION (a release tag), that kirkus release applied
-# the way kirk-update applied it. Then the computer "wakes up" today and updates to this folder's version
-# as kirk-update does it: this apply-to-installed.sh, with arch-date and arch-date-history as they are
-# here. Last, it checks the result: every package at this version's day, no broken dependencies, the
-# desktop's programs start, the boot image and the Broadcom Wi-Fi driver are built for the new kernel.
+# kirkus's packages from that day (what that release's installer installs, with the Intel Mac and Btrfs
+# extras), Arch's signing keys as they were that day, and, given OLD_VERSION (a release tag), that kirkus
+# release applied the way kirk-update applied it. Then the computer "wakes up" today and updates to this
+# folder's version as kirk-update does it: this apply-to-installed.sh, with arch-date and
+# arch-date-history as they are here. Last, it checks the result: every package at this version's day, no
+# broken dependencies, the desktop opens, the boot image and the Broadcom Wi-Fi driver are built for the
+# new kernel.
+#
+# A computer from the time kirkus had KDE Plasma (until December 2026) then updates once more, with
+# Kirkshell in use, which takes Plasma away, and is checked again. At the end the computer goes back to the
+# day before this version's in arch-date-history, as Go Back in System Update does, and is checked too.
 #
 # The Long jump test workflow runs it before every weekly release (.github/workflows/long-jump.yml).
 # It needs root, about 25 GB in WORK and Arch's servers. Behind an HTTPS proxy that re-signs traffic,
@@ -45,6 +50,27 @@ retry() {   # the Arch Linux Archive can stall in a big download
   done
   return 1
 }
+
+# ---------------------------------------------------------------------------------- kirkus releases
+LAST_WITH_PLASMA=26.12.17
+# of FILE [RELEASE]: a file of the project as it was in that release, or as it is here
+of() { if [[ -n ${2:-} ]]; then git -C "$REPO" show "$2:$1"; else cat "$REPO/$1"; fi; }
+release_day() { of arch-date "$1" | grep -m1 -Ex '[0-9]{4}-[0-9]{2}-[0-9]{2}'; }
+# The packages that a release's installer installs, or this folder's: its list, and Kirkshell's. While
+# kirkus had KDE Plasma, archinstall's profile for it brought the desktop, sound and graphics drivers.
+installer_packages() {
+  of overlay/airootfs/usr/local/bin/kirk-install-backend "$1" | sed -n '/^EXTRA_PKGS=(/,/^)/p' \
+    | sed '1d;$d; s/#.*//' | tr -s ' \t' '\n' | sed '/^$/d'
+  if of overlay/installed/usr/share/kirkshell/packages "$1" 2>/dev/null | sed 's/[<>=].*//' | grep .; then return; fi
+  printf '%s\n' plasma-meta konsole kate dolphin ark plasma-workspace sddm \
+    gwenview okular spectacle kde-gtk-config breeze-gtk sddm-kcm xdg-desktop-portal-kde xdg-user-dirs \
+    pipewire pipewire-alsa pipewire-jack pipewire-pulse gst-plugin-pipewire libpulse wireplumber \
+    xf86-video-amdgpu xf86-video-ati xf86-video-nouveau vulkan-radeon vulkan-nouveau libva-intel-driver
+}
+for v in "$LAST_WITH_PLASMA" $OLD_VERSION; do
+  git -C "$REPO" rev-parse -q --verify "$v^{commit}" >/dev/null \
+    || { echo "No kirkus release $v here (git fetch --tags)."; exit 2; }
+done
 
 # ------------------------------------------------------------------------------- the test computer
 # The test computer's /proc, /sys and /dev, made fresh as arch-chroot makes them. Not bind mounts of
@@ -136,22 +162,25 @@ if [[ $(cat "$WORK/old-day" 2>/dev/null) != "$OLD" ]]; then
   inside pacman-key --init
   inside pacman-key --populate archlinux
 
-  # kirkus's packages: the installer's own list, and what its archinstall setup adds (the KDE Plasma
-  # profile, PipeWire, all the open-source graphics drivers), with the extras for an Intel Mac with
-  # Broadcom Wi-Fi on Btrfs
-  mapfile -t EXTRA < <(sed -n '/^EXTRA_PKGS=(/,/^)/p' "$REPO/overlay/airootfs/usr/local/bin/kirk-install-backend" \
-                        | sed '1d;$d; s/#.*//' | tr -s ' \t' '\n' | sed '/^$/d')
-  (( ${#EXTRA[@]} > 10 )) || { echo "Couldn't read the installer's package list."; exit 1; }
+  # kirkus's packages: what the installer of that release installs, with the extras for an Intel Mac with
+  # Broadcom Wi-Fi on Btrfs. A day without a release is from before kirkus, or one you made up: it gets
+  # the list of the last release with KDE Plasma up to the day of that release, and this folder's after it.
+  if [[ -n $OLD_VERSION ]]; then from=$OLD_VERSION
+  elif [[ $OLD > $(release_day "$LAST_WITH_PLASMA") ]]; then from=
+  else from=$LAST_WITH_PLASMA; fi
+  mapfile -t EXTRA < <(installer_packages "$from")
+  (( ${#EXTRA[@]} > 10 )) || { echo "Couldn't read the package list of the installer${from:+ in kirkus $from}."; exit 1; }
   PKGS=(base linux linux-firmware "${EXTRA[@]}"
-        plasma-meta konsole kate dolphin ark plasma-workspace sddm
-        gwenview okular spectacle kde-gtk-config breeze-gtk sddm-kcm xdg-desktop-portal-kde xdg-user-dirs
-        pipewire pipewire-alsa pipewire-jack pipewire-pulse gst-plugin-pipewire libpulse wireplumber
-        xf86-video-amdgpu xf86-video-ati xf86-video-nouveau vulkan-radeon vulkan-nouveau libva-intel-driver
         intel-ucode thermald vulkan-intel intel-media-driver broadcom-wl-dkms
         btrfs-progs timeshift grub-btrfs inotify-tools)
   say "Installing ${#PKGS[@]} packages from $OLD"
   retry inside pacman -Syu --noconfirm --needed "${PKGS[@]}"
   inside systemctl enable sddm NetworkManager >/dev/null 2>&1 || true
+  inside useradd -m kirk
+  # (these are the installer's, on a computer that never had Plasma)
+  if ! inside pacman -Qq plasma-workspace >/dev/null 2>&1; then
+    touch "$R"/var/lib/kirk-{kirkshell-default,plasma-removed}
+  fi
 
   if [[ -n $OLD_VERSION ]]; then
     say "Installing kirkus $OLD_VERSION on it"
@@ -180,16 +209,20 @@ sed -i '/^faked-system-time/d' "$R/etc/pacman.d/gnupg/gpg.conf"
 inside gpgconf --homedir /etc/pacman.d/gnupg --kill all >/dev/null 2>&1 || true
 rm -rf "$R/root/kirkus-new"; mkdir -p "$R/root/kirkus-new"
 tar -C "$REPO" --exclude=./.git -cf - . | tar -C "$R/root/kirkus-new" -xf -
-touch "$R/root/update-started"
+update() {   # update VERSION [ENV...]
+  local v=$1; shift
+  touch "$R/root/update-started"
+  set +e
+  inside env KIRK_VERSION="$v" KIRK_SNAPSHOT_TAKEN=yes "$@" bash /root/kirkus-new/apply-to-installed.sh 2>&1 \
+    | tee -a "$WORK/update.log"
+  rc=${PIPESTATUS[0]}
+  set -e
+}
+: > "$WORK/update.log"
 say "Updating to this version (Arch packages from $NEW), as kirk-update does"
-set +e
-inside env KIRK_VERSION="$NEW_VERSION" KIRK_SNAPSHOT_TAKEN=yes bash /root/kirkus-new/apply-to-installed.sh 2>&1 \
-  | tee "$WORK/update.log"
-rc=${PIPESTATUS[0]}
-set -e
+update "$NEW_VERSION"
 
 # -------------------------------------------------------------------------------------- the checks
-say "Checking the result"
 failed=0
 check() {   # check DESCRIPTION COMMAND...  (a command in the test computer gets 5 minutes)
   local what=$1; shift
@@ -197,30 +230,67 @@ check() {   # check DESCRIPTION COMMAND...  (a command in the test computer gets
   else echo "FAILED  $what"; sed 's/^/          /' "$WORK/check.out" | tail -n 15; failed=$((failed + 1)); fi
 }
 release_key() { sed -n "s/^$1=//p" "$R/etc/kirk-release" 2>/dev/null | tail -1; }
-kernel=$(inside pacman -Q linux | awk '{print $2}' | sed 's/\.arch/-arch/')
-check "apply-to-installed.sh finished" test "$rc" = 0
-check "kirkus $NEW_VERSION is recorded" test "$(release_key VERSION)" = "$NEW_VERSION"
-check "the packages are from $NEW" test "$(release_key ARCH_DATE)" = "$NEW"
-check "nothing is left to update" bash -c "[[ -z \$(chroot '$R' pacman -Qqu) ]]"
-check "no package is missing what it needs" inside pacman -Dk
-check "the boot image was rebuilt" test "$R/boot/initramfs-linux.img" -nt "$R/root/update-started"
-check "the Wi-Fi driver is built for linux $kernel" bash -c "ls '$R/usr/lib/modules/$kernel'/updates/dkms/wl.ko*"
-check "Plasma starts" inside env QT_QPA_PLATFORM=offscreen plasmashell --version
-check "KWin starts" inside kwin_wayland --version
-check "System Settings starts" inside env QT_QPA_PLATFORM=offscreen systemsettings --version
-check "kirkus's windows can start (PyQt6)" inside python3 -c 'from PyQt6 import QtWidgets'
-# (sddm has no --version: it would start the login screen)
-check "the login screen has everything it needs" \
-  inside bash -c '! ldd /usr/bin/sddm /usr/bin/sddm-greeter-qt6 /usr/lib/sddm/sddm-helper | grep -F "not found"'
-check "GRUB is there" inside grub-install --version
-check "kirk-update runs" inside kirk-update --status
+mapfile -t WANTED < <(sed -n 's/[<>=].*//; p' "$REPO/overlay/installed/usr/share/kirkshell/packages"
+                      sed -n '/^DESKTOP+=(/,/)$/p; /^PKGS=(/,/)$/p' "$REPO/apply-to-installed.sh" \
+                        | sed 's/.*(//; s/)$//; s/"[^"]*"//' | tr -s ' \t' '\n' | sed '/^$/d')
+check_computer() {   # check_computer VERSION: after an update to that version
+  local kernel
+  kernel=$(inside pacman -Q linux | awk '{print $2}' | sed 's/\.arch/-arch/')
+  check "apply-to-installed.sh finished" test "$rc" = 0
+  check "kirkus $1 is recorded" test "$(release_key VERSION)" = "$1"
+  check "the packages are from $NEW" test "$(release_key ARCH_DATE)" = "$NEW"
+  # (pacman's list as well: with another day's, it would find nothing to do)
+  check "pacman has that day's package list" bash -c "curl -fsSL --retry 3 --max-time 120 \
+    'https://archive.archlinux.org/repos/${NEW//-//}/core/os/x86_64/core.db' | cmp - '$R/var/lib/pacman/sync/core.db'"
+  check "nothing is left to update, or to take back" \
+    bash -c "left=\$(chroot '$R' pacman -Suup --print-format %n --noconfirm) && [[ -z \$left ]]"
+  check "no package is missing what it needs" inside pacman -Dk
+  check "all ${#WANTED[@]} packages kirkus wants are there" inside pacman -Qq "${WANTED[@]}"
+  check "the boot image was rebuilt" test "$R/boot/initramfs-linux.img" -nt "$R/root/update-started"
+  check "the Wi-Fi driver is built for linux $kernel" bash -c "ls '$R/usr/lib/modules/$kernel'/updates/dkms/wl.ko*"
+  check "kirkus's windows can start (PyQt6)" inside python3 -c 'from PyQt6 import QtWidgets'
+  # (sddm has no --version: it would start the login screen)
+  check "the login screen has everything it needs" \
+    inside bash -c '! ldd /usr/bin/sddm /usr/bin/sddm-greeter-qt6 /usr/lib/sddm/sddm-helper | grep -F "not found"'
+  check "GRUB is there" inside grub-install --version
+  check "kirk-update runs" inside kirk-update --status
+  # (what the check itself needs: a program that shows windows without a graphics card)
+  check "sway installs, for the next check" inside pacman -S --needed --noconfirm sway xorg-xwayland python
+  check "the desktop opens" inside /root/kirkus-new/kirkshell/check.sh kirk
+}
+say "Checking the result"
+check_computer "$NEW_VERSION"
+
+if inside pacman -Qq plasma-workspace >/dev/null 2>&1; then
+  # What a login leaves: the desktop that Kirkshell starts
+  say "Updating once more, with Kirkshell in use: this removes KDE Plasma"
+  check "the login screen starts Kirkshell" grep -qx 'Session=.*/kirkshell.desktop' "$R/var/lib/sddm/state.conf"
+  cp "$R/usr/bin/sleep" "$R/tmp/Hyprland"
+  LIMIT=3600 inside env KIRKSHELL_DIR=/usr/share/kirkshell /tmp/Hyprland 3600 &
+  sleep 1
+  update "$NEW_VERSION.1"
+  say "Checking the result"
+  check "Plasma is gone" bash -c "! chroot '$R' pacman -Qq plasma-workspace plasma-desktop kwin systemsettings 2>/dev/null | grep ."
+  check_computer "$NEW_VERSION.1"
+fi
+
+steps=$(grep -o 'Catching up in [0-9]* steps: .*' "$WORK/update.log" | head -1 || true)
+jump="from $OLD${OLD_VERSION:+ (kirkus $OLD_VERSION)} to $NEW"
+BACK=$(grep -Ex '[0-9]{4}-[0-9]{2}-[0-9]{2}' "$REPO/arch-date-history" | sort -u | awk -v new="$NEW" '$0 < new' | tail -1)
+if [[ -n $BACK ]]; then
+  say "Going back to Arch packages from $BACK"
+  echo "$BACK" > "$R/root/kirkus-new/arch-date"
+  update "$NEW_VERSION.2" KIRK_ALLOW_DOWNGRADE=yes
+  say "Checking the result"
+  NEW=$BACK
+  check_computer "$NEW_VERSION.2"
+fi
 
 mins=$(( ($(date +%s) - START) / 60 ))
-steps=$(grep -o 'Catching up in [0-9]* steps: .*' "$WORK/update.log" | head -1 || true)
 {
-  echo "### Long jump from $OLD${OLD_VERSION:+ (kirkus $OLD_VERSION)} to $NEW"
+  echo "### Long jump $jump"
   echo
-  if (( failed == 0 )); then echo "Updated cleanly. ${steps:-One step.} ($mins minutes)"
+  if (( failed == 0 )); then echo "Updated cleanly${BACK:+, and went back to $BACK}. ${steps:-One step.} ($mins minutes)"
   else echo "**$failed check(s) failed.** ${steps:-One step.} The log has the details."; fi
 } > "$WORK/summary.md"
 cat "$WORK/summary.md"

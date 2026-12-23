@@ -4,7 +4,7 @@
     weekly-release.py news OLD NEW    Arch news posted after OLD and up to NEW that may need a manual
                                        step: printed as a Markdown list, exit 3. Exit 0 if there's none.
     weekly-release.py notes OLD NEW   release notes for moving from Arch on OLD to Arch on NEW: the
-                                       notable version changes (Linux, Plasma, Firefox...)
+                                       notable version changes (Linux, Hyprland, Firefox...)
 
 OLD and NEW are days, YYYY-MM-DD. It reads archlinux.org's news feed and the package lists in the Arch
 Linux Archive. KIRK_TEST_FEED and KIRK_TEST_ARCHIVE point it at local copies, for testing.
@@ -24,9 +24,9 @@ ARCHIVE = os.environ.get("KIRK_TEST_ARCHIVE", "https://archive.archlinux.org/rep
 # News that may need someone to act: Arch's "manual intervention" posts, and security emergencies.
 ATTENTION = re.compile(r"intervention|manual|backdoor|compromise|vulnerab|security|action required", re.I)
 # What's worth naming in the notes, in this order
-HIGHLIGHTS = [("linux", "Linux"), ("plasma-desktop", "Plasma"), ("kcoreaddons", "KDE Frameworks"),
-              ("qt6-base", "Qt"), ("firefox", "Firefox"), ("mesa", "Mesa"), ("systemd", "systemd"),
-              ("pipewire", "PipeWire"), ("networkmanager", "NetworkManager")]
+HIGHLIGHTS = [("linux", "Linux"), ("hyprland", "Hyprland"), ("quickshell", "Quickshell"),
+              ("kcoreaddons", "KDE Frameworks"), ("qt6-base", "Qt"), ("firefox", "Firefox"), ("mesa", "Mesa"),
+              ("systemd", "systemd"), ("pipewire", "PipeWire"), ("networkmanager", "NetworkManager")]
 
 
 def get(url, timeout=120):

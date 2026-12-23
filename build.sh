@@ -95,6 +95,8 @@ echo "$ARCH_DATE" > "$P/airootfs/etc/kirk-arch-date"
 # reflector would replace that list with today's mirrors at boot
 find "$P/airootfs/etc/systemd/system" -name 'reflector.service' -print -delete || true
 
+# archiso keeps no file modes, so every program has to be named: those of the live USB, and those in what
+# the installer copies to the new system
 cat >> "$P/profiledef.sh" <<'PERMS'
 
 file_permissions+=(
@@ -107,6 +109,11 @@ file_permissions+=(
   ["/usr/local/bin/kirk-live-gui"]="0:0:755"
 )
 PERMS
+{
+  echo 'file_permissions+=('
+  (cd "$P/airootfs" && find root/kirk-overlay root/kirk-hardware -type f -perm -u+x -printf '  ["/%p"]="0:0:755"\n' | sort)
+  echo ')'
+} >> "$P/profiledef.sh"
 
 mkarchiso -v -w "$WORK/work" -o "$HERE/out" "$P"
 

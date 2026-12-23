@@ -1,7 +1,7 @@
 # kirkus
 
 **kirkus is an operating system for Kirk, by Kirk.** It's a computer set up the way Kirk likes it: a
-calm, good-looking KDE Plasma desktop that installs in a few minutes, sets itself up and keeps itself
+calm, good-looking desktop that installs in a few minutes, sets itself up and keeps itself
 up to date. If you like it too, it's yours to use.
 
 - **Easy to install.** A start screen and a guided installer that asks a few questions.
@@ -93,15 +93,19 @@ password you chose.
 
 ## 5. First steps
 
+kirkus's desktop is called [Kirkshell](https://github.com/goseahawk/Kirkshell). Your apps are in the
+launcher: click the bird on the panel, or tap the **Super** key (the Windows key, or ⌘ on a Mac), then
+type a name. Most settings are in **Kirkshell Settings**.
+
 - **Touchpad:** on a laptop you're asked once whether to keep tap to click. You can change it later in
-  System Settings → Mouse & Touchpad.
-- **Apps:** install apps from **Discover**, in the app menu.
-- **Light or dark:** kirkus starts dark. For the light version, open System Settings → **Global
-  Theme** and choose **kirkus Light**, or turn on **Switch to Dark Mode at Night** to have both.
+  Kirkshell Settings → **Touchpad**.
+- **Apps:** install apps from **Discover**, in the launcher.
+- **Light or dark:** kirkus starts dark. Kirkshell Settings → **Appearance** has the light version, and
+  the accent colour.
 - **Firewall:** on from the start. It blocks other computers from connecting in, without getting in
-  the way of anything you do. Change it in System Settings → **Firewall**.
-- **Your computer's details:** System Settings → **About this System** shows the model, battery
-  health, storage and when kirkus was installed.
+  the way of anything you do. Change it in the **Firewall** app.
+- **Your computer's details:** Kirkshell Settings → **About** shows the model, processor, memory,
+  storage and which kirkus you have.
 - **Mac webcam:** to use the FaceTime HD camera, open Konsole and run `facetimehd-setup` once.
 
 ## Updates
@@ -111,20 +115,20 @@ tried for a week before it reaches you, and new versions install by themselves; 
 week. It waits until you're plugged in and not on a metered connection, and a notification tells you
 when it's done and whether to restart.
 
-Everything is in System Settings → **System Update**:
+Everything is in the **System Update** app:
 
 - **Update right now:** click **Update Now** (or run `sudo kirk-update` in Konsole). `sudo pacman -Syu`
   on its own won't find anything new, because kirkus decides which system software you get.
 - **Automatic updates:** update automatically, just get a notification, or neither.
 - **Go back:** return to the version you had before, if an update caused a problem.
 - **The newest software right away:** **Updates from** → **Change…**.
-- **Just your apps:** System Settings → **Flatpak Update**, or Discover → Updates.
+- **Just your apps:** the **Flatpak Update** app, or Discover → Updates.
 
 See [UPDATING.md](UPDATING.md) for the details.
 
 ## Undoing a bad update
 
-If something stops working after an update, open System Settings → **System Update** and click **Go
+If something stops working after an update, open **System Update** and click **Go
 Back to kirkus …**. Your computer gets the version it had before, with that version's system
 software; your files and apps stay as they are. kirkus then waits for the next version before
 updating by itself again.
@@ -157,17 +161,16 @@ Restart. That starts kirkus once. If it works, run the same commands without `--
 kirkus start by default. (Hold Option at power-on to choose macOS instead.)
 
 **My touchpad's click is stuck or broken.** Tap to click instead. To stop a stuck click from getting
-in the way, open System Settings → **Mouse & Touchpad** → **Touchpad**, choose the touchpad if there's
-more than one, tick **Physical clicks: Ignore** and click Apply. It takes effect after you log out and
-back in.
+in the way, open Kirkshell Settings → **Touchpad**, choose the touchpad if there's more than one, and
+set **Physical clicks** to **Ignore them**. It takes effect after you log out and back in.
 
-**The desktop doesn't look like kirkus.** Open System Settings → **Global Theme**, choose **kirkus**
-and click Apply. If it still looks wrong, run `kirk-theme-check` in Konsole and
-[open an issue](https://github.com/goseahawk/kirkus/issues) with what it shows.
+**The desktop doesn't look or work right.** Log out and back in. If that doesn't help, run
+`kirkshell check` in Konsole and [open an issue](https://github.com/goseahawk/kirkus/issues) with what
+it shows. [Kirkshell's own guide](https://github.com/goseahawk/Kirkshell#readme) has more to try.
 
 **The login screen is blank.** Press Ctrl+Alt+F2, log in with your username and password, and run
-`sudo kirk-login-theme breeze` and then `sudo systemctl restart sddm`. That switches to KDE's
-standard login screen.
+`sudo kirk-login-theme plain` and then `sudo systemctl restart sddm`. That switches to a plain login
+screen.
 
 **I want to see what's happening while it starts.** Press Esc while the kirkus logo is on screen.
 

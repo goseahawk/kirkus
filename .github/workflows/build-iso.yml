@@ -123,7 +123,7 @@ jobs:
           **Install:** write \`$ISO\` to a USB stick and boot it, then click **Connect to Wi-Fi** and **Install kirkus**.
           Check the download with \`sha256sum -c $ISO.sha256\`.
 
-          Already running kirkus? Your computer installs this version by itself, or open System Settings → **System Update**."
+          Already running kirkus? Your computer installs this version by itself, or open **System Update**."
           draft=()
           [[ $PUBLISH == Draft* ]] && draft=(--draft)
           gh release create "$VERSION" "out/$ISO" "out/$ISO.sha256" \

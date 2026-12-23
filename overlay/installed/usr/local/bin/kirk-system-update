@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# System Update: kirkus's update window (System Settings > System Update).
+# System Update: kirkus's update window (System Update, in the launcher).
 #
 # Shows this computer's kirkus version and whether a newer one is ready, and what's in it; installs it;
 # sets automatic updates; goes back to an earlier version; and lists past updates. The work is done by
@@ -1183,12 +1183,20 @@ class Window(QDialog):
         NotesDialog(self, "What's New", "\n\n".join(parts) or "Nothing new.").exec()
 
     def restart(self):
-        # Plasma's own restart (saves the session), else systemd's
-        r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.kde.Shutdown", "--object-path",
-                            "/Shutdown", "--method", "org.kde.Shutdown.logoutAndReboot"],
-                           capture_output=True)
-        if r.returncode != 0:
-            subprocess.Popen(["systemctl", "reboot"])
+        # The desktop's own restart, which lets apps ask to save your work: Kirkshell's log out screen, or
+        # Plasma's. Without one, systemd's.
+        ways = [["gdbus", "call", "--session", "--dest", "org.kde.Shutdown", "--object-path", "/Shutdown",
+                 "--method", "org.kde.Shutdown.logoutAndReboot"]]
+        shell = os.environ.get("KIRKSHELL_DIR")
+        if shell:
+            ways.insert(0, ["qs", "ipc", "-p", os.path.join(shell, "quickshell"), "call", "session", "reboot"])
+        for way in ways:
+            try:
+                if subprocess.run(way, capture_output=True, timeout=15).returncode == 0:
+                    return
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        subprocess.Popen(["systemctl", "reboot"])
 
 
 def main():

@@ -8,10 +8,10 @@
 # today's date, or set KIRK_VERSION=26.11.18 to choose it.
 #
 # It brings the Arch packages to the day this version names (arch-date), then installs the same files
-# and settings as the installer: branding, boot splash, GRUB theme, login screen, Plasma splash, About
-# page, updates, firewall and hardware support. When the grub package has changed, it puts the same
-# version of GRUB on the EFI partition, in the place your computer already starts it from
-# (kirk-grub-update), so the way your computer boots stays as it is. Safe to run again.
+# and settings as the installer: the desktop (Kirkshell), branding, boot splash, GRUB theme, login screen,
+# updates, firewall and hardware support. When the grub package has changed, it puts the same version of
+# GRUB on the EFI partition, in the place your computer already starts it from (kirk-grub-update), so the
+# way your computer boots stays as it is. Safe to run again.
 #
 # KIRK_ALLOW_DOWNGRADE=yes also takes packages newer than that day back to it (kirk-update --goto,
 # going back to an earlier version). KIRK_SNAPSHOT_TAKEN=yes skips the snapshot (kirk-update takes one).
@@ -26,9 +26,9 @@ SRC=$HERE/overlay/installed
 HW=$HERE/overlay/hardware
 [[ -d $SRC && -d $HW ]] || { echo "Run this from inside the project folder."; exit 1; }
 
-# Copy a tree onto /, file by file, owned by root. Programs (usr/local/bin, etc/grub.d) get 755,
-# everything else 644. Directories that already exist keep their permissions. Files listed in KEEP
-# are only installed if missing, so your own settings in them survive updates.
+# Copy a tree onto /, file by file, owned by root. Programs get 755, everything else 644. Directories
+# that already exist keep their permissions. Files listed in KEEP are only installed if missing, so your
+# own settings in them survive updates. Kirkshell's folder isn't copied here: see place_kirkshell.
 KEEP=(etc/kirk-update.conf)
 copy_tree() {
   local from=$1 rel mode k skip
@@ -38,11 +38,25 @@ copy_tree() {
     for k in "${KEEP[@]}"; do [[ $rel == "$k" && -e /$rel ]] && skip=yes; done
     [[ $skip == yes ]] && continue
     case $rel in
-      usr/local/bin/*|etc/grub.d/*) mode=755 ;;
+      usr/local/bin/*|usr/local/lib/*|usr/lib/systemd/system-sleep/*|etc/grub.d/*) mode=755 ;;
       *) mode=644 ;;
     esac
     install -D -o root -g root -m "$mode" "$from/$rel" "/$rel"
-  done < <(cd "$from" && find . -type f -print0)
+  done < <(cd "$from" && find . -path ./usr/share/kirkshell -prune -o -type f -print0)
+}
+
+# Kirkshell's folder is swapped in whole. A desktop that's running watches the files it started with, and
+# would start using new ones halfway through a copy; this way it keeps its own until the next login. They're
+# removed when the computer starts (usr/lib/tmpfiles.d/kirkshell.conf).
+place_kirkshell() {
+  local to=/usr/share/kirkshell new=/usr/share/.kirkshell-new
+  if diff -rq "$SRC/usr/share/kirkshell" "$to" >/dev/null 2>&1; then return; fi
+  rm -rf "$new"
+  cp -r "$SRC/usr/share/kirkshell" "$new"
+  chown -R root:root "$new"
+  chmod -R u=rwX,go=rX "$new"
+  if [[ -e $to ]]; then mv -T "$to" "/usr/share/.kirkshell-old-$(date +%s)"; fi
+  mv -T "$new" "$to"
 }
 
 # ---------------------------------------------------------------------------------------- hardware
@@ -79,8 +93,12 @@ if [[ $ARCH_MODE == yes ]]; then
 else
   echo "== packages: Arch Linux as of $ARCH_DATE =="
 fi
-PKGS=(linux-firmware kinfocenter fastfetch discover flatpak kdialog xf86-input-libinput plymouth
-      power-profiles-daemon zram-generator ufw plasma-firewall python-pyqt6)
+# The desktop: Kirkshell's packages (from kirkus's copy of it), and what kirkus adds
+mapfile -t DESKTOP < <(sed 's/[<>=].*//' "$SRC/usr/share/kirkshell/packages")
+DESKTOP+=(sddm plasma-firewall plasma-systemmonitor kimageformats kio-fuse qqc2-desktop-style
+          noto-fonts-emoji xorg-xhost)
+PKGS=("${DESKTOP[@]}" linux-firmware fastfetch discover flatpak xf86-input-libinput plymouth bolt
+      power-profiles-daemon zram-generator ufw python-pyqt6)
 case $KIRK_CPU in
   intel) PKGS+=(intel-ucode thermald) ;;
   amd)   PKGS+=(amd-ucode) ;;
@@ -92,7 +110,7 @@ esac
 MISSING=()
 for p in "${PKGS[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || MISSING+=("$p"); done
 
-set_release_key() {   # KEY VALUE in /etc/kirk-release, read by kirk-branding, the About page and kirk-update
+set_release_key() {   # KEY VALUE in /etc/kirk-release, read by kirk-branding and kirk-update
   touch /etc/kirk-release
   if grep -q "^$1=" /etc/kirk-release; then sed -i "s|^$1=.*|$1=$2|" /etc/kirk-release
   else echo "$1=$2" >> /etc/kirk-release; fi
@@ -253,6 +271,7 @@ for i in "${!STEPS[@]}"; do
   if [[ -n $(find /var/lib/kirk-last-presnapshot -mmin -120 2>/dev/null) ]]; then
     touch /var/lib/kirk-last-presnapshot
   fi
+  # (-yy: with one y, pacman keeps the lists it has when that day's are older, and nothing goes back)
   sh "$SRC/usr/local/bin/kirk-mirrorlist" "$day" > "$ML.kirkus-new" && mv "$ML.kirkus-new" "$ML" \
     && pacman_tries -Syy --noconfirm || { pkgs_ok=no; break; }
   # the keyring first, so packages signed with newer keys install
@@ -271,7 +290,6 @@ for i in "${!STEPS[@]}"; do
     # This computer is now on that day. If a later step fails, it stays there and goes on from it.
     [[ $ARCH_MODE == yes ]] || set_release_key ARCH_DATE "$day"
     cp "$ML" "$PREV_ML"
-  # (-yy: with one y, pacman keeps the lists it has when that day's are older, and nothing goes back)
   fi
   if (( n > 1 )); then tidy_cache; fi
 done
@@ -287,17 +305,18 @@ rm -f "$PREV_ML"
 
 # ------------------------------------------------------------------------------------------- files
 echo "== kirkus files =="
-# Theme folders belong to kirkus entirely: replace them, so files a newer version dropped go too.
+# Theme folders belong to kirkus entirely, and Kirkshell's parts come only with kirkus: replace them, so
+# files a newer version dropped go too.
 rm -rf /usr/share/plymouth/themes/kirkus /boot/grub/themes/kirkus /usr/share/sddm/themes/kirkus \
-       /usr/share/plasma/look-and-feel/org.kirkus.splash /usr/share/plasma/look-and-feel/org.kirkus.light \
-       /usr/share/plasma/desktoptheme/kirkus /usr/share/icons/kirkus /usr/share/icons/kirkus-light \
-       /usr/share/wallpapers/kirkus /usr/share/kirkus
+       /usr/share/icons/kirkus /usr/share/icons/kirkus-light /usr/share/wallpapers/kirkus \
+       /usr/share/kirkus /usr/lib/kirkus/kirkshell /usr/lib/systemd/user/kirkshell-*
 copy_tree "$SRC"
+place_kirkshell
 [[ $KIRK_BROADCOM_WL == yes ]] && copy_tree "$HW"/broadcom-wl
 [[ $KIRK_IS_MAC == yes ]] && copy_tree "$HW"/mac
 systemctl daemon-reload
 
-# version and hardware, read by kirk-branding, the About page and kirk-update
+# version and hardware, read by kirk-branding and kirk-update
 set_release_key VERSION "$VERSION"
 set_release_key ARCH_DATE "$ARCH_DATE"
 set_release_key HW_MAC "$KIRK_IS_MAC"
@@ -325,12 +344,104 @@ flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.f
   || echo "Could not add Flathub (offline?). Run this again later to add it."
 /usr/local/bin/kirk-install-fonts || true
 /usr/local/bin/kirk-login-theme kirkus
+/usr/local/bin/kirk-keyboard-default || true
 for d in hicolor kirkus kirkus-light; do gtk-update-icon-cache -q -t -f /usr/share/icons/$d 2>/dev/null || true; done
-# The Plasma splash is the default for everyone via /etc/xdg/ksplashrc; set it for you as well, in
-# case you picked a different one before.
-if [[ -n ${SUDO_USER:-} ]] && command -v kwriteconfig6 >/dev/null; then
-  sudo -H -u "$SUDO_USER" kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML || true
-  sudo -H -u "$SUDO_USER" kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.kirkus.splash || true
+
+# ----------------------------------------------------------------------------- from Plasma to Kirkshell
+# kirkus's desktop was KDE Plasma until December 2026. A computer from then gets Kirkshell beside it, as
+# the one the login screen picks. Once Kirkshell is in use, an update takes Plasma away. Each of the two
+# happens once and leaves a mark (the installer leaves both), so what you pick or install after that stays.
+CHOSEN=/var/lib/kirk-kirkshell-default
+GONE=/var/lib/kirk-plasma-removed
+
+pick_kirkshell() {
+  local session=/usr/local/share/wayland-sessions/kirkshell.desktop state=/var/lib/sddm/state.conf f
+  # what the login screen starts with: the session used last
+  [[ -e $state ]] || install -o sddm -g sddm -m 644 /dev/null "$state" || return
+  if grep -q '^Session=' "$state"; then sed -i "s|^Session=.*|Session=$session|" "$state"
+  elif grep -qx '\[Last\]' "$state"; then sed -i "/^\[Last\]$/a Session=$session" "$state"
+  else printf '[Last]\nSession=%s\n' "$session" >> "$state"; fi
+  # logging in automatically
+  for f in /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
+    [[ -f $f ]] || continue
+    sed -i -E '/^\[Autologin\]/,/^\[/s/^Session=plasma.*/Session=kirkshell.desktop/' "$f"
+  done
+}
+
+# Is Kirkshell somebody's desktop right now, and Plasma nobody's?
+kirkshell_in_use() {
+  local p
+  if pgrep -x 'plasmashell|ksmserver|startplasma-way|startplasma-x11' >/dev/null; then return 1; fi
+  for p in $(pgrep -ix hyprland); do
+    if grep -qsz '^KIRKSHELL_DIR=' "/proc/$p/environ"; then return 0; fi
+  done
+  return 1
+}
+
+take_plasma_away() {
+  local p
+  local -a keep out=()
+  local -A have=()
+  while read -r p; do have[$p]=yes; done < <(pacman -Qq)
+  # In Arch's "plasma" group, but not part of Plasma itself: these work on their own, and stay.
+  local -A stay=([bluedevil]=1 [breeze]=1 [breeze-cursors]=1 [breeze-gtk]=1 [discover]=1 [kde-cli-tools]=1
+                 [kde-gtk-config]=1 [kwallet-pam]=1 [plasma-firewall]=1 [plasma-systemmonitor]=1)
+  while read -r p; do
+    if [[ -n ${have[$p]:-} && -z ${stay[$p]:-} ]]; then out+=("$p"); fi
+  done < <({ pacman -Qqg plasma; printf '%s\n' plasma-meta plasma-desktop plasma-workspace kwin systemsettings; } 2>/dev/null | sort -u)
+  (( ${#out[@]} )) || return 0
+  # What was only installed for Plasma goes with it. Not what Kirkshell and kirkus use, spell checking in
+  # other apps, nor what an internet connection needs:
+  mapfile -t keep < "$SRC/usr/share/kirkshell/packages-kept"
+  keep+=("${PKGS[@]}" "${!stay[@]}" hunspell)
+  if grep -qsE '^type=(gsm|cdma)' /etc/NetworkManager/system-connections/*; then
+    keep+=(modemmanager mobile-broadband-provider-info usb_modeswitch)
+  fi
+  if grep -qs '^type=pppoe' /etc/NetworkManager/system-connections/*; then keep+=(ppp); fi
+  mapfile -t keep < <(for p in "${keep[@]}"; do if [[ -n ${have[$p]:-} ]]; then echo "$p"; fi; done | sort -u)
+  pacman -D --asexplicit "${keep[@]}" >/dev/null && pacman -Rsu --noconfirm "${out[@]}"
+}
+
+if [[ ! -e $CHOSEN ]]; then
+  if pick_kirkshell; then
+    echo "Kirkshell is the desktop from the next login on."
+    touch "$CHOSEN"
+  else
+    echo "WARNING: couldn't make Kirkshell the login screen's choice. Pick it there, at the bottom left."
+  fi
+fi
+# (not while going back to an earlier version: then something didn't work, and Plasma may be of use)
+if [[ ! -e $GONE && ${KIRK_ALLOW_DOWNGRADE:-no} != yes ]] && kirkshell_in_use; then
+  if grep -qsF '[EncryptedDevices]' /home/*/.config/plasmavaultrc; then
+    echo "KDE Plasma stays: an account has a Plasma Vault, and only Plasma can open it. Once its files are"
+    echo "somewhere else and the vault is deleted, the next update removes Plasma."
+  else
+    echo "Removing KDE Plasma, which Kirkshell has replaced:"
+    if take_plasma_away; then
+      touch "$GONE"
+    else
+      echo "WARNING: Plasma couldn't be removed. Kirkshell works all the same; the next update tries again."
+    fi
+  fi
+fi
+# kirkus's look for Plasma: there for as long as Plasma is
+if pacman -Qq plasma-workspace >/dev/null 2>&1; then
+  if [[ -d /usr/share/plasma/look-and-feel/org.kirkus.splash ]]; then
+    cat >> /etc/xdg/kdeglobals <<'EOK'
+
+# kirkus: KDE Plasma's, for as long as this computer has it (apply-to-installed.sh)
+[KDE]
+DefaultDarkLookAndFeel=org.kirkus.splash
+DefaultLightLookAndFeel=org.kirkus.light
+LookAndFeelPackage=org.kirkus.splash
+
+[KDE Control Module Restrictions][$i]
+kcm_updates=false
+EOK
+  fi
+else
+  rm -rf /usr/share/plasma/look-and-feel/org.kirkus.splash /usr/share/plasma/look-and-feel/org.kirkus.light \
+         /usr/share/plasma/desktoptheme/kirkus /usr/lib/kirkus/plugins /usr/lib/kirkus/touchpad-page.version
 fi
 
 # ------------------------------------------------------------------------------------- boot splash

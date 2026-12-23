@@ -1,11 +1,11 @@
-# kirkus: hide Discover's "Software Update" page in System Settings. kirkus has its own pages instead:
-# "System Update" (kirkus's update window) and "Flatpak Update" (opens Discover's Updates page).
-[KDE Control Module Restrictions][$i]
-kcm_updates=false
-
 # ---- kirkus colours: written by branding/tools/make-color-schemes.py ----
 [General]
 ColorScheme=KirkusDark
+fixed=Hack,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+font=Google Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Google Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Google Sans,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Google Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [Icons]
 Theme=kirkus
@@ -143,6 +143,7 @@ ForegroundPositive=20,70,30
 ForegroundVisited=60,40,20
 
 [WM]
+activeFont=Google Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 activeBackground=31,32,37
 activeBlend=31,32,37
 activeForeground=243,239,230
@@ -151,9 +152,6 @@ inactiveBlend=26,27,32
 inactiveForeground=120,117,110
 
 [KDE]
-DefaultDarkLookAndFeel=org.kirkus.splash
-DefaultLightLookAndFeel=org.kirkus.light
-LookAndFeelPackage=org.kirkus.splash
 contrast=4
 widgetStyle=Breeze
 # ---- end of kirkus colours ----

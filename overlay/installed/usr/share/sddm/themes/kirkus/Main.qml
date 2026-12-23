@@ -1,11 +1,9 @@
 // kirkus login screen for SDDM (Qt 6).
 //
 // The kirkus bird, faded so it doesn't compete with the password field, drawn with exactly the same
-// arithmetic as the GRUB background and the Plasma startup splash. When you log in, the splash
-// starts from this same faded bird and brightens it. Under it, the password field, which carries your
-// name. Clock at the top, session, user and power
-// controls along the bottom, so nothing competes with the centre. Colours are the brand palette:
-// Ink #16171b, Bone #f3efe6, Marigold #f2a93b.
+// arithmetic as the GRUB background. Under it, the password field, which carries your name. Clock at the
+// top, session, user and power controls along the bottom, so nothing competes with the centre. Colours
+// are the brand palette: Ink #16171b, Bone #f3efe6, Marigold #f2a93b.
 import QtQuick
 
 Rectangle {
@@ -103,7 +101,7 @@ Rectangle {
         font.pixelSize: 15
     }
 
-    // ---- the bird, faded (the Plasma splash starts from this same opacity) ----
+    // ---- the bird, faded ----
     Image {
         id: lockup
         source: "mark.png"

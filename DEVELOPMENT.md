@@ -21,8 +21,8 @@ install and use kirkus, see the [README](README.md).
 | `overlay/hardware/mac/` | added only on Intel Macs |
 | `branding/` | the logo files (`build/`) and the tools that make every screen image from them (`tools/`) |
 | `site/` | the download website, published to GitHub Pages by `.github/workflows/website.yml` |
-| `touchpad-page/` | System Settings' Touchpad page as kirkus ships it: KDE's page with "Physical clicks: Ignore" (see "Touchpad page") |
-| `.github/` | the Build ISO, Weekly release, Long jump test, Touchpad page and Website workflows, and the weekly release's helper script |
+| `kirkshell/` | brings Kirkshell, kirkus's desktop, into the project, and tries it out (see "Kirkshell") |
+| `.github/` | the Build ISO, Weekly release, Long jump test, Kirkshell and Website workflows, and the weekly release's helper script |
 | `tools/` | Intel Mac boot troubleshooting (a read-only diagnosis script and a repair script), and the long jump test (`long-jump.sh`) |
 
 ## Building the ISO
@@ -44,8 +44,8 @@ or `git pull` in an existing copy), then run from its folder:
     sudo ./apply-to-installed.sh
 
 It takes a snapshot first (Btrfs), points pacman at the project's Arch date and brings every package
-to it (see "The Arch date"), then installs the same files and settings as the installer (branding,
-splash screens, login screen, About page, updates, hardware support) without reinstalling. When the
+to it (see "The Arch date"), then installs the same files and settings as the installer (the desktop,
+branding, boot splash, login screen, updates, hardware support) without reinstalling. When the
 grub package has changed, it puts that GRUB on the EFI partition, where the computer already starts it
 (see "GRUB on the EFI partition"), so the way the computer boots stays as it is. It's safe to run more
 than once. The version it records is today's date; set `KIRK_VERSION=26.11.18` to
@@ -109,10 +109,11 @@ from the same day, so it can't cause a partial upgrade.
   version passes them; `kirk-update --goto <that version>` matches its packages exactly. History
   lines in Arch mode have `arch` as their day.
 - **System Update** is the window for all of it (see below). Notifications come from `kirk-notify`,
-  which sends to every logged-in Plasma session.
+  which sends to everyone who is logged in.
 - Going back can bring an earlier Firefox, which would then refuse the profile ("You've launched an
   older version of Firefox"). `/etc/xdg/plasma-workspace/env/kirkus-firefox.sh` sets
-  `MOZ_ALLOW_DOWNGRADE=1` at login, as Fedora does for its rollbacks.
+  `MOZ_ALLOW_DOWNGRADE=1` at login, as Fedora does for its rollbacks. (That folder is Plasma's, but
+  Kirkshell reads it too.)
 
 ## The Arch date
 
@@ -124,15 +125,19 @@ computers to it.
 ### Weekly releases
 
 The **Weekly release** workflow moves the date by itself. Every Thursday it sets `arch-date` to a week
-ago, commits it to main, builds the ISO and publishes a release (through Build ISO), so kirkus
-computers stay a week or two behind Arch: Arch's own users find a bad update first. The release notes
-(What's New in System Update) list the notable version changes: Linux, Plasma, Firefox and so on.
+ago, takes Kirkshell's newest version, commits both to main, builds the ISO and publishes a release
+(through Build ISO), so kirkus computers stay a week or two behind Arch: Arch's own users find a bad
+update first. The release notes (What's New in System Update) list the notable version changes: Linux,
+Hyprland, Firefox and so on.
 
 - It never moves the date backwards, so a week after a manual release with a newer date, it skips.
 - Before it moves the date, the **Long jump test** updates kirkus computers from half a year and a
   year back to the new day (see "Long jumps"). If that fails, it opens an issue and waits. Fix what
   broke, then run the workflow by hand. **Release even if the long jump test fails** is only for when
   the test itself is at fault (an Arch server down, say).
+- Then the **Kirkshell** workflow tries the desktop on the new day's packages (see "Kirkshell"). If it
+  doesn't work there, with its newest version or the one kirkus has, that opens an issue and the
+  release waits. Fix it in Kirkshell, then run the workflow by hand.
 - Each date it releases is added to `arch-date-history`.
 - It waits, and opens an issue, when Arch has posted news since the last date that mentions a manual
   step or security. Read the news, make any change kirkus computers need in `apply-to-installed.sh`,
@@ -148,7 +153,8 @@ computers stay a week or two behind Arch: Arch's own users find a bad update fir
    see it, so any manual step it asks for is kirkus's job now: do it in `apply-to-installed.sh`, or
    stay on an earlier day.
 2. Change the date in `arch-date` to yesterday or earlier, add it to the end of `arch-date-history`,
-   and push to main.
+   and push to main. That starts the Kirkshell workflow. Wait for it: if it fails, the desktop doesn't
+   work on that day's packages.
 3. Try it on a kirkus computer: `sudo kirk-update --main`. Use it for a day or two. Run Actions → Long
    jump test too.
 4. Publish a release (the Build ISO workflow). Computers with automatic updates install it within a
@@ -190,12 +196,15 @@ A kirkus computer can sit unused for months and then update in one go. Three thi
 
 **The long jump test** (`tools/long-jump.sh`, run by `.github/workflows/long-jump.yml`) checks this on
 Arch's real packages. In a chroot it sets up a kirkus computer as it was on an old day: Arch's bootstrap
-from then, the installer's packages from that day, Arch's signing keys as they were that day, and the
-release that used that day. Then it wakes the computer up today, updates it as `kirk-update` does, and
-checks the result: every package at the new day, none missing a dependency, the boot image and the
-Broadcom driver built for the new kernel, and Plasma, KWin, System Settings, PyQt6, SDDM and
-`kirk-update` able to start. The Weekly release runs it on the new day from half a year and a year back
-(the latest day in `arch-date-history` on or before each; until kirkus is that old, its first day).
+from then, what that release's installer installs, from that day, Arch's signing keys as they were that
+day, and the release that used that day. Then it wakes the computer up today, updates it as
+`kirk-update` does, and checks the result: every package at the new day, none missing or without what it
+needs, the boot image and the Broadcom driver built for the new kernel, SDDM, PyQt6 and `kirk-update` able
+to start, and the desktop opening (`kirkshell/check.sh`). A computer from Plasma's time then updates once
+more, which takes Plasma away, and is checked again (see "From KDE Plasma"). Last, the computer goes back to
+the packages of the day before in `arch-date-history`, and is checked too. The Weekly release runs it on
+the new day from half a year and a year back (the latest day in `arch-date-history` on or before each;
+until kirkus is that old, its first day).
 
 - Run it by hand from Actions → Long jump test → Run workflow, optionally from any day. A day no kirkus
   computer had works too: it's then plain Arch with kirkus's packages. The run's summary lists the
@@ -203,13 +212,13 @@ Broadcom driver built for the new kernel, and Plasma, KWin, System Settings, PyQ
 - Or on any Linux computer with 25 GB to spare: `sudo tools/long-jump.sh /var/tmp/jump 2026-06-04`
   (add a release tag to start from that release). The old computer stays in that folder, so running it
   again only repeats the update.
-- It can't boot anything: GRUB, the boot splash and the desktop itself aren't covered.
+- It can't boot anything: GRUB, the boot splash and logging in aren't covered.
 - When it fails, look for the first error in the log. Usually Arch changed something that needs a
   manual step (the fix goes in `before_step`), or a package has gone that `drop_gone_deps` can't remove.
 
 ## System Update
 
-`kirk-system-update` (PyQt6) is System Settings → System Update (`kirkus-auto-update.desktop`). It
+`kirk-system-update` (PyQt6) is the System Update app (`kirkus-auto-update.desktop`). It
 shows the version, its Arch date and when it was last updated; a card with the current state
 (checking, up to date, a new version with What's New, running with progress, finished, didn't finish,
 skipped because the computer went back from it); the automatic update setting; Go Back (to the version
@@ -242,10 +251,10 @@ buttons (Connect to Wi-Fi, Install kirkus), each opening an xterm, the network s
 and Restart / Shut Down / Text Console. While the installer's window is open, those three ask first.
 "Text Console" ends the X session and shows the text instructions (`welcome`; `gui` restarts it).
 
-The live USB has no Plasma, so the start screen sets what Plasma's platform theme would: the Breeze
+The live USB has no desktop, so the start screen sets what KDE's platform theme would: the Breeze
 style, the palette from `/etc/xdg/kdeglobals` (`build.sh` copies the installed system's), Breeze Dark
 icons recoloured to the scheme as KDE does, Noto Sans, and a display scale from the screen height
-(100% at 900 pixels, up to 200%). In a Plasma 6 test it rendered pixel-identical to KDE's own
+(100% at 900 pixels, up to 200%). In a test beside Plasma 6 it rendered pixel-identical to KDE's own
 theming. Its window is an X "desktop" window, so Openbox keeps it under the terminal windows. It needs
 `python-pyqt6`, `qt6-svg`, `breeze` and `breeze-icons` (about 85 MiB of ISO); `build.sh` leaves out
 the wallpapers that come with `breeze`.
@@ -273,7 +282,8 @@ quitting), then hands everything to `kirk-install-backend` as `KIRK_*` environme
 - **Keyboard:** a short list of common layouts, or any XKB layout code. It's applied to the live
   session at once (`setxkbmap`, `loadkeys`), so the password is typed in the same layout it will be
   used with. The backend writes it to `vconsole.conf` (`KIRK_KEYMAP`) and
-  `/etc/X11/xorg.conf.d/00-keyboard.conf` (`KIRK_XKB_LAYOUT`), which SDDM and Plasma use.
+  `/etc/X11/xorg.conf.d/00-keyboard.conf` (`KIRK_XKB_LAYOUT`), which SDDM uses. `kirk-keyboard-default`
+  writes the same layout to `/etc/xdg/kxkbrc`, where Kirkshell finds it.
 - **Disks** are listed with `lsblk`, leaving out the USB stick kirkus is running from
   (`/run/archiso/bootmnt`). Free-space installs check there's room before going on.
 - **Time zone:** suggested from `https://ipapi.co/timezone` (5-second timeout, UTC if it fails).
@@ -289,15 +299,25 @@ This project does as little of the installing itself as it can:
 | Stage | Who does it | Why |
 |---|---|---|
 | Partitioning, btrfs subvolumes, mounting | this project | archinstall can't carve a partition out of free space beside another system while reusing its EFI partition |
-| Base system, KDE Plasma, locale, mirrors, fstab | **archinstall** | Arch's own maintained installer |
+| Base system, the packages, locale, mirrors, fstab | **archinstall**, or `pacstrap` when it can't | Arch's own maintained installers |
 | Bootloader | this project | archinstall's pre-mounted mode has an open bug where `grub-install` fails ([#2054](https://github.com/archlinux/archinstall/issues/2054)); the documented workaround is to run `grub-install` yourself |
-| Hardware support, Timeshift, branding, your user account | this project | |
+| The desktop's files, hardware support, Timeshift, branding, your user account | this project | |
+
+The packages are `EXTRA_PKGS` in `kirk-install-backend`, plus the ones Kirkshell needs
+(`/usr/share/kirkshell/packages`). archinstall gets them as a plain list, without one of its desktop
+profiles, so both engines install the same. The Kirkshell workflow checks that Arch has every one of them on
+the Arch date.
 
 The config given to archinstall uses only `pre_mounted_config`, whose two keys have stayed stable
 across releases, rather than its manual-partitioning schema, which changes between versions. If
 archinstall fails, the installer falls back to plain `pacstrap` automatically; `KIRK_ENGINE=pacstrap`
 forces that. Both produce the same system. archinstall is given a throwaway root password because
 it insists on one; your account is created afterwards and root is locked.
+
+**In practice, `pacstrap` does every install now.** archinstall 4.5 only accepts "No bootloader" together
+with its `--skip-boot` option, so it stops at once and the installer moves on to `pacstrap`. Before adding
+the option, try it from a live USB: archinstall needs a running systemd (it waits for the clock to be set
+and uses `systemd-nspawn`), so it can't be tried in a container.
 
 ## Booting
 
@@ -380,7 +400,7 @@ kirkus update runs it too.
 Each build is versioned by its date as **YY.MM.DD**, e.g. **kirkus 26.11.18**. More builds on the
 same day add a number: **26.11.18.1**, **26.11.18.2** and so on. The version
 appears in the ISO's boot menu and filename (`kirkus-26.11.18-x86_64.iso`), the live USB's
-welcome message, System Settings → About this System, fastfetch, the login banner and the GRUB menu.
+welcome message, Kirkshell Settings → About, fastfetch, the login banner and the GRUB menu.
 
 - `build.sh` uses the date you build the ISO, and the installer passes it on in `/etc/kirk-release`.
   `apply-to-installed.sh` uses the date you run it. Override either with `KIRK_VERSION=26.11.18`.
@@ -413,7 +433,7 @@ that in Timeshift → Settings → Users.
 
 - A baseline "Fresh install" snapshot is made on first boot.
 - A snapshot is taken before every kirkus update and going back (`kirk-update`), and before upgrades
-  of the kernel, systemd, GRUB, mesa, Plasma and the Wi-Fi driver made any other way (at most one every
+  of the kernel, systemd, GRUB, mesa, the desktop and the Wi-Fi driver made any other way (at most one every
   2 hours). They're tagged daily, so Timeshift keeps the newest 5.
 - `grub-btrfs` adds a snapshots submenu to GRUB. Boot any snapshot read-only to test it, then restore
   it for real from Timeshift.
@@ -422,22 +442,86 @@ that in Timeshift → Settings → Users.
   backups of /home.
 - ext4 skips all of this; choose it in the installer.
 
+## Kirkshell
+
+kirkus's desktop is [Kirkshell](https://github.com/goseahawk/Kirkshell): Hyprland with a panel, launcher
+and settings of its own, and KDE's apps (Dolphin, Konsole, Discover). It's a project of its own. kirkus
+carries a copy in `overlay/installed`, so each kirkus version has the Kirkshell that was tried with its
+Arch packages, and going back takes both back.
+
+**Bringing in a version.** `kirkshell/update.sh [REF]` downloads Kirkshell and puts its files where every
+account finds them: itself in `/usr/share/kirkshell`, its services in `/usr/lib/systemd/user`, and its
+administrator helper, app menu, portal settings and menu entry in the system's own folders. (Kirkshell's own
+installer sets it up in one account's home folder.) Beside them it notes the version, the packages Kirkshell
+needs (`packages`) and those it only uses (`packages-kept`), for the installer and the updates. Don't edit
+those files in kirkus: change Kirkshell, then bring it in. When Kirkshell has something the script
+doesn't know, a new file for the system say, it stops and says where to look.
+
+**The Kirkshell workflow** (`.github/workflows/kirkshell.yml`) does that on GitHub, in an Arch container
+brought to `arch-date` (`kirkshell/ci.sh`). It takes the newest version from Kirkshell's default branch, runs
+Kirkshell's own tests, and opens the desktop as a new account gets it (`kirkshell/check.sh`): Dolphin and
+Konsole, the launcher, every page of Kirkshell Settings, the lock and the log out screen. Hyprland needs a
+graphics card, so sway and `mock-hyprland.py` stand in for it. The pictures are kept with the run; have a
+look at them. If everything passes, it commits that version to main.
+
+- If the newest version doesn't pass, kirkus keeps the one it has, and an issue says why. If that one
+  doesn't pass either, the run fails and the weekly release waits. That's to be expected now and then: a
+  new Hyprland can need a change in Kirkshell.
+- It runs in every weekly release, with the new Arch date; when `arch-date` or `kirkshell/` change on main,
+  with the version kirkus has; and by hand (Actions → Kirkshell → Run workflow), to have a new Kirkshell
+  in kirkus sooner. Publishing a release is a step of its own.
+- What Hyprland does itself (moving windows, title bars, gestures) isn't covered. Try that on a real
+  computer, or, slowly, on an installed disk image in QEMU (`-device virtio-vga`; software graphics are
+  enough for Hyprland).
+
+**Ready-made parts.** Window title bars, apps' own title bar buttons and older apps' tray icons need small
+programs that only work with the exact Hyprland they were built for. Kirkshell builds them on each
+computer: a minute or two, and the first time it needs internet. The workflow builds them for the Arch
+date's Hyprland, into `/usr/lib/kirkus/kirkshell`, and `kirk-session` hands them to the account. Where they
+don't fit, in Arch mode say, Kirkshell builds its own as usual. Only commit the workflow's builds.
+
+**Logging in.** The login screen's **Kirkshell** entry is in `/usr/local/share/wayland-sessions`, which SDDM
+reads before `/usr/share` (Hyprland's own entries are hidden there). It starts `kirk-session`, which does
+what Kirkshell's installer would do for an account (its starting colours, a file for your own Hyprland
+settings), hands over the ready-made parts, and starts `kirkshell-start`. The output is in
+`~/.local/share/sddm/wayland-session.log`.
+
+**A copy of your own.** An account can also have Kirkshell from its own installer, in
+`~/.local/share/kirkshell`, to try a change or a newer version. `kirk-session` uses that one for as long as
+it's newer than kirkus's or has changes of yours; `kirkshell uninstall` removes it. In the Kirkshell that comes
+with kirkus, `kirkshell update` only says that updates come with kirkus (`kirkshell/install.sh`).
+
+**Updates** swap `/usr/share/kirkshell` for the new one in one go, so a desktop that's running keeps its files
+until the next login. The old folder goes at the next start (`tmpfiles.d/kirkshell.conf`).
+
+### From KDE Plasma
+
+Until December 2026 (26.12.17), kirkus's desktop was KDE Plasma. `apply-to-installed.sh` moves a computer
+from then over in two updates:
+
+1. The first installs Kirkshell beside Plasma and has the login screen start it, automatic login included.
+   Plasma can still be picked there. At an account's first login, `kirk-new-desktop` says what changed.
+2. The first update that runs while Kirkshell is in use removes Plasma: everything in Arch's `plasma` group
+   and what was only installed for it, except the parts that work on their own (`take_plasma_away` has the
+   list). Not while going back to an earlier version, and not while an account has a Plasma Vault, which
+   only Plasma can open.
+
+Each leaves a mark (`/var/lib/kirk-kirkshell-default`, `/var/lib/kirk-plasma-removed`), so a login screen
+choice or a Plasma of your own after that stays. The installer leaves both. Someone who already uses
+Kirkshell from its own installer has both done by the same update.
+
+- Going back to 26.12.17 or earlier (`--goto`) brings back that day's packages, but not Plasma. Restoring a
+  snapshot does.
+- kirkus's Plasma themes and its Touchpad page stay for as long as Plasma does, then go. The old login
+  scripts for Plasma stay on old computers, unused: updates don't delete single files.
+- The long jump test covers both updates.
+
 ## About This Computer
 
-System Settings → **About this System** shows the logo and name with the usual CPU, memory,
-graphics and Plasma details, plus four extra lines:
-
-| Line | Source |
-|---|---|
-| Model | maker and model from the firmware, with friendly names for some Macs (e.g. `MacBookAir7,2` → "MacBook Air (13-inch, Early 2015 or 2017)") |
-| Battery | health as % of design capacity, plus charge cycles when the firmware reports them |
-| Storage | free / total on `/`, and whether it's Btrfs with snapshots |
-| Installed | the install date from `/etc/kirk-release` |
-
-The **About This Computer** entry in the app menu opens it directly. It's wired up by `LOGO=kirkus-logo`
-in os-release and `/etc/xdg/kcm-about-distrorc`, which lists the `kirk-about-*` scripts.
-KInfoCenter **refuses to open** if one of those scripts prints anything other than exactly two lines,
-so keep that rule when editing them.
+The **About This Computer** entry in the app menu opens Kirkshell Settings → About: the computer's name,
+processor, memory and disk, and the kirkus, Linux, Hyprland and Quickshell versions. The kirkus version there
+comes from os-release (`PRETTY_NAME`), which `kirk-branding` writes. `fastfetch` shows more, from its own
+settings in `/etc/xdg/fastfetch`.
 
 ## Boot splash
 
@@ -457,143 +541,56 @@ under it, the date and time at the top, and the session plus Sleep / Restart / S
 bottom. A wrong password shakes the field; Caps Lock gets a warning.
 
 - **Preview without logging out:** `kirk-login-preview`.
-- **Switch theme:** `sudo kirk-login-theme breeze`, and back with `sudo kirk-login-theme`. This also
-  updates System Settings' own config, so the two always agree.
-- **If the login screen is ever blank:** press Ctrl+Alt+F2, log in, run `sudo kirk-login-theme breeze`,
+- **Switch it off:** `sudo kirk-login-theme plain` gives SDDM's own plain screen, and
+  `sudo kirk-login-theme` brings kirkus's back. This also updates the file System Settings writes, so the
+  two always agree.
+- **If the login screen is ever blank:** press Ctrl+Alt+F2, log in, run `sudo kirk-login-theme plain`,
   then `sudo systemctl restart sddm`.
 
-The lock screen (Super+L) belongs to Plasma, not SDDM, so it's unaffected.
+The lock screen (Super+L) belongs to Kirkshell, not SDDM, so it's unaffected.
 
-## Desktop theme
+## Colours, icons and fonts
 
-The theme is called **kirkus** everywhere System Settings → Colors & Themes shows one, with a light
-twin:
+Kirkshell keeps its look where Plasma kept it (`kdeglobals`), and hands it on to Qt, KDE and GTK apps. Its own
+defaults are kirkus's: a new account is dark with a purple accent, and Kirkshell Settings → Appearance has
+the light twin and the rest. kirkus brings the files for it:
 
-| Part | kirkus (the default) | kirkus Light | Where |
+| Part | Dark (the default) | Light | Where |
 |---|---|---|---|
-| Global Theme | **kirkus** (`org.kirkus.splash`, named so because it began as the splash alone) | **kirkus Light** (`org.kirkus.light`) | `/usr/share/plasma/look-and-feel/` |
-| Colors | **kirkus** (`KirkusDark.colors`): Ink backgrounds, Bone text | **kirkus Light** (`KirkusLight.colors`): Bone backgrounds, Ink text | `/usr/share/color-schemes/` |
-| Plasma Style | **kirkus** | **kirkus** | `/usr/share/plasma/desktoptheme/kirkus/` |
+| Colours | **kirkus** (`KirkusDark.colors`): Ink backgrounds, Bone text | **kirkus Light** (`KirkusLight.colors`): Bone backgrounds, Ink text | `/usr/share/color-schemes/` |
 | Icons | **kirkus**: Breeze Dark, with the bird as the start icon | **kirkus Light**: Breeze, with the bird | `/usr/share/icons/kirkus*/` |
 | Wallpaper | **kirkus**, Ink picture | **kirkus**, Graphite picture | `/usr/share/wallpapers/kirkus/` |
-| Splash Screen | **kirkus** | **kirkus** | the `org.kirkus.splash` package |
 
-Both use Marigold for selections and focus (with Ink text on it), and KDE's Breeze window borders and
-application style, which take their colours from the scheme. Each Global Theme's `contents/defaults`
-lists what "Apply" sets. `/etc/xdg/kdeglobals` and `/etc/xdg/plasmarc` make kirkus everyone's
-default, and make kirkus Light and kirkus the pair that **Switch to Dark Mode at Night** uses (KDE's
-default is Breeze). A new account is fully kirkus from its first frame, with no scripts involved.
-
-- **No panel layout of our own.** New accounts get KDE's own default panel, which always matches the
-  installed Plasma. With a copy of it in the kirkus Global Theme, new accounts on Arch's newer Plasma
-  got no panel at all.
-- **Colours:** `branding/tools/make-color-schemes.py` writes both schemes, the defaults in
-  `/etc/xdg/kdeglobals` and `/etc/xdg/plasmarc`, and Konsole's **kirkus** profile and colour scheme
-  (`/usr/share/konsole/`, made the default by `/etc/xdg/konsolerc`; anyone who picks another profile
-  keeps theirs).
-- **Plasma Style:** like KDE's Breeze Dark style, it has no pictures of its own: Plasma draws the
-  panel and pop-ups with Breeze's shapes, in the current scheme's colours. Its `plasmarc` names the
-  kirkus wallpaper as its default.
-- **Icons:** the two icon themes contain only KDE's start icons (`start-here-kde` and friends: KDE's
-  logo, a "K" that looked like the old kirkus mark), redrawn as the bird; everything else comes
-  from Breeze Dark or Breeze. That's how the Application Launcher shows the bird with no setting at
-  all. The bird's body is drawn in the theme's text colour (KDE recolours SVG parts marked
-  `ColorScheme-Text`), so it's Bone on a dark panel and Ink on a light one. `FollowsColorScheme=true`
-  in their `index.theme` is what lets Breeze's icons take the Marigold accent, as Breeze's own do.
-  `make-screens.py` makes them.
-- **Wallpaper ("Quiet"):** flat Ink with a large bird one shade lighter; on kirkus Light, flat
+- **Colours and fonts:** `branding/tools/make-color-schemes.py` writes both schemes, the defaults in
+  `/etc/xdg/kdeglobals` (with the fonts, Google Sans and Hack), and Konsole's **kirkus** profile and colour
+  scheme (`/usr/share/konsole/`, made the default by `/etc/xdg/konsolerc`; anyone who picks another
+  profile keeps theirs). The schemes' own accent is Marigold. The purple is Kirkshell's: `kirk-session`
+  sets it once, for accounts that never picked an accent colour.
+- **Fonts:** Google Sans, and DM Sans (also as a variable font, for the lock screen's clock), are bundled in
+  `/usr/share/fonts/kirkus/`, with their licences in `/usr/share/licenses/kirkus-fonts/`.
+- **Icons:** the two icon themes contain only KDE's start icons (`start-here-kde` and friends), redrawn as
+  the bird; everything else comes from Breeze Dark or Breeze. `make-screens.py` makes them.
+- **Wallpaper ("Quiet"):** flat Ink with a large bird one shade lighter; the light one is flat
   Graphite (`#2e2f34`, a step lighter than Ink) with the bird one shade lighter too. A light
   wallpaper behind light windows made the whole screen glare. It's a wallpaper package like KDE's
-  own, with `contents/images_dark/` (Ink) and `contents/images/` (Graphite), and Plasma picks the
-  one that matches the colour scheme (an account shows a changed picture at its next login). The
-  Global Themes name it (`Image=kirkus`), so it's also the lock screen's wallpaper.
+  own, with `contents/images_dark/` (Ink) and `contents/images/` (Graphite).
   `/usr/share/backgrounds/kirkus.svg` is the Ink picture, kept for older accounts that point at it.
   No gradients: on 8-bit screens they show rings.
+- **Konsole** only follows the desktop's colours without Plasma if its settings don't hold an empty
+  colour scheme, which its first start writes down. `/etc/xdg/konsolerc` keeps it from doing that for
+  new accounts, and `kirk-session` removes it from older ones.
 
-Existing accounts are brought over once each, at login, by three autostart scripts. Each leaves a
-file in `~/.config` so it never runs again:
+## Touchpad clicks
 
-| Script | Does | Leaves alone |
-|---|---|---|
-| `kirk-set-theme` | puts the account on the kirkus theme (never panels or widgets) | accounts on any scheme other than KDE's Breeze ones or kirkus (`kirk-theme-4-done`) |
-| `kirk-set-wallpaper` | switches desktops showing the older kirkus file or KDE's "Next" to the kirkus wallpaper | any other wallpaper (`kirk-wallpaper-2-done`) |
-| `kirk-set-launcher-icon` | puts the bird on the Application Launcher | an icon someone picked (`kirk-launcher-icon-2-done`) |
-
-`kirk-set-theme` runs KDE's Global Theme tool (`plasma-apply-lookandfeel`), then checks each setting
-and writes whatever is still wrong into the account's config itself, and tells everything running
-to reload. It only leaves its file once the colours really are kirkus, so a failed attempt is
-retried at the next login. KDE's apply tools can't be trusted alone: when they think a theme is
-already set (and `/etc/xdg` makes them think so) they change nothing and still report success. That's
-how an earlier version left accounts that had KDE's Breeze colours saved without a scheme name
-stuck on Breeze. It logs to the journal: `journalctl -t kirkus-theme`.
-
-Plasma 6 records a Global Theme's choices in `~/.config/kdedefaults/`, which a Plasma login reads
-before `/etc/xdg` (startplasma puts it first in `XDG_CONFIG_DIRS`). `kreadconfig6` always includes
-the system-wide default, so `kirk-set-theme` reads the account's own files to see what it chose.
-
-**`kirk-theme-check`** (no sudo) prints an account's theme settings next to kirkus's, whether Plasma
-can see the kirkus themes, which login steps have run, and the recent `kirkus-theme` log. Ask for
-its output when someone's desktop doesn't look like kirkus.
-
-**Previews.** Each Global Theme's `contents/previews/fullscreenpreview.jpg` (1920×1080) and
-`preview.png` (600×337) are real screenshots of a fresh kirkus account in that theme, with Dolphin
-at Home and Konsole showing `fastfetch`, so the preview is exactly what you get. Retake them if the
-look changes. The login screen and splash previews are drawn by `make-screens.py` from the same
-images and numbers the real screens use.
-
-## Startup splash (after login)
-
-The Plasma splash, `org.kirkus.splash`, uses the same logo in the same place. When you log in, the
-password field disappears and the logo stays until the desktop appears. It's the default for every
-account via `/etc/xdg/ksplashrc`; change it in System Settings → Colors & Themes → Splash Screen. The same
-package is the kirkus Global Theme (see "Desktop theme").
-
-## Touchpad page
-
-System Settings → Mouse & Touchpad → Touchpad is KDE's own page with one row added, **Physical
-clicks: Ignore**, for each touchpad: for a click that's stuck or broken. Ticking it turns tap to click
-on for that touchpad and keeps it on (tapping is then the only click). Apply asks for an administrator
-password, and the change takes effect at the next login.
-
-- **The setting** belongs to libinput. `kirk-touchpad-clicks-apply` (run as root through the polkit
-  action `org.kirkus.touchpad-clicks`) adds a section for each ignored touchpad to
-  `/etc/libinput/local-overrides.quirks`, matched by the vendor and product numbers KWin reports, that
-  drops its button events. Anything else in that file is kept. Libinput reads it when the compositor
-  starts: at login, and for the login screen. The script's comment lists its commands (`status`,
-  `list`, `set`). An earlier kirkus ignored every touchpad's clicks in one section, from a separate
-  "Touchpad Clicks" entry (now retired: its files stay, emptied, and `kirk-touchpad-clicks` just opens
-  the page). The page shows that old section as ticked for every touchpad; the first Apply that
-  changes a click setting replaces it with a section per touchpad.
-- **The page** can't be extended from outside: its QML is compiled into KDE's plugin. So kirkus ships
-  its own build of `kcm_touchpad.so`, from KDE's plasma-desktop source with
-  `touchpad-page/kirkus-clicks.patch` and `kirkusclicks.{h,cpp}`, in
-  `/usr/lib/kirkus/plugins/plasma/kcms/systemsettings/`. At login,
-  `/etc/xdg/plasma-workspace/env/kirkus-touchpad-page.sh` puts `/usr/lib/kirkus/plugins` first in
-  `QT_PLUGIN_PATH`, but only when line 1 of `/usr/lib/kirkus/touchpad-page.version` is the installed
-  plasma-desktop's version. Otherwise (in Arch mode after a Plasma update, say) System Settings shows
-  KDE's page as it comes, without the row; ignored clicks stay ignored.
-- **The build.** The **Touchpad page** workflow (`.github/workflows/touchpad-page.yml`) runs
-  `touchpad-page/ci.sh` in an Arch container brought to `arch-date`. It takes that day's plasma-desktop
-  version, downloads KDE's source and checks it against the checksum in Arch's own recipe (`.SRCINFO`
-  at that version's tag on gitlab.archlinux.org; it stops if Arch ever builds plasma-desktop with
-  patches), builds with `touchpad-page/build.sh`, checks the result with `touchpad-page/check.sh`, and
-  commits the plugin and `touchpad-page.version`. Line 2 of that file says what it was built from
-  (plasma-desktop, Qt and KDE Frameworks versions, the source's checksum); while that's unchanged,
-  nothing is rebuilt. The Weekly release runs it before building the release, and it runs when
-  `arch-date` or `touchpad-page/` change on main. If it fails it opens an issue, and the release goes
-  ahead with the page as it was.
-- **When the patch stops fitting** a new plasma-desktop (the issue says so): unpack the new source
-  (`download.kde.org/stable/plasma/<version>/plasma-desktop-<version>.tar.xz`), copy `kcms/touchpad`
-  to `a/kcms/touchpad` and `b/kcms/touchpad`, make the patch's changes in `b/` by hand (the row at the
-  top of the right-click section of `ui/main.qml`, Tap to click's `enabled` and `checked`, and the
-  small additions to `kcm.h`, `kcm.cpp` and `CMakeLists.txt`), then `diff -ruN a b`, without the
-  timestamps, is the new patch. Push it; the workflow builds it.
-- **Trying it** without a touchpad: `touchpad-page/mock-kwin.py` stands in for KWin's input devices
-  (two touchpads and a mouse) on a session bus of its own, and `check.sh` opens the page against it
-  with `kcmshell6`. To look at the page, build it with `build.sh` on a Plasma 6 system with the
-  development files, then under one `dbus-run-session` run `mock-kwin.py` and
-  `QT_PLUGIN_PATH=<out>/plugins systemsettings kcm_touchpad`. `KIRK_TEST_BIN` points the page at a
-  stand-in helper, and a fake `pkexec` on `PATH` lets Apply run.
+Kirkshell Settings → Touchpad has **Physical clicks: Ignore** for each touchpad: for a click that's stuck or
+broken. It asks for an administrator password, and takes effect at the next login. The page is
+Kirkshell's; the setting is kirkus's and belongs to libinput. `kirk-touchpad-clicks-apply` (run as root
+through the polkit action `org.kirkus.touchpad-clicks`) adds a section for each ignored touchpad to
+`/etc/libinput/local-overrides.quirks`, matched by its vendor and product numbers, that drops its button
+events. Anything else in that file is kept. Libinput reads it when the desktop starts, and for the login
+screen. The script's comment lists its commands (`status`, `list`, `set`), which Kirkshell relies on. An
+earlier kirkus ignored every touchpad's clicks in one section: the first change replaces it with a
+section per touchpad.
 
 ## Other defaults
 
@@ -602,8 +599,9 @@ password, and the change takes effect at the next login.
 - A firewall (ufw): incoming connections blocked, outgoing allowed, KDE Connect (ports 1714–1764)
   let through. `kirk-firewall-setup.service` turns it on once, at the first start after installing or
   after the update that added it, and leaves `/var/lib/kirk-firewall-setup` so it never overrides
-  you afterwards. Switch it on or off in System Settings → Firewall (`plasma-firewall`).
-- `power-profiles-daemon`, which integrates with Plasma's battery controls
+  you afterwards. The **Firewall** app switches it on or off (`plasma-firewall`, KDE's page for it, in a
+  window of its own).
+- `power-profiles-daemon`, for the power mode in Kirkshell Settings
 - Discover with Flatpak and Flathub set up, for installing and updating apps
 - Chrome, Chromium, Brave, Edge, Vivaldi and ungoogled-chromium from Flathub can install web apps:
   `/var/lib/flatpak/overrides/<app id>` lets them write menu entries and icons

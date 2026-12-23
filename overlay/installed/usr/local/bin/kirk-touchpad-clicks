@@ -1,4 +1,0 @@
-#!/bin/sh
-# Opens System Settings at the Touchpad page, where each touchpad's physical clicks can be ignored
-# ("Physical clicks: Ignore", for a click that's stuck or broken). This used to be its own window.
-exec systemsettings kcm_touchpad

@@ -224,7 +224,7 @@ on_exit() {
     return
   fi
   "$BIN/kirk-notify" "Update didn't finish" \
-    "Open System Update in System Settings to see what happened and try again." 9>&- || true
+    "Open System Update to see what happened and try again." 9>&- || true
   if [[ ${KIRK_AUTO:-} == yes ]]; then mkdir -p "${TOLD%/*}" && echo "$S_ACTION $TO" > "$TOLD"; fi
 }
 

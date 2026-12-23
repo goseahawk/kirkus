@@ -1,6 +1,6 @@
 [Desktop Entry]
-# Retired: "Physical clicks: Ignore" is on System Settings' own Touchpad page now. Updates overwrite
-# this file rather than delete it; hidden, it's left out of the menus and search.
+# Retired: "Physical clicks: Ignore" is in Kirkshell Settings, under Touchpad, now. Updates overwrite this
+# file rather than delete it; hidden, it's left out of the launcher and search.
 Type=Application
 Name=Touchpad Clicks
 Exec=/usr/local/bin/kirk-touchpad-clicks

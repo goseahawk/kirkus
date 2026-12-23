@@ -1,7 +1,6 @@
 #!/bin/sh
-# Root helper for "Physical clicks: Ignore" on the Touchpad page of System Settings (kirkus's build
-# of KDE's page runs it through pkexec). A touchpad is named by the vendor and product numbers KWin
-# reports for it, in decimal or 0x hex:
+# Root helper for "Physical clicks: Ignore" in Kirkshell Settings > Touchpad (which runs it through
+# pkexec). A touchpad is named by its vendor and product numbers, in decimal or 0x hex:
 #     kirk-touchpad-clicks-apply status VENDOR PRODUCT     prints ignore or use (no root needed)
 #     kirk-touchpad-clicks-apply list                      the touchpads whose clicks are ignored
 #     kirk-touchpad-clicks-apply set VENDOR PRODUCT ignore|use NAME [VENDOR PRODUCT ignore|use NAME]...

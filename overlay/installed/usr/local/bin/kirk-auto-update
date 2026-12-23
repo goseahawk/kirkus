@@ -20,7 +20,7 @@
 #   kirk-auto-update status        the setting, and when this computer was last updated
 #   sudo kirk-auto-update now      update right now (the same as: sudo kirk-update)
 #
-# System Settings > System Update changes the same setting. Logs: journalctl -u kirk-auto-update
+# System Update changes the same setting. Logs: journalctl -u kirk-auto-update
 set -uo pipefail
 R=${KIRK_TEST_ROOT:-}                 # tests only: a folder standing in for /
 BIN=${KIRK_TEST_BIN:-/usr/local/bin}
@@ -84,7 +84,7 @@ if [[ $mode == notify ]]; then
   [[ -n $newest ]] || { echo "No new version of kirkus."; exit 0; }
   told=$R/var/lib/kirkus/notified
   if [[ $(cat "$told" 2>/dev/null) == "$newest" ]]; then echo "Already said kirkus $newest is ready."; exit 0; fi
-  "$BIN/kirk-notify" "kirkus $newest is ready" "Open System Update in System Settings to install it."
+  "$BIN/kirk-notify" "kirkus $newest is ready" "Open System Update to install it."
   mkdir -p "${told%/*}" && echo "$newest" > "$told"
   echo "Said kirkus $newest is ready."
   exit 0

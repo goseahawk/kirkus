@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Firewall
+Comment=Choose which connections from other computers are let in
+Icon=preferences-security-firewall
+Exec=env QT_QUICK_CONTROLS_STYLE=org.kde.desktop kcmshell6 kcm_firewall
+Categories=Settings;Security;
+Keywords=firewall;security;block;allow;port;connections;network;
+OnlyShowIn=Hyprland;

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=kirkus's new desktop
+Exec=/usr/local/bin/kirk-new-desktop
+OnlyShowIn=Hyprland;
+NoDisplay=true

@@ -4,22 +4,18 @@
 usage: make-screens.py [PROJECT_DIR]        (default: the project this script is in)
 
 Needs rsvg-convert (librsvg), Pillow and numpy. Writes straight into overlay/:
-  sddm/themes/kirkus/mark.png, plasma splash images/mark.png   the bird for dark screens
+  sddm/themes/kirkus/mark.png                                  the bird for dark screens
   plymouth/themes/kirkus/wordmark.png, live/wordmark.svg       the word "kirkus" for dark screens
   grub/themes/kirkus/background.png                            Ink, with the bird
   grub/themes/kirkus/scrollbar_*.png                           the boot menu's scrollbar
-  plasma splash preview.png                                    the splash's preview in System Settings
   wallpapers/kirkus/                                           the wallpaper ("Quiet"): Ink, Graphite for Light
   backgrounds/kirkus.svg                                       the same wallpaper, where older accounts look
   icons/.../kirkus-logo.svg                                    the app icon
   icons/.../kirkus-mark.svg                                    the bird alone (launcher button)
   icons/kirkus/, icons/kirkus-light/                           the icon themes: Breeze, bird as start icon
 
-The Global Themes' previews and the login screen's preview are real screenshots, not drawn here;
-DEVELOPMENT.md says how to retake them.
-
-Every screen centres its image at x = W/2, y = H/2 - 50, and the images have even sizes, so the
-bird on the login screen and on the Plasma splash land on exactly the same pixels.
+Every screen centres its image at x = W/2, y = H/2 - 50, and the images have even sizes, so GRUB's bird,
+the boot splash's word and the login screen's bird sit on the same spot.
 """
 import os, re, subprocess, sys, tempfile
 import numpy as np
@@ -91,7 +87,6 @@ def save(im, *path):
 mark_dark = open(os.path.join(BUILD, "mark-dark.svg")).read()
 mark = at_ink_height(mark_dark, MARK_INK)
 save(mark, INST, "usr/share/sddm/themes/kirkus/mark.png")
-save(mark, INST, "usr/share/plasma/look-and-feel/org.kirkus.splash/contents/splash/images/mark.png")
 
 # ---- the word, for dark screens: the lockup's second group on its own ----
 logo_dark = open(os.path.join(BUILD, "logo-dark.svg")).read()
@@ -133,9 +128,6 @@ for part, colour in (("frame", FIELD_LINE), ("thumb", HINT)):
     save(disc.crop((0, SB // 2, SB, SB)), INST, f"boot/grub/themes/kirkus/scrollbar_{part}_s.png")
     save(Image.new("RGBA", (SB, 1), colour + (255,)), INST, f"boot/grub/themes/kirkus/scrollbar_{part}_c.png")
 
-# ---- Plasma splash preview: the bird at full strength ----
-save(bg.convert("RGB"), INST, "usr/share/plasma/look-and-feel/org.kirkus.splash/contents/previews/splash.png")
-
 # ---- login screen preview: the faded bird, password field, clock and bottom bar ----
 def font(name, size):
     return ImageFont.truetype(os.path.join(FONTS, f"DMSans-{name}.ttf"), size)
@@ -157,7 +149,7 @@ go = Image.new("RGBA", big.size)
 ImageDraw.Draw(go).ellipse([gx * S, gy * S, (gx + 32) * S, (gy + 32) * S], fill=MARIGOLD + (89,))
 big.alpha_composite(go)
 text((gx + 16, gy + 16), "→", 17, INK + (89,), "mm")
-text((28, SCREEN[1] - 22), "Plasma (Wayland)", 13, DIM, "ls")
+text((28, SCREEN[1] - 22), "Kirkshell", 13, DIM, "ls")
 x = SCREEN[0] - 28
 for label in ("Shut Down", "Restart", "Sleep"):
     text((x, SCREEN[1] - 22), label, 13, DIM, "rs")
@@ -203,9 +195,8 @@ def write(text, *path):
     open(p, "w").write(text)
     print("wrote", os.path.relpath(p, ROOT))
 
-# A wallpaper package, like KDE's own: the Global Themes name it ("Image=kirkus"), so it's there
-# from the first frame of a new account and on the lock screen. Plasma shows images_dark/ with a dark
-# colour scheme and images/ with a light one.
+# A wallpaper package, like KDE's own: images_dark/ is for a dark colour scheme and images/ for a light
+# one. Kirkshell uses this one until you choose another.
 WP = os.path.join(INST, "usr/share/wallpapers/kirkus")
 write('{\n    "KPlugin": {\n        "Authors": [ { "Name": "kirkus" } ],\n        "Id": "kirkus",\n'
       '        "Name": "kirkus"\n    }\n}\n', WP, "metadata.json")
@@ -215,9 +206,9 @@ save(render(QUIET_DARK, 250).convert("RGB"), WP, "contents/screenshot.png")
 # the same picture at the path older accounts already point at
 write(QUIET_DARK, INST, "usr/share/backgrounds/kirkus.svg")
 
-# ---- the bird on its own, square, for the Application Launcher button. Its body takes the
-#      theme's text colour (KDE recolours "ColorScheme-Text"), so it's Bone on a dark panel and Ink
-#      on a light one; the head stays Marigold. ----
+# ---- the bird on its own, square, for the launcher button. Its body takes the theme's text colour
+#      (KDE recolours "ColorScheme-Text"), so it's Bone on a dark panel and Ink on a light one; the
+#      head is Marigold (Kirkshell shows it in the accent colour). ----
 side = max(INK_W, INK_H) * 1.06
 icon = (f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" '
         f'viewBox="{INK_X + INK_W / 2 - side / 2:.2f} {INK_Y + INK_H / 2 - side / 2:.2f} {side:.2f} {side:.2f}">'
@@ -228,8 +219,7 @@ write(icon, INST, "usr/share/icons/hicolor/scalable/apps/kirkus-mark.svg")
 
 # ---- icon themes "kirkus" (Breeze Dark underneath) and "kirkus Light" (Breeze underneath). They
 #      replace KDE's own logo, a "K" that looks like the old kirkus mark, with the bird wherever KDE
-#      uses it as the start icon: the Application Launcher's default icon, its menu entries and the
-#      like. Everything else comes from Breeze. ----
+#      uses it as the start icon. Everything else comes from Breeze. ----
 START_ICONS = ("start-here", "start-here-symbolic", "start-here-kde", "start-here-kde-symbolic",
                "start-here-kde-plasma", "start-here-kde-plasma-symbolic")
 for theme, name, base in (("kirkus", "kirkus", "breeze-dark"), ("kirkus-light", "kirkus Light", "breeze")):

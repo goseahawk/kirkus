@@ -32,7 +32,7 @@ case ${1:-} in
   --arch)
     cat <<EOF
 # kirkus: Arch mode. This computer gets packages straight from Arch Linux's mirrors, as soon as Arch
-# publishes them. kirkus rewrites this file; turn Arch mode off in System Settings > System Update.
+# publishes them. kirkus rewrites this file; turn Arch mode off in System Update.
 Server = $MIRROR/\$repo/os/\$arch
 Server = $MIRROR2/\$repo/os/\$arch
 EOF
@@ -44,7 +44,7 @@ EOF
     cat <<EOF
 # kirkus: this computer uses Arch Linux packages as they were on $1, from the Arch Linux
 # Archive. kirkus updates move to a newer day and rewrite this file, so don't edit it by hand.
-# See System Settings > System Update, or: kirk-update --check
+# See System Update, or: kirk-update --check
 CacheServer = $MIRROR/\$repo/os/\$arch
 Server = $ARCHIVE/$(echo "$1" | tr - /)/\$repo/os/\$arch
 EOF

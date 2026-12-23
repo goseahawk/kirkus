@@ -4,11 +4,25 @@
 themselves, and your apps from Discover update once a week. A notification tells you when it's done,
 and whether you need to restart.
 
-Everything about updates is in one place: System Settings → **System Update**.
+Everything about updates is in one place: the **System Update** app.
+
+## If your kirkus still has KDE Plasma
+
+kirkus's desktop is now [Kirkshell](https://github.com/goseahawk/Kirkshell). If your computer had KDE
+Plasma, it moves over by itself, in two updates:
+
+1. **The first** adds Kirkshell. It starts the next time you log in. Your files, apps and passwords stay
+   as they are. If something doesn't work for you yet, log out and pick **Plasma** at the bottom left of
+   the login screen.
+2. **A later one,** once you're using Kirkshell, removes Plasma. (Not if you have a Plasma Vault, because
+   only Plasma can open it. Move your files out of the vault first.)
+
+Going back to an earlier version of kirkus doesn't bring Plasma back. Starting from a snapshot from before
+the update does (see "If an update breaks something").
 
 ## How kirkus updates
 
-Each version of kirkus comes with its own set of system software: the Linux kernel, Plasma, Firefox,
+Each version of kirkus comes with its own set of system software: the Linux kernel, the desktop, Firefox,
 drivers and the rest (Arch Linux's packages as they were on one day). Your computer only gets new
 system software when a new version of kirkus comes out. A new version comes out every week, a week
 behind Arch Linux, so Arch's own users have tried it first. System Update shows which version you have
@@ -26,7 +40,7 @@ and what's in the next one.
 
 ## Updating right now
 
-Open System Settings → **System Update** and click **Update Now**. It updates kirkus, the system
+Open **System Update** and click **Update Now**. It updates kirkus, the system
 software and your apps from Discover. You can keep working, or close the window: the update carries
 on, and a notification tells you when it's done.
 
@@ -39,7 +53,7 @@ on, and a notification tells you when it's done.
 In Konsole, `sudo kirk-update` does the same. `sudo pacman -Syu` on its own won't find anything new,
 because kirkus decides which system software your computer uses (except in Arch mode, below).
 
-**Just your apps:** System Settings → **Flatpak Update** (or Discover → **Updates**), then click
+**Just your apps:** the **Flatpak Update** app (or Discover → **Updates**), then click
 **Update All**.
 
 ## Automatic updates
@@ -93,7 +107,7 @@ kirkus notices when you've gone back this way too, and waits for the next versio
 ## Which version do I have?
 
 System Update shows it at the top, for example *kirkus 26.12.05*, with the date of its system
-software. So does System Settings → **About this System**. Versions are the date they were made, so a
+software. So does Kirkshell Settings → **About**. Versions are the date they were made, so a
 higher number is newer.
 
 ## Commands, for the curious

@@ -4,7 +4,7 @@
 kirk-live-gui, under Openbox.
 
 Like kirkus's other windows it looks like KDE made it: Qt with KDE's Breeze style and icons, the
-kirkus colours and Noto Sans. The live USB has no Plasma to set those, so this does it itself."""
+kirkus colours and Noto Sans. The live USB has no desktop to set those, so this does it itself."""
 import configparser
 import ctypes
 import os
@@ -17,8 +17,8 @@ KDEGLOBALS = "/etc/xdg/kdeglobals"      # the kirkus colours, the same file the 
 
 
 def screen_scale():
-    """Like Plasma's display scale: 100% on a screen 900 pixels high, up to 200% on big ones, in
-    Plasma's steps of 25%. Qt needs it before it starts, so this asks the X server directly."""
+    """A display scale: 100% on a screen 900 pixels high, up to 200% on big ones, in steps of 25%.
+    Qt needs it before it starts, so this asks the X server directly."""
     try:
         x11 = ctypes.CDLL("libX11.so.6")
         x11.XOpenDisplay.restype = ctypes.c_void_p
