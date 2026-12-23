@@ -85,6 +85,9 @@ from the same day, so it can't cause a partial upgrade.
 - **Going back:** automatic updates never install a version the computer went back from, with
   `--goto` or by restoring a snapshot (the computer is then on an older version than the history's
   last line). They wait for the next version; `kirk-update --goto` installs it anyway.
+  `pacman -Sy` never replaces a package list with an older one, so a change of day needs `-Syy`; without
+  it, going back found nothing to do and left the packages where they were. For versions whose
+  `apply-to-installed.sh` still says `-Sy` (up to 26.12.17), `kirk-update` makes the lists look old first.
 - **Automatic updates:** `kirk-auto-update.timer` runs `kirk-auto-update --auto` 20 minutes after boot
   and every 6 hours; the pacman hook `zz-kirk-update.hook` runs it too (as `kirk-update.service`).
   `AUTO_SYSTEM_UPDATE` in `/etc/kirk-update.conf` decides: `yes` installs a new kirkus version once

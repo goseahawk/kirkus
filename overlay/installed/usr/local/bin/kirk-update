@@ -302,6 +302,10 @@ back_in_time() {
 
 apply_fetched() {   # apply_fetched VERSION [ENV...]: run the downloaded version's apply-to-installed.sh
   local v=$1; shift
+  # pacman keeps the package lists it has unless the other ones are newer (without -Syy, which earlier
+  # versions of that script don't use). Going back to an earlier day it would keep the later day's, and
+  # the packages with them. So make these look old: any list is newer than 1970.
+  touch -d @0 "$R"/var/lib/pacman/sync/*.db 2>/dev/null || true
   inhibit env KIRK_VERSION="$v" KIRK_SNAPSHOT_TAKEN=yes "$@" bash "$SRC/apply-to-installed.sh" 9>&-
 }
 
@@ -327,7 +331,7 @@ pacman_tries() {
 }
 
 system_packages() {   # bring the packages to this computer's day (normally there already)
-  pacman_tries -Sy --noconfirm || return 1
+  pacman_tries -Syy --noconfirm || return 1      # (-yy: that day's lists, even if it had newer ones)
   if [[ -z $(pacman -Qqu 2>/dev/null) ]]; then
     pacman -Su --noconfirm 9>&-    # nothing to do, but pacman's log notes the update
     return
@@ -448,7 +452,7 @@ do_goto() {
   apply_fetched "$v" KIRK_ALLOW_DOWNGRADE=yes \
     || fail "Installing kirkus $v didn't finish. Show details says why; try again later."
   # in case that version's own script left packages newer than its day
-  inhibit pacman -Syuu --noconfirm 9>&- || fail "Couldn't take the system software back to kirkus $v. Try again later."
+  inhibit pacman -Syyuu --noconfirm 9>&- || fail "Couldn't take the system software back to kirkus $v. Try again later."
   set_release_key SOURCE "release $v"
   step 3 "Finishing"
   history_add goto "$FROM" "$TO" "$TO_DATE" ok
@@ -542,7 +546,7 @@ do_arch_mode() {
   set_conf ARCH_MODE "$ARCH_MODE" "Arch mode: yes gets packages straight from Arch Linux (always the newest); no follows kirkus versions"
   write_mirrorlist || { echo "Couldn't write the mirrorlist."; exit 1; }
   # the package lists to match, so pacman -S installs from the right place (fine to fail offline)
-  pacman -Sy --noconfirm 9>&- >/dev/null 2>&1 || echo "Couldn't refresh the package lists now; the next update will."
+  pacman -Syy --noconfirm 9>&- >/dev/null 2>&1 || echo "Couldn't refresh the package lists now; the next update will."
   if [[ $ARCH_MODE != "$was" ]]; then
     if [[ $ARCH_MODE == yes ]]; then day=arch; else day=$(release_key ARCH_DATE); fi
     history_add "arch-$want" "$(installed)" "$(installed)" "$day" ok

@@ -254,7 +254,7 @@ for i in "${!STEPS[@]}"; do
     touch /var/lib/kirk-last-presnapshot
   fi
   sh "$SRC/usr/local/bin/kirk-mirrorlist" "$day" > "$ML.kirkus-new" && mv "$ML.kirkus-new" "$ML" \
-    && pacman_tries -Sy --noconfirm || { pkgs_ok=no; break; }
+    && pacman_tries -Syy --noconfirm || { pkgs_ok=no; break; }
   # the keyring first, so packages signed with newer keys install
   if pacman -Qqu archlinux-keyring >/dev/null 2>&1; then
     pacman_tries -S --noconfirm archlinux-keyring || { pkgs_ok=no; break; }
@@ -271,6 +271,7 @@ for i in "${!STEPS[@]}"; do
     # This computer is now on that day. If a later step fails, it stays there and goes on from it.
     [[ $ARCH_MODE == yes ]] || set_release_key ARCH_DATE "$day"
     cp "$ML" "$PREV_ML"
+  # (-yy: with one y, pacman keeps the lists it has when that day's are older, and nothing goes back)
   fi
   if (( n > 1 )); then tidy_cache; fi
 done
@@ -278,7 +279,7 @@ rm -f "$CACHE_BEFORE"
 if [[ $pkgs_ok != yes ]]; then
   echo "Updating the packages failed. Putting the previous package source back; nothing else was changed."
   [[ -s $PREV_ML ]] && cp "$PREV_ML" "$ML"
-  pacman -Sy --noconfirm >/dev/null 2>&1 || true
+  pacman -Syy --noconfirm >/dev/null 2>&1 || true
   rm -f "$PREV_ML"
   exit 1
 fi
