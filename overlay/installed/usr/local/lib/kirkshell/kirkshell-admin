@@ -1,0 +1,225 @@
+#!/bin/bash
+# Kirkshell's helper for the system changes Kirkshell Settings makes that no
+# system service does for it. Installed as
+# /usr/local/lib/kirkshell/kirkshell-admin and run as root through pkexec:
+# polkit asks for an administrator's password first, or for mypassword the
+# person's own (share/org.kirkshell.admin.policy has a rule for each
+# command). Everything it is given is checked.
+#
+#   kirkshell-admin locale NAME...      make languages and formats available
+#                                       (NAME: de_DE.UTF-8; /etc/locale.gen)
+#   kirkshell-admin autologin on|off    log the person who asked straight in,
+#                                       into Kirkshell (SDDM), or nobody
+#   kirkshell-admin printing            install the printing system (CUPS)
+#                                       and turn it on
+#   kirkshell-admin mypassword          set the password of the person who
+#                                       asked (read from stdin)
+#   kirkshell-admin password USER       set USER's password (read from stdin)
+#   kirkshell-admin adduser USER admin|standard [FULL NAME]
+#                                       add an account (password from stdin)
+
+set -uo pipefail
+export LC_ALL=C
+
+ROOT=""
+CALLER_UID=${PKEXEC_UID:-}
+# Tests run it as themselves, on a pretend system in a folder (never as root)
+if [ "$(id -u)" != 0 ] && [ -n "${KIRKSHELL_ADMIN_TEST_ROOT:-}" ]; then
+    ROOT=$KIRKSHELL_ADMIN_TEST_ROOT
+    CALLER_UID=$(id -u)
+elif [ "$(id -u)" != 0 ]; then
+    echo "kirkshell-admin: this is run by Kirkshell Settings, as root (pkexec)" >&2
+    exit 1
+fi
+
+SUPPORTED=$ROOT/usr/share/i18n/SUPPORTED
+LOCALE_GEN=$ROOT/etc/locale.gen
+SDDM_DIR=$ROOT/etc/sddm.conf.d
+SDDM_FILE=$SDDM_DIR/kirkshell-autologin.conf
+SDDM_MAIN=$ROOT/etc/sddm.conf
+
+die() { echo "$*" >&2; exit 1; }
+
+# replace FILE with what is on stdin, keeping its permissions
+replace() {
+    local tmp
+    tmp=$(mktemp "$1.kirkshell.XXXXXX") || die "Could not write $1."
+    if ! cat >"$tmp"; then
+        mv -f "$tmp" "$1.kirkshell-failed"
+        die "Could not write $1."
+    fi
+    if [ -e "$1" ]; then chmod --reference="$1" "$tmp"; else chmod 644 "$tmp"; fi
+    mv -f "$tmp" "$1" || die "Could not write $1."
+}
+
+# ---------------------------------------------------------------- languages
+
+locales() {
+    local name want=() missing=() made
+    [ $# -gt 0 ] || die "No language given."
+    [ -r "$SUPPORTED" ] || die "The list of languages ($SUPPORTED) is missing."
+    # (UTF-8 ones only: "de_DE.UTF-8 UTF-8", or "aa_ER UTF-8")
+    for name in "$@"; do
+        [[ $name =~ ^[A-Za-z]{2,3}(_[A-Za-z0-9]+)?(\.UTF-8)?(@[A-Za-z0-9]+)?$ ]] || die "Not a language: $name"
+        grep -qxF "$name UTF-8" "$SUPPORTED" || die "Not a language: $name"
+        want+=("$name")
+    done
+    [ -f "$LOCALE_GEN" ] || : >"$LOCALE_GEN"
+    # the ones that aren't on yet: their "#de_DE.UTF-8 UTF-8" line is turned
+    # on, or a line is added (the examples at the top, "#  en_US.UTF-8 UTF-8",
+    # stay as they are)
+    for name in "${want[@]}"; do
+        if ! awk -v want="$name UTF-8" '
+            { t = $0; gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t) }
+            t == want { found = 1 }
+            END { exit !found }' "$LOCALE_GEN"; then
+            missing+=("$name")
+        fi
+    done
+    if [ ${#missing[@]} -gt 0 ]; then
+        awk -v list="${missing[*]}" '
+            BEGIN { n = split(list, names, " "); for (i = 1; i <= n; i++) wanted[names[i] " UTF-8"] = 1 }
+            /^#[^ \t#]/ {
+                t = substr($0, 2); gsub(/[ \t]+/, " ", t); sub(/ $/, "", t)
+                if ((t in wanted) && !(t in done)) { print t; done[t] = 1; next }
+            }
+            { print }
+            END { for (w in wanted) if (!(w in done)) print w }' "$LOCALE_GEN" | replace "$LOCALE_GEN"
+    fi
+    # make them, unless they are made already (locale -a says de_DE.utf8)
+    made=$(locale -a 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    for name in "${want[@]}"; do
+        name=${name/.UTF-8/.utf8}
+        if ! grep -qxF "${name,,}" <<<"$made"; then
+            echo "Adding the languages (this takes a moment)…"
+            locale-gen >/dev/null || die "locale-gen could not add the languages."
+            break
+        fi
+    done
+    echo "ok"
+}
+
+# ---------------------------------------------------------------- automatic login
+
+autologin() {
+    local who=""
+    [ $# = 1 ] || die "Say on or off."
+    [ -x "$ROOT/usr/bin/sddm" ] || die "Automatic login works with the SDDM login screen, which is not installed."
+    case ${1:-} in
+        on)
+            [ -n "$CALLER_UID" ] || die "Could not tell who asked."
+            who=$(getent passwd "$CALLER_UID" | cut -d: -f1)
+            [ -n "$who" ] || die "Could not tell who asked."
+            ;;
+        off) ;;
+        *) die "Say on or off." ;;
+    esac
+    # /etc/sddm.conf is read after the files in /etc/sddm.conf.d
+    if [ -f "$SDDM_MAIN" ] && awk '
+        /^[ \t]*\[/ { inside = ($0 ~ /^[ \t]*\[Autologin\]/) }
+        inside && /^[ \t]*User[ \t]*=/ { found = 1 }
+        END { exit !found }' "$SDDM_MAIN"; then
+        die "Automatic login is set in /etc/sddm.conf, which comes first. Change it there."
+    fi
+    mkdir -p "$SDDM_DIR" || die "Could not make $SDDM_DIR."
+    {
+        echo "# Written by Kirkshell Settings (Users > Log in automatically)."
+        echo "[Autologin]"
+        echo "User=$who"
+        if [ -n "$who" ]; then echo "Session=kirkshell.desktop"; fi
+    } | replace "$SDDM_FILE"
+    echo "ok"
+}
+
+# ---------------------------------------------------------------- printing
+
+printing() {
+    local need=() p
+    for p in cups ipp-usb; do
+        pacman -Qq "$p" >/dev/null 2>&1 || need+=("$p")
+    done
+    if [ ${#need[@]} -gt 0 ]; then
+        if [ -e "$ROOT/var/lib/pacman/db.lck" ]; then
+            die "Software is being installed or updated right now. Try again once that is done."
+        fi
+        echo "Installing ${need[*]}…"
+        if ! pacman -S --needed --noconfirm "${need[@]}" </dev/null >/dev/null; then
+            die "Could not install ${need[*]}. Update the system (sudo pacman -Syu), then try again."
+        fi
+    fi
+    # kept when other packages that brought them in are removed
+    pacman -D --asexplicit cups ipp-usb >/dev/null 2>&1
+    # the printing system, and finding printers on the network
+    systemctl enable --now cups.service avahi-daemon.service >/dev/null 2>&1 ||
+        die "Could not turn on the printing system (cups.service)."
+    echo "ok"
+}
+
+# ---------------------------------------------------------------- accounts
+
+# a person's account (not root or a system one), by its name
+person() {
+    local uid
+    [[ ${1:-} =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || return 1
+    uid=$(getent passwd "$1" | cut -d: -f3)
+    [ -n "$uid" ] && [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ]
+}
+
+# the new password, one line on stdin
+read_password() {
+    local password
+    IFS= read -r password || [ -n "$password" ] || die "No password given."
+    [ -n "$password" ] || die "The password is empty."
+    printf '%s' "$password"
+}
+
+mypassword() {
+    local who password
+    [ $# = 0 ] || die "This changes your own password only."
+    [ -n "$CALLER_UID" ] || die "Could not tell who asked."
+    who=$(getent passwd "$CALLER_UID" | cut -d: -f1)
+    person "$who" || die "Could not tell who asked."
+    password=$(read_password) || exit 1
+    printf '%s:%s\n' "$who" "$password" | chpasswd || die "Could not set the password."
+    echo "ok"
+}
+
+password() {
+    local password
+    [ $# = 1 ] || die "Say whose password."
+    person "$1" || die "No such account: $1"
+    password=$(read_password) || exit 1
+    # chpasswd hashes it the way the system does (PAM)
+    printf '%s:%s\n' "$1" "$password" | chpasswd || die "Could not set the password."
+    echo "ok"
+}
+
+adduser() {
+    local name=${1:-} kind=${2:-} full=${3:-} password groups=()
+    [ $# -ge 2 ] && [ $# -le 3 ] || die "Say the account's name and kind."
+    [[ $name =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] ||
+        die "A user name is up to 32 small letters (a to z), digits, - and _, starting with a letter."
+    if getent passwd "$name" >/dev/null || getent group "$name" >/dev/null; then
+        die "There is an account called $name already."
+    fi
+    case $kind in
+        admin) groups=(-G wheel) ;;
+        standard) ;;
+        *) die "Say admin or standard." ;;
+    esac
+    [[ $full != *[:,$'\n']* ]] || die "A name can't have : or , in it."
+    password=$(read_password) || exit 1
+    useradd -m "${groups[@]}" -c "$full" -- "$name" || die "Could not add the account."
+    printf '%s:%s\n' "$name" "$password" | chpasswd || die "The account was added, but its password could not be set."
+    echo "ok"
+}
+
+case ${1:-} in
+    locale) shift; locales "$@" ;;
+    autologin) shift; autologin "$@" ;;
+    printing) printing ;;
+    mypassword) shift; mypassword "$@" ;;
+    password) shift; password "$@" ;;
+    adduser) shift; adduser "$@" ;;
+    *) die "Usage: kirkshell-admin locale NAME... | autologin on|off | printing | mypassword | password USER | adduser USER admin|standard [FULL NAME]" ;;
+esac
