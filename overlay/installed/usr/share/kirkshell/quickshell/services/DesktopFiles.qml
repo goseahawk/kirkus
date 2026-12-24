@@ -120,8 +120,17 @@ Singleton {
     property var parentTypes: ({})
     property var aliases: ({})
     property var iconCache: ({})
-    // (goes up each time the database has been read)
+    // (goes up each time the database has been read, or the icons change)
     property int mimeRevision: 0
+
+    // Another icon theme may have other names
+    Connections {
+        target: Theme
+        function onIconRevisionChanged() {
+            root.iconCache = {};
+            root.mimeRevision++;
+        }
+    }
 
     // The database's files (each has `ok` once read)
     FileView {

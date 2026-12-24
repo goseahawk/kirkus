@@ -16,8 +16,6 @@ Item {
     property string subtext: ""
     // The pop-up this icon opens, if any
     property string popupName: ""
-    // A small number shown on the icon (for example unread notifications)
-    property int badge: 0
     property bool dimmed: false
     readonly property bool open: popupName !== "" && Ui.popup === popupName && Ui.popupScreen === panel.screen
     readonly property bool hovered: mouse.containsMouse
@@ -42,7 +40,6 @@ Item {
     }
 
     KIcon {
-        id: image
         visible: root.label === ""
         anchors.centerIn: parent
         name: root.source !== "" ? root.source : root.icon
@@ -59,28 +56,6 @@ Item {
         text: root.label
         font.weight: Font.DemiBold
         opacity: root.dimmed ? 0.55 : 1
-    }
-
-    Rectangle {
-        visible: root.badge > 0
-        anchors.right: image.right
-        anchors.bottom: image.bottom
-        anchors.rightMargin: -5
-        anchors.bottomMargin: -3
-        height: 15
-        width: Math.max(15, count.implicitWidth + 6)
-        radius: 7.5
-        color: Theme.accent
-
-        Text {
-            id: count
-            anchors.centerIn: parent
-            text: root.badge > 99 ? "99+" : String(root.badge)
-            color: Theme.accentText
-            font.family: Theme.fontFamily
-            font.pixelSize: 10
-            font.weight: Font.Bold
-        }
     }
 
     MouseArea {

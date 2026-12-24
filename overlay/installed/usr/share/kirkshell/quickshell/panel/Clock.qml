@@ -58,7 +58,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: Settings.showDate
             text: Settings.dateText(clock.date, "ddd MMM d")
-            color: Theme.textMuted
+            color: root.open ? Theme.text : Theme.textMuted
         }
 
         KText {

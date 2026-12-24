@@ -166,7 +166,7 @@ WlSessionLockSurface {
                     echoMode: TextInput.Password
                     passwordCharacter: "•"
                     color: Theme.bone
-                    selectionColor: Theme.accent
+                    selectionColor: Theme.accentFill
                     selectedTextColor: Theme.accentText
                     font.family: Theme.fontFamily
                     font.pixelSize: 18
@@ -204,7 +204,7 @@ WlSessionLockSurface {
                     width: 40
                     height: 40
                     radius: 20
-                    color: goMouse.pressed ? Qt.darker(Theme.accent, 1.15) : goMouse.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent
+                    color: goMouse.pressed ? Theme.accentFillPressed : goMouse.containsMouse ? Theme.accentFillHover : Theme.accentFill
                     opacity: root.lock.busy ? 0.6 : 1
 
                     LineIcon {
@@ -334,7 +334,7 @@ WlSessionLockSurface {
                     width: 52
                     height: 52
                     radius: 26
-                    color: asked ? Theme.accent : Theme.alpha(Theme.bone, buttonMouse.pressed ? 0.24 : buttonMouse.containsMouse ? 0.17 : 0.1)
+                    color: asked ? Theme.accentFill : Theme.alpha(Theme.bone, buttonMouse.pressed ? 0.24 : buttonMouse.containsMouse ? 0.17 : 0.1)
                     Behavior on color { ColorAnimation { duration: 120 } }
 
                     LineIcon {

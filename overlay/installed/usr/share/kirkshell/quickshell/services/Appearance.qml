@@ -29,7 +29,8 @@ Singleton {
     readonly property string accent: Theme.value("General", "AccentColor", "")
     readonly property string font: Theme.value("General", "font", "Google Sans,10")
     readonly property string fixedFont: Theme.value("General", "fixed", "Hack,10")
-    readonly property string iconTheme: Theme.value("Icons", "Theme", "breeze")
+    // (for Conflux, one name for all its colors)
+    readonly property string iconTheme: IconTheme.used ? IconTheme.conflux : Theme.value("Icons", "Theme", "breeze")
     property string cursorTheme: "breeze_cursors"
     property int cursorSize: 24
 
@@ -71,7 +72,7 @@ Singleton {
 
     // [{ id, name, path, preview: { window, view, text, selection, header } }]
     property var schemes: []
-    // [{ id, name }]
+    // [{ id, name }], Conflux first
     property var iconThemes: []
     property var cursorThemes: []
     // Fixed width font families
@@ -137,7 +138,8 @@ Singleton {
         }
         const byName = (a, b) => a.name.localeCompare(b.name);
         schemes = schemeList.sort(byName);
-        iconThemes = icons.sort(byName);
+        for (const i of icons) if (i.name === "Conflux") i.name = "Conflux (your own copy)";
+        iconThemes = [{ id: IconTheme.conflux, name: "Conflux" }].concat(icons.sort(byName));
         cursorThemes = cursors.sort(byName);
         monoFonts = mono.filter(f => f !== "").sort((a, b) => a.localeCompare(b));
         loaded = true;
@@ -301,13 +303,19 @@ Singleton {
              "sh", fontText(fixedFont, family, size)]);
     }
 
-    // Apps learn the theme's name first, then load it: once for each kind of
-    // icon, as System Settings does (the first can still find the old name)
+    // Tells apps to load the icon theme: once for each kind of icon, as
+    // System Settings does (the first can still find the old name)
+    readonly property string iconScript: 'set -- 4; ' + notifyScript + '; for g in 0 1 2 3 4 5; do ' +
+        'dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged "int32:$g" 2>/dev/null; done; true'
+
+    // (with qt6ct, AppLook tells apps, as they take the name from there)
     function setIconTheme(id) {
-        run(["sh", "-c", 'kwriteconfig6 --file kdeglobals --group Icons --key Theme --notify -- "$1"; ' +
-             'set -- 4; ' + notifyScript + '; for g in 0 1 2 3 4 5; do ' +
-             'dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged "int32:$g" 2>/dev/null; done; true',
-             "sh", id], () => redraw.restart());
+        if (id === IconTheme.conflux) {
+            IconTheme.use();
+            return;
+        }
+        run(["sh", "-c", 'kwriteconfig6 --file kdeglobals --group Icons --key Theme --notify -- "$1"' +
+             (AppLook.qt6ct ? "" : "; " + iconScript), "sh", id], () => redraw.restart());
     }
 
     // The shell's own icons, drawn again with the new icon theme or colors

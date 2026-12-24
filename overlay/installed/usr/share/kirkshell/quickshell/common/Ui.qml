@@ -34,47 +34,47 @@ Singleton {
     property bool settingsOpen: false
     property string settingsPage: "displays"
 
-    // Kirkshell Settings' pages, in the order and groups of its sidebar: a
-    // line icon for that, a picture for search results, and the words "Find a
-    // setting" (and the launcher's search) look for
+    // Kirkshell Settings' pages, in the order and groups of its sidebar, each
+    // with a line icon, and the words "Find a setting" (and the launcher's
+    // search) look for
     readonly property var settingsPages: [
-        { id: "displays", group: "devices", name: "Displays", icon: "monitor", picture: "preferences-desktop-display",
+        { id: "displays", group: "devices", name: "Displays", icon: "monitor",
           words: "screens monitors resolution scale refresh rate arrange lid laptop screen turn off mirror rotate" },
-        { id: "sound", group: "devices", name: "Sound", icon: "audio-volume-high", picture: "preferences-desktop-sound",
+        { id: "sound", group: "devices", name: "Sound", icon: "audio-volume-high",
           words: "audio volume speakers headphones microphone output input apps" },
-        { id: "network", group: "devices", name: "Network", icon: "network-wireless", picture: "preferences-system-network",
+        { id: "network", group: "devices", name: "Network", icon: "network-wireless",
           words: "wi-fi wifi wireless internet wired ethernet vpn password" },
-        { id: "bluetooth", group: "devices", name: "Bluetooth", icon: "network-bluetooth", picture: "preferences-system-bluetooth",
+        { id: "bluetooth", group: "devices", name: "Bluetooth", icon: "network-bluetooth",
           words: "devices pair headphones mouse keyboard" },
-        { id: "printers", group: "devices", name: "Printers", icon: "printer-symbolic", picture: "preferences-devices-printer",
+        { id: "printers", group: "devices", name: "Printers", icon: "printer-symbolic",
           words: "print printing cups" },
-        { id: "power", group: "devices", name: "Power", icon: "battery-good-symbolic", picture: "preferences-system-power-management",
+        { id: "power", group: "devices", name: "Power", icon: "battery-good-symbolic",
           words: "battery sleep suspend idle lock screen dim power button energy" },
-        { id: "notifications", group: "personal", name: "Notifications", icon: "notifications", picture: "preferences-desktop-notification-bell",
+        { id: "notifications", group: "personal", name: "Notifications", icon: "notifications",
           words: "do not disturb pop-ups apps" },
-        { id: "appearance", group: "personal", name: "Appearance", icon: "palette-symbolic", picture: "preferences-desktop-theme-global",
+        { id: "appearance", group: "personal", name: "Appearance", icon: "palette-symbolic",
           words: "dark mode light colors accent theme fonts icons pointer cursor transparency blur see-through" },
-        { id: "desktop", group: "personal", name: "Desktop", icon: "viewimage", picture: "preferences-desktop-wallpaper",
+        { id: "desktop", group: "personal", name: "Desktop", icon: "viewimage",
           words: "wallpaper background icons panel height floating clock date seconds show desktop apps in the middle" },
-        { id: "windows", group: "personal", name: "Windows", icon: "window", picture: "preferences-system-windows",
+        { id: "windows", group: "personal", name: "Windows", icon: "window",
           words: "title bars tiling floating maximize minimize animation virtual desktops outline border" },
-        { id: "touchpad", group: "input", name: "Touchpad", icon: "input-touchpad", picture: "preferences-desktop-touchpad",
+        { id: "touchpad", group: "input", name: "Touchpad", icon: "input-touchpad",
           words: "trackpad tap to click scrolling natural speed gestures right-click" },
-        { id: "mouse", group: "input", name: "Mouse", icon: "input-mouse", picture: "preferences-desktop-mouse",
+        { id: "mouse", group: "input", name: "Mouse", icon: "input-mouse",
           words: "pointer speed acceleration scrolling buttons left-handed" },
-        { id: "keyboard", group: "input", name: "Keyboard", icon: "input-keyboard", picture: "preferences-desktop-keyboard",
+        { id: "keyboard", group: "input", name: "Keyboard", icon: "input-keyboard",
           words: "layouts languages repeat delay num lock numlock wake usb" },
-        { id: "apps", group: "system", name: "Default Apps", icon: "starred-symbolic", picture: "preferences-desktop-default-applications",
+        { id: "apps", group: "system", name: "Default Apps", icon: "starred-symbolic",
           words: "default browser web email file manager terminal text editor" },
-        { id: "startup", group: "system", name: "Startup Apps", icon: "media-playback-start", picture: "preferences-system-login",
+        { id: "startup", group: "system", name: "Startup Apps", icon: "media-playback-start",
           words: "autostart login log in" },
-        { id: "users", group: "system", name: "Users", icon: "system-users", picture: "preferences-system-users",
+        { id: "users", group: "system", name: "Users", icon: "system-users",
           words: "accounts password picture name administrator log in automatically" },
-        { id: "region", group: "system", name: "Region & Language", icon: "languages", picture: "preferences-desktop-locale",
+        { id: "region", group: "system", name: "Region & Language", icon: "languages",
           words: "language locale formats units" },
-        { id: "datetime", group: "system", name: "Date & Time", icon: "clock", picture: "preferences-system-time",
+        { id: "datetime", group: "system", name: "Date & Time", icon: "clock",
           words: "time zone clock 24-hour 12-hour" },
-        { id: "about", group: "system", name: "About", icon: "help-about", picture: "help-about",
+        { id: "about", group: "system", name: "About", icon: "help-about",
           words: "computer name hostname system information version memory" }
     ]
 

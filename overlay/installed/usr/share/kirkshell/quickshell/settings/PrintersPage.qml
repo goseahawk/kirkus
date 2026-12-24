@@ -103,8 +103,7 @@ SettingsPage {
                             spacing: 10
 
                             KIcon {
-                                name: row.modelData.network ? "network-wireless" : "printer"
-                                fallback: "printer"
+                                name: "printer"
                                 implicitSize: 28
                                 Layout.alignment: Qt.AlignVCenter
                             }

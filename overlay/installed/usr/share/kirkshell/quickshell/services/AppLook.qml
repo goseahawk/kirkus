@@ -53,13 +53,15 @@ Singleton {
         }
     }
 
-    // kdeglobals (the system's, then yours) and what was written last time
+    // kdeglobals (the system's, then yours), what was written last time, and
+    // "pair" if there are Kirkus icons for light and dark
     Process {
         id: reader
         command: ["sh", "-c",
             'c="${XDG_CONFIG_HOME:-$HOME/.config}"; d="${XDG_DATA_HOME:-$HOME/.local/share}"; ' +
             'for f in /etc/xdg/kdeglobals "$c/kdeglobals" "$c/qt6ct/qt6ct.conf" "$c/qt6ct/colors/Kirkshell.conf" ' +
-            '"$d/color-schemes/Kirkshell.colors"; do cat "$f" 2>/dev/null; printf "\\036"; done']
+            '"$d/color-schemes/Kirkshell.colors"; do cat "$f" 2>/dev/null; printf "\\036"; done; ' +
+            '[ -d "$d/icons/kirkus" ] && [ -d "$d/icons/kirkus-light" ] && printf pair']
         stdout: StdioCollector {
             onStreamFinished: root.compare(text)
         }
@@ -67,7 +69,7 @@ Singleton {
 
     function compare(text) {
         const parts = text.split("\x1e");
-        if (parts.length < 5) {
+        if (parts.length < 6) {
             finish();
             return;
         }
@@ -83,15 +85,22 @@ Singleton {
         const colors = KConfig.qt6ctColors(globals);
         const scheme = "# Written by Kirkshell from your colors, for KDE apps (Kirkshell Settings > Appearance)\n" +
                        KConfig.currentScheme(globals, "Kirkshell");
+        const icons = iconTheme(g, parts[5] === "pair");
         const conf = KConfig.qt6ctConfig(parts[2], {
             colors: colorsFile,
-            icons: iconTheme(g),
+            icons: icons,
             font: KConfig.entry(g.General, "font") || "Google Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
             fixed: KConfig.entry(g.General, "fixed") || "Hack,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
         });
         // qt6ct reads its files again when qt6ct.conf is put in place, so
         // that goes last, and also when only the colors changed
         const colorsChanged = colors !== parts[3];
+        // (Conflux for another accent color, "...-9b6ef3", has the same icons
+        // but for the folders, and the shell has shown the new ones already)
+        const before = KConfig.entry(KConfig.read(parts[2]).Appearance, "icon_theme") || "";
+        const kind = name => name.replace(/-[0-9a-f]{6}$/, "");
+        writer.newTheme = before !== icons;
+        writer.newIcons = kind(before) !== kind(icons);
         const args = [colorsChanged ? colors : "",
                       scheme !== parts[4] ? scheme : "",
                       uiScheme !== "Kirkshell" ? "set" : "",
@@ -102,12 +111,14 @@ Singleton {
 
     // Breeze's plain icons are drawn for light colors, and only Plasma
     // recolors them, so dark colors get Breeze Dark (and light ones Breeze)
-    function iconTheme(g) {
+    function iconTheme(g, pair) {
         const theme = KConfig.entry(g.Icons, "Theme") || "breeze";
         const c = KConfig.color(KConfig.entry(g["Colors:Window"], "BackgroundNormal")) || KConfig.color("239,240,241");
         const dark = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b < 128;
         if (theme === "breeze" && dark) return "breeze-dark";
         if (theme === "breeze-dark" && !dark) return "breeze";
+        if (theme === "kirkus" && !dark && pair) return "kirkus-light";
+        if (theme === "kirkus-light" && dark && pair) return "kirkus";
         return theme;
     }
 
@@ -131,20 +142,34 @@ Singleton {
     Process {
         id: writer
         property bool confWritten: false
+        property bool newTheme: false
+        property bool newIcons: false
         stderr: StdioCollector {
             onStreamFinished: if (text.trim() !== "") console.warn("AppLook:", text.trim())
         }
         onExited: code => {
-            if (code === 0 && confWritten) redraw.restart();
+            if (code === 0 && confWritten) {
+                if (newTheme) redraw.tellApps = true;
+                if (newIcons) redraw.icons = true;
+                redraw.restart();
+            }
             root.finish();
         }
     }
 
-    // qt6ct gives the shell the new icon theme 3 seconds after qt6ct.conf
-    // changed; then its icons are drawn again
+    // qt6ct gives the shell and apps the new icon theme 3 seconds after
+    // qt6ct.conf changed. Then the shell's icons are drawn again, and KDE
+    // apps, which ask Qt for the theme's name, are told to load it
     Timer {
         id: redraw
+        property bool tellApps: false
+        property bool icons: false
         interval: 4000
-        onTriggered: Theme.redrawIcons()
+        onTriggered: {
+            if (icons || Theme.iconsBehind) Theme.redrawIcons();
+            icons = false;
+            if (tellApps) Quickshell.execDetached(["sh", "-c", Appearance.iconScript]);
+            tellApps = false;
+        }
     }
 }

@@ -289,6 +289,7 @@ PanelPopup {
         property bool on: false
         property bool detail: false
         readonly property color ink: on ? Theme.accentText : Theme.text
+        readonly property bool hovered: mainMouse.containsMouse || moreMouse.containsMouse
         signal toggled
         signal detailClicked
 
@@ -299,8 +300,8 @@ PanelPopup {
         Rectangle {
             anchors.fill: parent
             radius: Theme.bigRadius
-            color: tile.on ? (mainMouse.containsMouse || moreMouse.containsMouse ? Qt.lighter(Theme.accent, 1.07) : Theme.accent)
-                 : mainMouse.containsMouse || moreMouse.containsMouse ? Theme.alpha(Theme.text, 0.12) : Theme.alpha(Theme.text, 0.07)
+            color: tile.on ? (tile.hovered ? Theme.accentFillHover : Theme.accentFill)
+                           : Theme.alpha(Theme.text, tile.hovered ? 0.12 : 0.07)
             Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
         }
 
@@ -330,8 +331,7 @@ PanelPopup {
             KText {
                 width: parent.width
                 text: tile.subtitle
-                color: tile.ink
-                opacity: 0.8
+                color: tile.on || tile.hovered ? tile.ink : Theme.textMuted
                 font.pointSize: Theme.smallFontSize
             }
         }

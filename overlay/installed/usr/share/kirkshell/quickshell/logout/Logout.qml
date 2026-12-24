@@ -77,7 +77,7 @@ PanelWindow {
     // (Hyprland blurs what is behind)
     Rectangle {
         anchors.fill: parent
-        color: Theme.alpha(Theme.ink, Theme.glass ? 0.7 : 1)
+        color: Theme.alpha(Theme.ink, !Theme.glass ? 1 : Theme.dark ? 0.7 : 0.8)
         opacity: root.visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.longAnim } }
 
@@ -302,7 +302,7 @@ PanelWindow {
         implicitWidth: label.implicitWidth + 60
         implicitHeight: 48
         radius: 24
-        color: strong ? (bigMouse.pressed ? Qt.darker(Theme.accent, 1.15) : bigMouse.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
+        color: strong ? (bigMouse.pressed ? Theme.accentFillPressed : bigMouse.containsMouse ? Theme.accentFillHover : Theme.accentFill)
                       : Theme.alpha(Theme.bone, bigMouse.pressed ? 0.24 : bigMouse.containsMouse ? 0.18 : 0.12)
         Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
 

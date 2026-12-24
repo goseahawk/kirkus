@@ -67,7 +67,7 @@ Item {
                     if (n.known) return "Saved";
                     return Net.secured(n) ? "Secured" : "Open";
                 }
-                color: row.error !== "" ? Theme.negative : Theme.textMuted
+                color: row.error !== "" ? Theme.negative : row.network && row.network.connected ? Theme.text : Theme.textMuted
                 font.pointSize: Theme.smallFontSize
                 Layout.fillWidth: true
             }

@@ -59,6 +59,9 @@ hl.config({
             passes = 2,
             new_optimizations = true,
             vibrancy = 0.15,
+            -- in dark mode, half as bright: a white window behind a pop-up
+            -- would make it too light for gray words (contrast.js counts on it)
+            brightness = c.dark and 0.5 or 1.0,
             popups = false,
         },
     },
@@ -78,7 +81,7 @@ hl.config({
             text_color = "rgb(" .. c.accent_text .. ")",
             text_color_inactive = "rgb(" .. c.text .. ")",
             col = {
-                active = "rgb(" .. c.accent .. ")",
+                active = "rgb(" .. c.selection .. ")",
                 inactive = "rgb(" .. c.window .. ")",
             },
         },

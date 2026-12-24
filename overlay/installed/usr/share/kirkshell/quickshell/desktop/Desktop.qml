@@ -469,7 +469,7 @@ Item {
                     entries.push({
                         text: "Open With",
                         icon: "document-open",
-                        submenu: apps.map(e => ({ text: e.name, icon: e.icon, run: () => DesktopFiles.openWith(e, paths) }))
+                        submenu: apps.map(e => ({ text: e.name, icon: e.icon, appIcon: true, run: () => DesktopFiles.openWith(e, paths) }))
                     });
                 }
             }
@@ -561,7 +561,7 @@ Item {
         dragNames = list.map(it => it.name);
         dragFrom = Qt.point(x, y);
         dragProxy.Drag.mimeData = { "text/uri-list": list.map(it => DesktopFiles.fileUrl(it.path)).join("\r\n") + "\r\n" };
-        dragProxy.Drag.imageSource = Quickshell.iconPath(list[0].icon, "unknown");
+        dragProxy.Drag.imageSource = Icons.find(list[0].icon) || Icons.find("unknown");
         dragProxy.Drag.imageSourceSize = Qt.size(iconSize, iconSize);
         dragProxy.Drag.hotSpot = Qt.point(iconSize / 2, iconSize / 2);
         dragging = true;

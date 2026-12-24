@@ -3,7 +3,7 @@ import QtQuick.Layouts
 
 // A list of menu entries, like a context menu's contents.
 // entries: [{ text, icon, enabled, checked, separator, header, run: function,
-//             submenu: [entries] }]
+//             submenu: [entries], appIcon: true if the icon is an app's }]
 // An entry with a submenu shows it in place of the list, with a way back.
 Item {
     id: root
@@ -109,6 +109,7 @@ Item {
 
                     KIcon {
                         name: entry.modelData.icon || ""
+                        line: !entry.modelData.appIcon
                         implicitSize: 16
                         visible: !entry.isHeader
                         opacity: entry.usable || entry.isHeader ? 1 : 0.5
@@ -118,9 +119,8 @@ Item {
                     KText {
                         text: entry.modelData.text || ""
                         Layout.fillWidth: true
-                        opacity: entry.usable || entry.isHeader ? 1 : 0.5
                         font.weight: entry.isHeader ? Font.DemiBold : Font.Normal
-                        color: entry.isHeader ? Theme.textMuted : Theme.text
+                        color: entry.usable ? Theme.text : Theme.textMuted
                     }
 
                     // Check mark for options that are on

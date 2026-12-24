@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "contrast.js" as Contrast
 
 // Colors and fonts. Taken from the KDE color scheme (kdeglobals), the one
 // Kirkshell Settings > Appearance sets, so the shell always matches KDE apps.
@@ -60,12 +61,12 @@ Singleton {
     readonly property color view: schemeColor("Colors:View", "BackgroundNormal", "#16171b")
     readonly property color button: schemeColor("Colors:Button", "BackgroundNormal", "#292a30")
     readonly property color text: schemeColor("Colors:Window", "ForegroundNormal", "#f3efe6")
-    readonly property color textMuted: schemeColor("Colors:Window", "ForegroundInactive", "#a29e95")
+    readonly property color textMuted: readable(schemeColor("Colors:Window", "ForegroundInactive", "#a29e95"))
     readonly property color accent: generalAccent !== "" ? parseColor(generalAccent, purple) : schemeColor("Colors:Selection", "BackgroundNormal", purple)
     readonly property color accentText: schemeColor("Colors:Selection", "ForegroundNormal", "#16171b")
-    readonly property color negative: schemeColor("Colors:Window", "ForegroundNegative", "#f07066")
-    readonly property color positive: schemeColor("Colors:Window", "ForegroundPositive", "#78be82")
-    readonly property color neutral: schemeColor("Colors:Window", "ForegroundNeutral", "#f2a93b")
+    readonly property color negative: readable(schemeColor("Colors:Window", "ForegroundNegative", "#f07066"))
+    readonly property color positive: readable(schemeColor("Colors:Window", "ForegroundPositive", "#78be82"))
+    readonly property color neutral: readable(schemeColor("Colors:Window", "ForegroundNeutral", "#f2a93b"))
     readonly property color tooltip: schemeColor("Colors:Tooltip", "BackgroundNormal", "#1f2025")
     readonly property color tooltipText: schemeColor("Colors:Tooltip", "ForegroundNormal", "#f3efe6")
     readonly property bool dark: (0.299 * window.r + 0.587 * window.g + 0.114 * window.b) < 0.5
@@ -86,25 +87,27 @@ Singleton {
     readonly property color control: alpha(text, dark ? 0.09 : 0.1)
     readonly property color controlHover: alpha(text, dark ? 0.14 : 0.15)
     readonly property color controlPressed: alpha(text, dark ? 0.18 : 0.19)
+    // (switched off, with gray words)
+    readonly property color controlOff: alpha(text, 0.05)
     // Thin outlines round cards, pop-ups and the panel
     readonly property color edge: alpha(text, dark ? 0.08 : 0.12)
-    // Text that matters least (dates, other months' days); still easy to read
-    readonly property color textDim: mix(text, window, dark ? 0.42 : 0.36)
-    // The accent color for words: as much of it as can still be read well
-    readonly property color accentWords: {
-        for (let t = 0; t < 1; t += 0.05) {
-            const c = mix(accent, text, t);
-            if (contrast(c, window) >= 4.8) return c;
-        }
-        return text;
-    }
+
+    // The accent color for words (links, "Clear all")
+    readonly property color accentWords: readable(accent)
+    // The accent color behind words and icons (they are in accentText):
+    // deeper, or lighter behind dark words, only as far as it takes to read
+    // them easily. With the pointer on it, and pressed, it goes on that way.
+    readonly property color accentFill: Contrast.fill(accent, accentText)
+    readonly property color accentFillHover: mix(accentFill, Contrast.away(accentText), 0.1)
+    readonly property color accentFillPressed: mix(accentFill, Contrast.away(accentText), 0.2)
 
     // The panel, pop-ups, menus and notifications: see-through, with the
     // blur Hyprland puts behind them, unless Reduce transparency is on
     // (Kirkshell Settings > Appearance)
     readonly property bool glass: !Settings.reduceTransparency
+    readonly property real glassAlpha: dark ? 0.8 : 0.9
     readonly property color surface: dark ? mix(window, black, 0.04) : mix(window, white, 0.4)
-    readonly property color glassSurface: alpha(surface, glass ? (dark ? 0.8 : 0.9) : 1)
+    readonly property color glassSurface: alpha(surface, glass ? glassAlpha : 1)
     readonly property color black: Qt.rgba(0, 0, 0, 1)
     readonly property color white: Qt.rgba(1, 1, 1, 1)
 
@@ -158,18 +161,15 @@ Singleton {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
 
-    // How well two colors can be told apart (WCAG: 1 to 21)
-    function contrast(a, b) {
-        const light = c => {
-            const f = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-            return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
-        };
-        const x = light(a), y = light(b);
-        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    // `c` for words: easy to read anywhere in the shell (contrast.js)
+    readonly property color hardest: Contrast.hardest(surface, glassAlpha, text, dark)
+
+    function readable(c) {
+        return Contrast.words(c, text, hardest);
     }
 
     function mix(a, b, t) {
-        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t);
+        return Contrast.mix(a, b, t);
     }
 
     function parseIni(text, into) {

@@ -140,7 +140,7 @@ PanelPopup {
                 implicitWidth: 56
                 implicitHeight: 56
                 radius: 28
-                color: playMouse.pressed ? Qt.darker(Theme.accent, 1.1) : playMouse.containsMouse ? Qt.lighter(Theme.accent, 1.07) : Theme.accent
+                color: playMouse.pressed ? Theme.accentFillPressed : playMouse.containsMouse ? Theme.accentFillHover : Theme.accentFill
                 Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
 
                 TintIcon {

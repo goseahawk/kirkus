@@ -12,7 +12,10 @@ SettingsPage {
     title: "Appearance"
     description: "Colors, fonts, icons and the mouse pointer, for Kirkshell and your apps."
 
-    onShown: Appearance.load()
+    onShown: {
+        Appearance.load();
+        IconTheme.problem = "";
+    }
 
     // Accent colors to pick from: the default first
     readonly property var accents: [String(Theme.purple), "#3d8fe9", "#12a594", "#46a758", "#f2a93b",
@@ -162,7 +165,7 @@ SettingsPage {
 
         SettingRow {
             title: "Accent color"
-            note: "For selected items, focus, switches and the lock screen."
+            note: "For selected items, focus, switches" + (IconTheme.used ? ", folders" : "") + " and the lock screen."
             below: true
 
             Flow {
@@ -280,6 +283,10 @@ SettingsPage {
         Card {
             ChoiceRow {
                 title: "Icons"
+                note: IconTheme.getting ? "Getting the Conflux icons…"
+                    : IconTheme.problem !== "" ? IconTheme.problem
+                    : IconTheme.used ? "Conflux, by MoshiurRahmanAdib." : ""
+                noteColor: IconTheme.problem !== "" ? Theme.negative : Theme.textMuted
                 popupLayer: page.popupLayer
                 value: Appearance.iconTheme
                 options: {
@@ -288,7 +295,10 @@ SettingsPage {
                         list.push({ value: Appearance.iconTheme, text: Appearance.iconTheme });
                     return list;
                 }
-                onActivated: v => Appearance.setIconTheme(v)
+                onActivated: v => {
+                    IconTheme.problem = "";
+                    Appearance.setIconTheme(v);
+                }
             }
 
             SettingRow {

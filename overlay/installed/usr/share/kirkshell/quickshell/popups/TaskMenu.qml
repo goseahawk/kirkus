@@ -28,7 +28,7 @@ PanelPopup {
         if (entry) {
             for (const a of entry.actions) {
                 const action = a;
-                list.push({ text: action.name, icon: action.icon, run: () => action.execute() });
+                list.push({ text: action.name, icon: action.icon, appIcon: !Icons.lineNames[action.icon], run: () => action.execute() });
             }
             list.push({ text: "Start New Instance", icon: "list-add", run: () => Apps.launch(entry) });
             list.push({ separator: true });

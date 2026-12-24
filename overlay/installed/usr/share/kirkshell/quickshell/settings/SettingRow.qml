@@ -14,7 +14,7 @@ Item {
     property bool below: false
     // Clicking the words counts too (switches)
     property bool clickable: false
-    // Dim the words while the setting can't be changed (what sets it dims
+    // Its name is gray while the setting can't be changed (what sets it dims
     // itself)
     property bool dimWords: true
     default property alias control: slot.data
@@ -57,12 +57,12 @@ Item {
         y: row.below ? 14 : Math.round((row.height - height) / 2)
         width: row.width - row.pad * 2 - (row.below || slot.implicitWidth === 0 ? 0 : slot.implicitWidth + 20)
         spacing: 2
-        opacity: row.enabled || !row.dimWords ? 1 : 0.5
 
         KText {
             width: parent.width
             visible: row.title !== ""
             text: row.title
+            color: row.enabled || !row.dimWords ? Theme.text : Theme.textMuted
             font.weight: Font.Medium
             wrapMode: Text.WordWrap
             elide: Text.ElideNone

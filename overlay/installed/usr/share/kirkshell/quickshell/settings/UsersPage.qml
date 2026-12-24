@@ -71,7 +71,7 @@ SettingsPage {
         Rectangle {
             anchors.fill: parent
             radius: width / 2
-            color: Theme.accent
+            color: Theme.accentFill
 
             KText {
                 anchors.centerIn: parent

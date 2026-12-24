@@ -107,7 +107,7 @@ PanelWindow {
                     KText {
                         text: Tasks.titleOf(cell.modelData)
                         Layout.fillWidth: true
-                        opacity: Tasks.isMinimized(cell.modelData) ? 0.6 : 1
+                        color: Tasks.isMinimized(cell.modelData) && !cell.selected ? Theme.textMuted : Theme.text
                     }
                 }
 

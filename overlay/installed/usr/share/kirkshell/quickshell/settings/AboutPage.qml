@@ -42,6 +42,7 @@ SettingsPage {
         add("Kirkshell", info.kirkshell || "");
         add("Hyprland", info.hyprland || "");
         add("Quickshell", info.quickshell || "");
+        add("Icons", IconTheme.used ? "Conflux, by MoshiurRahmanAdib" : "");
         return r;
     }
 

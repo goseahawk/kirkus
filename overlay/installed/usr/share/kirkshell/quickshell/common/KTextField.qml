@@ -49,7 +49,7 @@ Rectangle {
         anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
         color: Theme.text
-        selectionColor: Theme.accent
+        selectionColor: Theme.accentFill
         selectedTextColor: Theme.accentText
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize

@@ -23,7 +23,6 @@ Item {
 
     implicitWidth: Math.ceil(Math.max(110, Math.min(320, label.x + label.implicitWidth + 36)))
     implicitHeight: 34
-    opacity: enabled ? 1 : 0.5
     activeFocusOnTab: true
 
     function openList() {
@@ -34,7 +33,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color: mouse.pressed ? Theme.controlPressed : root.hovered ? Theme.controlHover : Theme.control
+        color: !root.enabled ? Theme.controlOff
+             : mouse.pressed ? Theme.controlPressed : root.hovered ? Theme.controlHover : Theme.control
         border.width: root.activeFocus ? 2 : 0
         border.color: Theme.accent
 
@@ -50,6 +50,7 @@ Item {
         name: root.currentIcon
         fallback: "application-x-executable"
         implicitSize: 20
+        opacity: root.enabled ? 1 : 0.5
     }
 
     KText {
@@ -58,7 +59,7 @@ Item {
         width: Math.max(0, arrow.x - 6 - x)
         anchors.verticalCenter: parent.verticalCenter
         text: root.currentText
-        color: Theme.text
+        color: root.enabled ? Theme.text : Theme.textMuted
     }
 
     KIcon {
@@ -70,6 +71,7 @@ Item {
         line: true
         fallback: "go-down"
         implicitSize: 16
+        opacity: root.enabled ? 1 : 0.5
     }
 
     MouseArea {

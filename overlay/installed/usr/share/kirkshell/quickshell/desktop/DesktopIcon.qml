@@ -5,7 +5,7 @@ import qs.common
 import qs.services
 
 // One file on the desktop: its icon (or the picture itself) and its name
-// under it, white with a shadow so it reads on any wallpaper.
+// under it.
 Item {
     id: root
 
@@ -72,6 +72,16 @@ Item {
         launcherIcon = keys["Icon"] || "";
     }
 
+    // Behind the name, so that it reads on any wallpaper (on a dark one this
+    // doesn't show)
+    Rectangle {
+        anchors.centerIn: name
+        width: name.contentWidth + 14
+        height: name.contentHeight + 4
+        radius: 7
+        color: Theme.alpha(Theme.ink, root.selected || root.hovered || root.dropTarget ? 0.85 : 0.6)
+    }
+
     // The highlight behind the icon and name
     Rectangle {
         id: highlight
@@ -120,7 +130,6 @@ Item {
 
     }
 
-    // The name, with a dark shadow under it
     Text {
         id: name
         anchors.horizontalCenter: parent.horizontalCenter
@@ -129,8 +138,6 @@ Item {
         width: parent.width - 14
         text: root.label
         color: "white"
-        style: Text.Raised
-        styleColor: Qt.rgba(0, 0, 0, 0.85)
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize
         horizontalAlignment: Text.AlignHCenter

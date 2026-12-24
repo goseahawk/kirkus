@@ -19,6 +19,7 @@ Item {
         anchors.fill: parent
         name: root.name
         fallback: root.fallback
+        line: true
         implicitSize: root.size
         visible: false
         layer.enabled: true

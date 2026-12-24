@@ -81,7 +81,7 @@ PanelPopup {
             // (a page whose name starts with the words typed goes first,
             // unless an app's does too)
             const pages = Ui.findSettings(q).slice(0, 4).map(p => ({
-                kind: "Setting", name: p.name, sub: "Kirkshell Settings", icon: p.picture,
+                kind: "Setting", name: p.name, sub: "Kirkshell Settings", icon: p.icon, tile: true,
                 run: () => Ui.openSettings(p.id)
             }));
             const starts = r => r.name.toLowerCase().startsWith(lq);
@@ -113,15 +113,15 @@ PanelPopup {
 
         const path = q.startsWith("~") ? User.home + q.slice(1) : q;
         if (path.startsWith("/")) {
-            list.push({ kind: "Location", name: "Open " + path, sub: "", icon: "document-open-folder",
+            list.push({ kind: "Location", name: "Open " + path, sub: "", icon: "document-open-folder", tile: true,
                         run: () => Quickshell.execDetached(["xdg-open", path]) });
         } else if (/^(https?:\/\/)\S+$/.test(q) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(q) && !/\s/.test(q) && !/^\d+(\.\d+)*$/.test(q)) {
             const url = q.startsWith("http") ? q : "https://" + q;
-            list.push({ kind: "Location", name: "Open " + url, sub: "In your web browser", icon: "internet-web-browser",
+            list.push({ kind: "Location", name: "Open " + url, sub: "In your web browser", icon: "globe", tile: true,
                         run: () => Quickshell.execDetached(["xdg-open", url]) });
         }
 
-        list.push({ kind: "Command", name: "Run “" + q + "”", sub: "Runs the command", icon: "system-run",
+        list.push({ kind: "Command", name: "Run “" + q + "”", sub: "Runs the command", icon: "dialog-scripts", tile: true,
                     run: () => Quickshell.execDetached(["sh", "-c", q]) });
         return list;
     }
@@ -222,7 +222,8 @@ PanelPopup {
         const list = [];
         for (const a of entry.actions) {
             const action = a;
-            list.push({ text: action.name, icon: action.icon, run: () => { Ui.close(); action.execute(); } });
+            list.push({ text: action.name, icon: action.icon, appIcon: !Icons.lineNames[action.icon],
+                        run: () => { Ui.close(); action.execute(); } });
         }
         if (list.length > 0) list.push({ separator: true });
         const fav = Apps.isFavorite(entry);
@@ -577,6 +578,7 @@ PanelPopup {
                     sub: modelData.sub
                     kind: modelData.kind
                     icon: modelData.icon
+                    tile: modelData.tile === true
                     fallbackIcon: modelData.fallbackIcon || ""
                     selected: resultsView.currentIndex === index
                     onHoveredChanged: if (hovered) resultsView.currentIndex = index
@@ -605,7 +607,7 @@ PanelPopup {
                 Rectangle {
                     anchors.fill: parent
                     radius: width / 2
-                    color: Theme.accent
+                    color: Theme.accentFill
 
                     KText {
                         anchors.centerIn: parent
@@ -705,6 +707,9 @@ PanelPopup {
         property string kind: ""
         property string icon: ""
         property string fallbackIcon: ""
+        // Kirkshell's own (a settings page, a command): its line icon is
+        // shown on the accent color
+        property bool tile: false
         property bool compact: false
         property bool selected: false
         // (rows a dragged app passes over stay as they are)
@@ -727,11 +732,36 @@ PanelPopup {
             anchors.rightMargin: 12
             spacing: 12
 
-            KIcon {
-                name: row.icon
-                fallback: row.fallbackIcon !== "" ? row.fallbackIcon : "application-x-executable"
-                implicitSize: row.compact ? 26 : 30
+            Loader {
                 Layout.preferredWidth: row.compact ? 26 : 30
+                Layout.preferredHeight: row.compact ? 26 : 30
+                sourceComponent: row.tile ? tile : picture
+
+                Component {
+                    id: picture
+
+                    KIcon {
+                        name: row.icon
+                        fallback: row.fallbackIcon !== "" ? row.fallbackIcon : "application-x-executable"
+                        implicitSize: row.compact ? 26 : 30
+                    }
+                }
+                Component {
+                    id: tile
+
+                    Rectangle {
+                        radius: 8
+                        color: Theme.accentFill
+
+                        TintIcon {
+                            anchors.centerIn: parent
+                            name: row.icon
+                            fallback: row.fallbackIcon
+                            size: 16
+                            color: Theme.accentText
+                        }
+                    }
+                }
             }
 
             ColumnLayout {
@@ -793,7 +823,7 @@ PanelPopup {
         Drag.dragType: Drag.Automatic
         Drag.supportedActions: Qt.CopyAction | Qt.LinkAction
         Drag.proposedAction: Qt.CopyAction
-        Drag.imageSource: entry ? Quickshell.iconPath(entry.icon, "application-x-executable") : ""
+        Drag.imageSource: entry ? Icons.find(entry.icon) || Icons.find("application-x-executable") : ""
         Drag.imageSourceSize: Qt.size(48, 48)
         Drag.hotSpot: Qt.point(24, 24)
         Drag.mimeData: {

@@ -50,8 +50,12 @@ ShellRoot {
         OverviewWindow {}
     }
 
-    // How Qt and KDE apps look when Plasma isn't installed
-    Component.onCompleted: AppLook.start()
+    // How Qt and KDE apps look when Plasma isn't installed; and the icons,
+    // with folders in the accent color
+    Component.onCompleted: {
+        AppLook.start();
+        IconTheme.start();
+    }
 
     Toasts {}
     OsdWindow {}

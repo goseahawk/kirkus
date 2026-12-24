@@ -127,7 +127,7 @@ FloatingWindow {
                                     name: entry.target.icon
                                     fallback: "configure"
                                     size: 16
-                                    color: Theme.accent
+                                    color: Theme.accentWords
                                 }
                             }
 

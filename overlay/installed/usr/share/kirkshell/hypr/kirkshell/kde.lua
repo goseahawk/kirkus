@@ -92,15 +92,20 @@ M.kirkus = {
 function M.colors()
     local g = M.read("kdeglobals")
     local k = M.kirkus
-    local accent = M.hex(M.get(g, "General", "AccentColor"))
-        or M.hex(M.get(g, "Colors:Selection", "BackgroundNormal"))
-        or k.purple
+    local selection = M.hex(M.get(g, "Colors:Selection", "BackgroundNormal"))
+    local accent = M.hex(M.get(g, "General", "AccentColor")) or selection or k.purple
+    local window = M.hex(M.get(g, "Colors:Window", "BackgroundNormal")) or k.window
+    local r, green, b = window:match("(%x%x)(%x%x)(%x%x)")
     return {
         accent = accent,
-        window = M.hex(M.get(g, "Colors:Window", "BackgroundNormal")) or k.window,
+        window = window,
+        -- (as the shell tells light and dark colors apart, Theme.qml)
+        dark = 0.299 * tonumber(r, 16) + 0.587 * tonumber(green, 16) + 0.114 * tonumber(b, 16) < 127.5,
         view = M.hex(M.get(g, "Colors:View", "BackgroundNormal")) or k.ink,
         text = M.hex(M.get(g, "Colors:Window", "ForegroundNormal")) or k.bone,
         muted = M.hex(M.get(g, "Colors:Window", "ForegroundInactive")) or k.muted,
+        -- behind selected words, and the words themselves
+        selection = selection or accent,
         accent_text = M.hex(M.get(g, "Colors:Selection", "ForegroundNormal")) or k.ink,
     }
 end

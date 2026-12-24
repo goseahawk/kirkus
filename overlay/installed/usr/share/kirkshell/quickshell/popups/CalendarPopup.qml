@@ -107,8 +107,8 @@ PanelPopup {
                     width: grid.width / 7
                     height: 22
                     text: Qt.locale().dayName((Qt.locale().firstDayOfWeek + index) % 7, Locale.NarrowFormat)
-                    color: Theme.textDim
-                    font.pointSize: Math.max(7, Theme.smallFontSize - 0.5)
+                    color: Theme.textMuted
+                    font.pointSize: Theme.smallFontSize
                     font.weight: Font.Medium
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -131,15 +131,14 @@ PanelPopup {
                         width: 31
                         height: 31
                         radius: width / 2
-                        color: Theme.accent
+                        color: Theme.accentFill
                         visible: day.today
                     }
 
                     KText {
                         anchors.centerIn: parent
                         text: day.modelData.getDate()
-                        color: day.today ? Theme.accentText : day.inMonth ? Theme.text : Theme.textDim
-                        opacity: day.inMonth || day.today ? 1 : 0.7
+                        color: day.today ? Theme.accentText : day.inMonth ? Theme.text : Theme.textMuted
                         font.weight: day.today ? Font.DemiBold : Font.Normal
                         font.features: { "tnum": 1 }
                     }
@@ -206,7 +205,7 @@ PanelPopup {
             y: 10
             visible: notes.count === 0
             text: "Nothing new"
-            color: Theme.textDim
+            color: Theme.textMuted
         }
     }
 

@@ -131,11 +131,11 @@ PopupWindow {
                                 visible: closeMouse.containsMouse
                                 color: Theme.alpha(Theme.negative, 0.85)
                             }
-                            KIcon {
+                            TintIcon {
                                 anchors.centerIn: parent
                                 name: "window-close"
-                                line: true
-                                implicitSize: 14
+                                size: 14
+                                color: closeMouse.containsMouse ? Theme.window : Theme.text
                                 visible: thumb.hovered
                             }
                             MouseArea {
@@ -217,7 +217,7 @@ PopupWindow {
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
                         text: Tasks.titleOf(line.modelData)
-                        opacity: Tasks.isMinimized(line.modelData) ? 0.6 : 1
+                        color: Tasks.isMinimized(line.modelData) ? Theme.textMuted : Theme.text
                     }
                     MouseArea {
                         id: lineMouse

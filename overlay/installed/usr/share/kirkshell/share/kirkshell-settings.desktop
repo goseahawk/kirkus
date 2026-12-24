@@ -12,7 +12,7 @@ Actions=Displays;Sound;Network;Printers;Users;
 
 [Desktop Action Displays]
 Name=Displays
-Icon=preferences-desktop-display
+Icon=monitor
 Exec="@KIRKSHELL@/bin/kirkshell" settings displays
 
 [Desktop Action Sound]
@@ -22,15 +22,15 @@ Exec="@KIRKSHELL@/bin/kirkshell" settings sound
 
 [Desktop Action Network]
 Name=Network
-Icon=preferences-system-network
+Icon=network-wireless
 Exec="@KIRKSHELL@/bin/kirkshell" settings network
 
 [Desktop Action Printers]
 Name=Printers
-Icon=preferences-devices-printer
+Icon=printer
 Exec="@KIRKSHELL@/bin/kirkshell" settings printers
 
 [Desktop Action Users]
 Name=Users
-Icon=preferences-system-users
+Icon=system-users
 Exec="@KIRKSHELL@/bin/kirkshell" settings users

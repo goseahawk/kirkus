@@ -215,8 +215,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.hovered
             text: root.entry ? Notifs.timeText(root.entry.time) : ""
-            color: Theme.textDim
-            font.pointSize: Math.max(7, Theme.smallFontSize - 0.5)
+            color: Theme.textMuted
+            font.pointSize: Theme.smallFontSize
         }
         RoundButton {
             anchors.right: parent.right

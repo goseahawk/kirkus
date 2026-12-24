@@ -1,6 +1,7 @@
 import QtQuick
 
-// A push button: a soft filled shape, in the accent color for the main one
+// A push button: a soft filled shape, in the accent color for the main one.
+// Switched off, its words turn gray (not faded, they can still be read).
 Item {
     id: root
 
@@ -13,14 +14,14 @@ Item {
 
     implicitWidth: Math.max(80, row.implicitWidth + 28)
     implicitHeight: Math.max(34, row.implicitHeight + 14)
-    opacity: enabled ? 1 : 0.5
     activeFocusOnTab: true
 
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color: root.primary ? (mouse.pressed ? Qt.darker(Theme.accent, 1.12) : root.hovered ? Qt.lighter(Theme.accent, 1.07) : Theme.accent)
-                            : (mouse.pressed ? Theme.controlPressed : root.hovered ? Theme.controlHover : Theme.control)
+        color: !root.enabled ? Theme.controlOff
+             : root.primary ? (mouse.pressed ? Theme.accentFillPressed : root.hovered ? Theme.accentFillHover : Theme.accentFill)
+             : (mouse.pressed ? Theme.controlPressed : root.hovered ? Theme.controlHover : Theme.control)
         border.width: root.activeFocus ? 2 : 0
         border.color: root.primary ? Theme.text : Theme.accent
 
@@ -38,12 +39,13 @@ Item {
             line: true
             implicitSize: 16
             visible: root.icon !== ""
+            opacity: root.enabled ? 1 : 0.5
         }
 
         KText {
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
-            color: root.primary ? Theme.accentText : Theme.text
+            color: !root.enabled ? Theme.textMuted : root.primary ? Theme.accentText : Theme.text
             font.weight: Font.Medium
         }
     }
