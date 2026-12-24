@@ -453,9 +453,10 @@ Arch packages, and going back takes both back.
 account finds them: itself in `/usr/share/kirkshell`, its services in `/usr/lib/systemd/user`, and its
 administrator helper, app menu, portal settings and menu entry in the system's own folders. (Kirkshell's own
 installer sets it up in one account's home folder.) Beside them it notes the version, the packages Kirkshell
-needs (`packages`) and those it only uses (`packages-kept`), for the installer and the updates. Don't edit
-those files in kirkus: change Kirkshell, then bring it in. When Kirkshell has something the script
-doesn't know, a new file for the system say, it stops and says where to look.
+needs (`packages`) and those it only uses (`packages-kept`), for the installer and the updates, and the steps
+of Kirkshell's own installer (`installer-steps.sh`), for `kirk-session-theme`. Don't edit those files in
+kirkus: change Kirkshell, then bring it in. When Kirkshell has something the script doesn't know (a file for
+the system, a font, something else its installer does for an account), it stops and says where to look.
 
 **The Kirkshell workflow** (`.github/workflows/kirkshell.yml`) does that on GitHub, in an Arch container
 brought to `arch-date` (`kirkshell/ci.sh`). It takes the newest version from Kirkshell's default branch, runs
@@ -485,6 +486,12 @@ reads before `/usr/share` (Hyprland's own entries are hidden there). It starts `
 what Kirkshell's installer would do for an account (its starting colours, a file for your own Hyprland
 settings), hands over the ready-made parts, and starts `kirkshell-start`. The output is in
 `~/.local/share/sddm/wayland-session.log`.
+
+What needs the internet or a while comes with the desktop, once for each version of Kirkshell:
+`kirk-session-theme` (`/etc/xdg/autostart`) runs the installer's own steps for the look, so what Kirkshell adds
+there later reaches every account with an update of kirkus. For now that's its icons. If they change, the
+panel restarts, but not while the screen is locked. Offline, it tries again at the next login. kirkus's
+installer has all of this done beforehand for the account it makes (`kirk-session --prepare`).
 
 **A copy of your own.** An account can also have Kirkshell from its own installer, in
 `~/.local/share/kirkshell`, to try a change or a newer version. `kirk-session` uses that one for as long as
@@ -568,8 +575,12 @@ the light twin and the rest. kirkus brings the files for it:
   sets it once, for accounts that never picked an accent colour.
 - **Fonts:** Google Sans, and DM Sans (also as a variable font, for the lock screen's clock), are bundled in
   `/usr/share/fonts/kirkus/`, with their licences in `/usr/share/licenses/kirkus-fonts/`.
-- **Icons:** the two icon themes contain only KDE's start icons (`start-here-kde` and friends), redrawn as
-  the bird; everything else comes from Breeze Dark or Breeze. `make-screens.py` makes them.
+- **Icons:** Kirkshell's are [Conflux](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme) by
+  MoshiurRahmanAdib (GPL-3.0), with folders in the accent colour. Each account downloads them from their
+  author's page (`kirk-session-theme`, see "Kirkshell"). They're in neither Kirkshell's repository nor this
+  one; keep it that way. kirkus's own two icon themes are what an account has until then, or offline. They
+  contain only KDE's start icons (`start-here-kde` and friends), redrawn as the bird; everything else comes
+  from Breeze Dark or Breeze. `make-screens.py` makes them.
 - **Wallpaper ("Quiet"):** flat Ink with a large bird one shade lighter; the light one is flat
   Graphite (`#2e2f34`, a step lighter than Ink) with the bird one shade lighter too. A light
   wallpaper behind light windows made the whole screen glare. It's a wallpaper package like KDE's

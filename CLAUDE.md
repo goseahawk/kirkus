@@ -79,8 +79,10 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   a copy: everything under `overlay/installed/usr/share/kirkshell`, and the files elsewhere that
   `kirkshell/update.sh` writes. Never edit those in kirkus: change Kirkshell, then bring the version in
   with the Kirkshell workflow (or `update.sh`). The workflow also builds the parts for the day's Hyprland
-  (`usr/lib/kirkus/kirkshell`); never commit a build made anywhere else. The Weekly release takes
-  Kirkshell's newest version by itself when it passes the tests. DEVELOPMENT.md → "Kirkshell".
+  (`usr/lib/kirkus/kirkshell`); never commit a build made anywhere else. Main gets Kirkshell's newest
+  version by itself, every day and in the Weekly release, when it passes the tests. What Kirkshell's
+  installer does for an account happens at login (`kirk-session`; `kirk-session-theme` runs the installer's
+  own steps for the look). DEVELOPMENT.md → "Kirkshell".
 - **From KDE Plasma:** `apply-to-installed.sh` still moves computers from before Kirkshell over, in two
   updates. Keep that for good: computers that have been off for months still need it. Never remove Plasma
   from a computer that has the mark `/var/lib/kirk-plasma-removed`: someone put it there by hand.
@@ -123,6 +125,8 @@ The owner wants every custom window to look like KDE made it, to fit with Kirksh
 - How the desktop looks is Kirkshell's (its defaults are kirkus's: dark, a purple accent, Google Sans).
   kirkus brings the colour schemes, icons (Breeze with the bird as KDE's start icon) and wallpaper, all
   called kirkus, with kirkus Light as the twin. DEVELOPMENT.md → "Colours, icons and fonts".
+- Kirkshell's icons are Conflux, by MoshiurRahmanAdib (GPL-3.0). Each account downloads them from their
+  author's page: never put them in this repo, and name their author wherever they're mentioned.
 - The colour schemes, `/etc/xdg/kdeglobals` and Konsole's profile come from
   `branding/tools/make-color-schemes.py`.
 - The wallpaper is "Quiet": flat Ink with a large bird one shade lighter (flat Graphite `#2e2f34`,
@@ -150,13 +154,14 @@ There's no way to try kirkus on real hardware from here, so:
   and takes pictures of it; look at them. sway stands in for Hyprland there (no graphics card here), so
   moving windows, title bars and gestures aren't tested: say so. `tools/long-jump.sh` leaves such a
   chroot in its WORK folder. `KIRK_TEST_CONTAINER=yes kirkshell/ci.sh newest OUT` does everything the
-  Kirkshell workflow does, on a bare Arch chroot made for it.
+  Kirkshell workflow does, on a bare Arch chroot made for it. Both download the icons;
+  `KIRKSHELL_CONFLUX_REPO` and `KIRKSHELL_CONFLUX_COMMIT` can name a made-up set instead.
 - The desktop on real Hyprland, title bars included: QEMU as for boot changes below, with
   `-device virtio-vga` and 4 CPUs (software graphics; a minute or so from the login to the panel, and
   windows take 20 seconds). Where an app's window stays empty, start the app with
   `LP_NATIVE_VECTOR_WIDTH=128`: QEMU gets the wider vector instructions wrong. Not Hyprland itself, which
-  crashes with it. Blur and animations off in `~/.config/kirkshell/hyprland.lua` make it bearable, and a
-  touchpad can be made with uinput.
+  crashes with it. Turn blur and animations off in `~/.config/kirkshell/hyprland.lua` before an account's first
+  login: with them Hyprland crashes too, or crawls. A touchpad can be made with uinput.
 - Python windows: logic offscreen (`QT_QPA_PLATFORM=offscreen`, PyQt6 from pip), with `KIRK_TEST_*`
   variables pointing the window at a fake system and a fake GitHub; the real look in the desktop that
   `check.sh` opens. `kirk-update` and `kirk-auto-update` take `KIRK_TEST_ROOT` and `KIRK_TEST_BIN` the
@@ -170,7 +175,7 @@ There's no way to try kirkus on real hardware from here, so:
   `/dev/ttyS0` reports each boot (mask `serial-getty@ttyS0`, which takes the port over); the QEMU
   monitor's `screendump` and `sendkey` drive the menus. `kirk-grub-update` takes `KIRK_TEST_ROOT`.
 
-Not yet confirmed on real hardware: Kirkshell as kirkus ships it (`kirk-session`, the ready-made parts,
-moving over from Plasma), tap to click and the first-login touchpad question, "Physical clicks: Ignore",
-the update system (the Arch date, `kirk-update`, System Update, going back, catching up in steps), and the
-self-contained GRUB from `kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).
+Not yet confirmed on real hardware: Kirkshell as kirkus ships it (`kirk-session`, `kirk-session-theme`, the
+ready-made parts, moving over from Plasma), tap to click and the first-login touchpad question, "Physical
+clicks: Ignore", the update system (the Arch date, `kirk-update`, System Update, going back, catching up in
+steps), and the self-contained GRUB from `kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).

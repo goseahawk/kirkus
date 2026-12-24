@@ -22,11 +22,11 @@ the update does (see "If an update breaks something").
 
 ## How kirkus updates
 
-Each version of kirkus comes with its own set of system software: the Linux kernel, the desktop, Firefox,
-drivers and the rest (Arch Linux's packages as they were on one day). Your computer only gets new
-system software when a new version of kirkus comes out. A new version comes out every week, a week
-behind Arch Linux, so Arch's own users have tried it first. System Update shows which version you have
-and what's in the next one.
+Each version of kirkus comes with its own set of system software: the Linux kernel, Firefox, drivers and the
+rest (Arch Linux's packages as they were on one day). Its desktop, Kirkshell, updates along with it. Your
+computer only gets new system software when a new version of kirkus comes out. A new version comes out every
+week, a week behind Arch Linux, so Arch's own users have tried it first. System Update shows which version
+you have and what's in the next one.
 
 - kirkus waits until you're **plugged in** and **not on a metered connection** (like a phone
   hotspot), so it won't drain your battery or your data. If you're offline, it tries again later. If

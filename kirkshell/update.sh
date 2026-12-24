@@ -31,6 +31,13 @@ kirkshell.desktop org.kirkshell.admin.policy"
 KNOWN_SYSTEM="/usr/lib/systemd/system-sleep/kirkshell-keyboard-wake /usr/local/bin/kirkshell-session
 /usr/local/lib/kirkshell/kirkshell-admin /usr/share/polkit-1/actions/org.kirkshell.admin.policy
 /usr/share/wayland-sessions/kirkshell.desktop"
+# The same for the functions its installer sets an account up with ("configure" in install.sh; kirk-session
+# does what an account in kirkus needs of them). New ones in "theme", the account's look, come along by
+# themselves: kirk-session-theme runs it as it is.
+KNOWN_STEPS="check_config die finished in_kirkshell info step system_file theme titlebars tray"
+# And for the fonts it downloads (get_font, get_clock_font): kirkus has them for every account, in
+# /usr/share/fonts/kirkus.
+KNOWN_FONTS="DMSans[opsz,wght].ttf GoogleSans[GRAD,opsz,wght].ttf GoogleSans-Italic[GRAD,opsz,wght].ttf"
 
 # ------------------------------------------------------------------------------------- the download
 SRC=${KIRKSHELL_SOURCE:-}      # where to leave the download, for the workflow's tests
@@ -57,6 +64,19 @@ new=$(comm -13 <(sorted "$KNOWN_SYSTEM") \
 new=$(grep -rl 'local/share/kirkshell' "$SRC"/{bin,hypr,quickshell,share} \
   | grep -v -e '/share/kirkshell-session$' -e '/hypr/kirkshell/session.lua$' || true)
 [[ -z $new ]] || fail "these expect Kirkshell in the home folder: $(echo $new)"
+functions=$(sed -n 's/^\([a-z0-9_]*\)() {.*/\1/p' "$SRC/install.sh" | sort -u)
+new=$(comm -13 <(sorted "$KNOWN_STEPS") <(sed -n '/^configure() {/,/^}/p' "$SRC/install.sh" | sed '1d; s/#.*//' \
+  | tr -cs 'a-z0-9_' '\n' | sort -u | comm -12 - <(echo "$functions")))
+[[ -z $new ]] || fail "Kirkshell's installer has a new step for accounts: $(echo $new). See KNOWN_STEPS in this script."
+new=$(comm -13 <(sorted "$KNOWN_FONTS") <(sed -n '/^get_font() {/,/^}/p; /^get_clock_font() {/,/^}/p' "$SRC/install.sh" \
+  | grep -o "'[^' ]*\.[to]tf'" | tr -d "'" | sort -u))
+[[ -z $new ]] || fail "Kirkshell uses a font kirkus doesn't have: $new. See KNOWN_FONTS in this script."
+# kirk-session-theme runs the installer's steps, with some of its functions replaced
+for f in main theme $(sed -n 's/^\([a-z0-9_]*\)() {.*/\1/p' "$TREE/usr/local/bin/kirk-session-theme"); do
+  grep -qx "$f" <<<"$functions" || fail "Kirkshell's installer has no function $f any more. kirk-session-theme needs a look."
+done
+[[ $(tail -n 1 "$SRC/install.sh") == 'main "$@"; exit $?' ]] \
+  || fail "the last line of Kirkshell's install.sh isn't the one that starts it any more. See installer-steps.sh in this script."
 
 # list NAME: the packages in an array of Kirkshell's installer, one per line ("hyprland>=0.57")
 list() {
@@ -81,6 +101,10 @@ mkdir -p "$SHARE" "$TREE/usr/lib/systemd/user"
 cp -r "$SRC"/{bin,hypr,plugins,quickshell,share,tray} "$SHARE/"
 rm -f "$SHARE"/share/{kirkshell-session,kirkshell.desktop}      # kirkus has its own (kirk-session)
 install -m755 "$HERE/install.sh" "$SHARE/install.sh"            # what "kirkshell update" runs here
+{
+  echo "# Kirkshell's own installer, without its last line, which starts it: kirk-session-theme uses its steps."
+  sed '1d; $d' "$SRC/install.sh"
+} > "$SHARE/installer-steps.sh"
 
 here='s|%h/\.local/share/kirkshell|/usr/share/kirkshell|g'
 for unit in "$SRC"/systemd/*; do

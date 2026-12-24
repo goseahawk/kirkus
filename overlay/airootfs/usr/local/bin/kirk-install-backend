@@ -369,6 +369,9 @@ id -u "$KIRK_USER" >/dev/null 2>&1 || useradd -m -G wheel -s /bin/bash "$KIRK_US
 /usr/local/bin/kirk-install-fonts
 /usr/local/bin/kirk-login-theme kirkus
 /usr/local/bin/kirk-keyboard-default
+# Kirkshell's look, so the first login has all of it. Its icons are a small download; if that doesn't work
+# now, the first login does it. (/dev/null: the rest of these lines come in on standard input.)
+timeout 180 runuser -l "$KIRK_USER" -c '/usr/local/bin/kirk-session --prepare' < /dev/null || true
 # Flathub, so Discover can install and update Flatpak apps (skipped quietly if offline)
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
 for d in hicolor kirkus kirkus-light; do

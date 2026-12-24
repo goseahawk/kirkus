@@ -195,3 +195,6 @@ together.
 The code is under the MIT License (see `LICENSE`). The kirkus logo and the files in `branding/` are
 **not** covered by it; they may not be reused without permission. Arch Linux is a trademark of its
 respective owners.
+
+The icons on the desktop are [Conflux](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme) by
+MoshiurRahmanAdib (GPL-3.0). They aren't part of kirkus: your computer downloads them from there.

@@ -1,16 +1,17 @@
 #!/bin/bash
 # Checks that the Kirkshell installed here works with the Arch packages installed here:
 #   - Hyprland accepts its configuration;
-#   - the desktop opens the way an account gets it from the login screen (kirk-session), shows Dolphin and
-#     Konsole, the launcher, every page of Kirkshell Settings, the lock and the log out screen, and nothing
-#     in it failed to load.
+#   - the desktop opens the way an account gets it from the login screen (kirk-session, then
+#     kirk-session-theme), shows Dolphin and Konsole, the launcher, every page of Kirkshell Settings, the
+#     lock and the log out screen, and nothing in it failed to load.
 # Hyprland itself needs a graphics card, which test machines don't have. sway and mock-hyprland.py stand in
 # for it, so what Hyprland does (moving windows, title bars, gestures) isn't covered.
 #
 #     kirkshell/check.sh ACCOUNT [PICTURES]
 #
 # Run as root on a throwaway Arch Linux that has kirkus's files, the packages in kirkshell/packages and sway
-# (ci.sh makes one). ACCOUNT is an account to try it in; PICTURES is a folder for screenshots.
+# (ci.sh makes one). ACCOUNT is an account to try it in; PICTURES is a folder for screenshots. Without the
+# internet, KIRKSHELL_CONFLUX_REPO and KIRKSHELL_CONFLUX_COMMIT can name a stand-in for the icons it downloads.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 account=${1:?the account to try it in}
@@ -25,10 +26,12 @@ chmod 700 "$t/run"
 cp "$here/mock-hyprland.py" "$t/"
 cp /usr/bin/sway "$t/bin/"            # (a copy, without the special rights that a container refuses it)
 
+icons=()
+for v in "${!KIRKSHELL_CONFLUX_@}"; do icons+=("$v=${!v}"); done
 as_account() {
   setpriv --reuid "$uid" --regid "$gid" --init-groups env -i HOME="$(getent passwd "$account" | cut -d: -f6)" \
     USER="$account" LOGNAME="$account" SHELL=/bin/bash LANG=C.UTF-8 XDG_RUNTIME_DIR="$t/run" \
-    PATH="$t/bin:/usr/local/sbin:/usr/local/bin:/usr/bin" "$@"
+    PATH="$t/bin:/usr/local/sbin:/usr/local/bin:/usr/bin" "${icons[@]}" "$@"
 }
 stop_all() {      # everything this started has its runtime folder in the environment
   local p
@@ -79,7 +82,20 @@ dbus-update-activation-environment --all      # as kirkshell-session-start does
 python3 $t/mock-hyprland.py > $t/mock.log 2>&1 &
 until grep -qs ready $t/mock.log; do sleep 0.1; done
 mv $t/environment.new $t/environment
-exec $panel > $t/shell.log 2>&1
+while :; do
+  $panel >> $t/shell.log 2>&1 &
+  echo \$! > $t/run/panel
+  wait \$!
+  [[ -e $t/run/restart-panel ]] || break
+  rm $t/run/restart-panel
+done
+EOF
+# There's no systemd here either, only this: what kirk-session-theme asks it for
+cat > "$t/bin/systemctl" <<EOF
+#!/bin/bash
+if [[ \$* != "--user try-restart kirkshell-shell.service" ]]; then exec /usr/bin/systemctl "\$@"; fi
+touch $t/run/restart-panel
+kill "\$(cat $t/run/panel)"
 EOF
 chmod 755 "$t"/bin/*
 chown -R "$uid:$gid" "$t"
@@ -101,6 +117,26 @@ picture() {
   [[ -n $pictures ]] || return 0
   in_session grim "$t/run/picture.png" && install -Dm644 "$t/run/picture.png" "$pictures/$1.png" || echo "(no picture of $1)"
 }
+
+# What starts with the desktop (/etc/xdg/autostart): the rest of what Kirkshell's installer does for an account
+version=$(sed -n 's/^commit=//p' "$kirkshell/version")
+for _ in 1 2; do
+  in_session /usr/local/bin/kirk-session-theme > "$t/theme.log" 2>&1 || true
+  has=$(in_session cat .local/state/kirkshell/kirkus-theme 2>/dev/null || true)
+  if [[ $has == "$version" ]]; then break; fi
+done
+if [[ $has == "$version" ]]; then
+  echo "The account has Kirkshell's look (icons: $(in_session kreadconfig6 --file kdeglobals --group Icons --key Theme))."
+elif in_session "$kirkshell/bin/kirkshell-icons" get > /dev/null 2>&1; then
+  cat "$t/theme.log" >&2; fail "kirk-session-theme didn't finish"
+else
+  echo "WARNING: Kirkshell's icons couldn't be downloaded, so the account keeps kirkus's."
+fi
+for _ in $(seq 60); do      # (the panel starts again if the icons changed)
+  if in_session qs ipc -p "$kirkshell/quickshell" call lock isLocked > /dev/null 2>&1; then break; fi
+  sleep 0.5
+done
+sleep 3
 
 in_session setsid konsole > "$t/konsole.log" 2>&1 &
 in_session setsid dolphin > "$t/dolphin.log" 2>&1 &
