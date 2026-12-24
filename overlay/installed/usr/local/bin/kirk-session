@@ -83,6 +83,18 @@ konsole_colors() {
   fi
 }
 
+# installer_step NAME: something Kirkshell's installer changes in an account's settings, done by the installer's
+# own function, now that no app is open. (Not every version of Kirkshell has it.)
+installer_step() (
+  steps=$OURS/installer-steps.sh      # (kirkshell/update.sh in the project makes it)
+  [[ -e $steps ]] || exit 0
+  # shellcheck source=/dev/null
+  source "$steps"
+  # shellcheck disable=SC2034  # (the installer's names for these; STATE is the same there)
+  CONFIG_HOME=$CONFIG DATA_HOME=$DATA
+  if declare -F "$1" >/dev/null; then "$1"; fi
+)
+
 # Window title bars and older apps' tray icons need small programs made for exactly this version of
 # Hyprland and Kirkshell. kirkus brings them ready made. Kirkshell itself checks that they fit, and makes
 # its own if not (after a minute or two, and for the first time only with internet).
@@ -109,6 +121,7 @@ if own_copy_wins; then
 fi
 leave_own_copy
 start_colors
+installer_step forget_maximized      # (goes by the parts below: without them, Kirkshell is new to this account)
 ready_made_parts
 mkdir -p "$DATA/icons"      # for kirk-session-theme: apps only look there if it's there when they start
 # A file for your own settings, kept through updates

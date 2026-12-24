@@ -22,19 +22,21 @@ TREE=$(cd "$HERE/../overlay/installed" && pwd)
 SHARE=$TREE/usr/share/kirkshell
 fail() { echo "kirkshell/update.sh: $*" >&2; exit 1; }
 
-# What Kirkshell's share folder has, and what its installer puts outside the home folder. Something new
-# there may be a new step of the installer, which kirkus has to do its own way: look at install.sh, add
-# the step below if it needs one, then add the name here.
+# What Kirkshell's installer takes from its share folder, and what it puts outside the home folder. Something
+# new there may be a new step of the installer, which kirkus has to do its own way: look at install.sh, add
+# the step below if it needs one, then add the name here. (What Kirkshell only reads from its own folder comes
+# along by itself.)
 KNOWN_SHARE="hyprland-portals.conf hyprland-user.lua kirkshell-admin kirkshell-applications.menu
 kirkshell-colors.qml kirkshell-keyboard-wake kirkshell-session kirkshell-settings.desktop
 kirkshell.desktop org.kirkshell.admin.policy"
 KNOWN_SYSTEM="/usr/lib/systemd/system-sleep/kirkshell-keyboard-wake /usr/local/bin/kirkshell-session
 /usr/local/lib/kirkshell/kirkshell-admin /usr/share/polkit-1/actions/org.kirkshell.admin.policy
 /usr/share/wayland-sessions/kirkshell.desktop"
-# The same for the functions its installer sets an account up with ("configure" in install.sh; kirk-session
-# does what an account in kirkus needs of them). New ones in "theme", the account's look, come along by
-# themselves: kirk-session-theme runs it as it is.
-KNOWN_STEPS="check_config die finished in_kirkshell info step system_file theme titlebars tray"
+# The same for the functions its installer sets an account up with ("configure" in install.sh). kirk-session
+# does what an account in kirkus needs of them: a new one that belongs before the desktop starts can go in its
+# line with installer_step. New ones in "theme", the account's look, come along by themselves:
+# kirk-session-theme runs it as it is.
+KNOWN_STEPS="check_config die finished forget_maximized in_kirkshell info step system_file theme titlebars tray"
 # And for the fonts it downloads (get_font, get_clock_font): kirkus has them for every account, in
 # /usr/share/fonts/kirkus.
 KNOWN_FONTS="DMSans[opsz,wght].ttf GoogleSans[GRAD,opsz,wght].ttf GoogleSans-Italic[GRAD,opsz,wght].ttf"
@@ -56,8 +58,10 @@ for f in bin/kirkshell bin/kirkshell-start bin/kirkshell-titlebars bin/kirkshell
   [[ -f $SRC/$f ]] || fail "Kirkshell has no $f any more. This script and kirk-session need a look."
 done
 sorted() { tr -s ' \n' '\n' <<<"$*" | sed '/^$/d' | sort; }
-new=$(comm -13 <(sorted "$KNOWN_SHARE") <(cd "$SRC/share" && find . -type f | sed 's|^\./||' | sort))
-[[ -z $new ]] || fail "new in Kirkshell's share folder: $(echo $new). See KNOWN_SHARE in this script."
+used=$(grep -oE '\$\{?DEST\}?"?/share/[^ "'"'"';)]*' "$SRC/install.sh" | sed 's|.*/share/||' | sort -u)
+[[ $used == *hyprland-user.lua* ]] || fail "couldn't read what Kirkshell's installer takes from its share folder"
+new=$(comm -13 <(sorted "$KNOWN_SHARE") <(echo "$used"))
+[[ -z $new ]] || fail "Kirkshell's installer uses something new from its share folder: $(echo $new). See KNOWN_SHARE in this script."
 new=$(comm -13 <(sorted "$KNOWN_SYSTEM") \
   <(sed -n 's/^ *system_file "[^"]*" \([^ ]*\) .*/\1/p' "$SRC/install.sh" | sort -u))
 [[ -z $new ]] || fail "Kirkshell's installer adds something new to the system: $(echo $new). See KNOWN_SYSTEM in this script."
@@ -102,7 +106,7 @@ cp -r "$SRC"/{bin,hypr,plugins,quickshell,share,tray} "$SHARE/"
 rm -f "$SHARE"/share/{kirkshell-session,kirkshell.desktop}      # kirkus has its own (kirk-session)
 install -m755 "$HERE/install.sh" "$SHARE/install.sh"            # what "kirkshell update" runs here
 {
-  echo "# Kirkshell's own installer, without its last line, which starts it: kirk-session-theme uses its steps."
+  echo "# Kirkshell's own installer, without its last line, which starts it: kirk-session and kirk-session-theme use its steps."
   sed '1d; $d' "$SRC/install.sh"
 } > "$SHARE/installer-steps.sh"
 

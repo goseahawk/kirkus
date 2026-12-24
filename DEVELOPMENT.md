@@ -454,9 +454,10 @@ account finds them: itself in `/usr/share/kirkshell`, its services in `/usr/lib/
 administrator helper, app menu, portal settings and menu entry in the system's own folders. (Kirkshell's own
 installer sets it up in one account's home folder.) Beside them it notes the version, the packages Kirkshell
 needs (`packages`) and those it only uses (`packages-kept`), for the installer and the updates, and the steps
-of Kirkshell's own installer (`installer-steps.sh`), for `kirk-session-theme`. Don't edit those files in
-kirkus: change Kirkshell, then bring it in. When Kirkshell has something the script doesn't know (a file for
-the system, a font, something else its installer does for an account), it stops and says where to look.
+of Kirkshell's own installer (`installer-steps.sh`), for `kirk-session` and `kirk-session-theme`. Don't edit
+those files in kirkus: change Kirkshell, then bring it in. When Kirkshell's installer does something the script
+doesn't know (a file for the system, a font, a new step for an account), it stops and says where to look. What
+Kirkshell only uses from its own folder comes along by itself.
 
 **The Kirkshell workflow** (`.github/workflows/kirkshell.yml`) does that on GitHub, in an Arch container
 brought to `arch-date` (`kirkshell/ci.sh`). It takes the newest version from Kirkshell's default branch, runs
@@ -485,8 +486,9 @@ don't fit, in Arch mode say, Kirkshell builds its own as usual. Only commit the 
 **Logging in.** The login screen's **Kirkshell** entry is in `/usr/local/share/wayland-sessions`, which SDDM
 reads before `/usr/share` (Hyprland's own entries are hidden there). It starts `kirk-session`, which does
 what Kirkshell's installer would do for an account (its starting colours, a file for your own Hyprland
-settings), hands over the ready-made parts, and starts `kirkshell-start`. The output is in
-`~/.local/share/sddm/wayland-session.log`.
+settings), hands over the ready-made parts, and starts `kirkshell-start`. Where the installer changes settings
+an account already has, it runs the installer's own function (`installer_step`), before any app is open. The
+output is in `~/.local/share/sddm/wayland-session.log`.
 
 What needs the internet or a while comes with the desktop, once for each version of Kirkshell:
 `kirk-session-theme` (`/etc/xdg/autostart`) runs the installer's own steps for the look, so what Kirkshell adds

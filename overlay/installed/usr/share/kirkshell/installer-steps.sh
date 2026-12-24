@@ -1,4 +1,4 @@
-# Kirkshell's own installer, without its last line, which starts it: kirk-session-theme uses its steps.
+# Kirkshell's own installer, without its last line, which starts it: kirk-session and kirk-session-theme use its steps.
 # Kirkshell: a desktop built on Hyprland and Quickshell, in the Kirkus style,
 # using the KDE apps you already have.
 #
