@@ -465,12 +465,13 @@ Konsole, the launcher, every page of Kirkshell Settings, the lock and the log ou
 graphics card, so sway and `mock-hyprland.py` stand in for it. The pictures are kept with the run; have a
 look at them. If everything passes, it commits that version to main.
 
-- If the newest version doesn't pass, kirkus keeps the one it has, and an issue says why. If that one
-  doesn't pass either, the run fails and the weekly release waits. That's to be expected now and then: a
-  new Hyprland can need a change in Kirkshell.
-- It runs in every weekly release, with the new Arch date; when `arch-date` or `kirkshell/` change on main,
-  with the version kirkus has; and by hand (Actions → Kirkshell → Run workflow), to have a new Kirkshell
-  in kirkus sooner. Publishing a release is a step of its own.
+- If the newest version doesn't pass, kirkus keeps the one it has, and an issue says why (it's closed when a
+  later one passes). If the one kirkus has doesn't pass either, the run fails and the weekly release waits.
+  That's to be expected now and then: a new Hyprland can need a change in Kirkshell.
+- It runs every day if there's a newer Kirkshell than the one in main, so a release published by hand, and
+  `kirk-update --main`, are at most a day behind; in every weekly release, with the new Arch date; when
+  `arch-date` or `kirkshell/` change on main, with the version kirkus has; and by hand (Actions → Kirkshell
+  → Run workflow), to have a new Kirkshell in main right away. Publishing a release is a step of its own.
 - What Hyprland does itself (moving windows, title bars, gestures) isn't covered. Try that on a real
   computer, or, slowly, on an installed disk image in QEMU (`-device virtio-vga`; software graphics are
   enough for Hyprland).
