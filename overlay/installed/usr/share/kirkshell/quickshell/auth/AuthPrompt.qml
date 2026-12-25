@@ -145,11 +145,12 @@ Scope {
                     Layout.fillWidth: true
                     spacing: 14
 
-                    KIcon {
+                    EntryIcon {
                         Layout.alignment: Qt.AlignTop
-                        implicitSize: 48
-                        name: box.flow && box.flow.iconName ? box.flow.iconName : "dialog-password"
-                        fallback: "dialog-password"
+                        name: box.flow && box.flow.iconName ? box.flow.iconName : ""
+                        appIcon: true
+                        instead: "lock"
+                        size: 48
                     }
 
                     ColumnLayout {
@@ -179,7 +180,7 @@ Scope {
                     options: box.flow ? box.flow.identities.map((i, n) => ({
                         text: root.who(i) + (i.isGroup ? " (group)" : i.string !== root.who(i) ? " (" + i.string + ")" : ""),
                         value: n,
-                        icon: i.isGroup ? "system-users" : "user-identity"
+                        icon: i.isGroup ? "users" : "user"
                     })) : []
                     value: box.flow ? box.flow.identities.indexOf(box.flow.selectedIdentity) : 0
                     onActivated: v => {

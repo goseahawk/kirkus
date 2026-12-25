@@ -43,7 +43,7 @@ PanelPopup {
 
             TextButton {
                 visible: Clipboard.entries.length > 0
-                text: "Clear all"
+                text: "Clear All"
                 onClicked: Clipboard.clear()
             }
         }
@@ -110,10 +110,10 @@ PanelPopup {
                     anchors.rightMargin: 8
                     spacing: 8
 
-                    KIcon {
+                    LineIcon {
                         visible: row.modelData.image
-                        name: "image-x-generic"
-                        implicitSize: 16
+                        name: "image"
+                        size: 16
                     }
                     KText {
                         text: row.modelData.image ? "Image" : row.modelData.text.replace(/\s+/g, " ").trim()
@@ -122,8 +122,8 @@ PanelPopup {
                     RoundButton {
                         visible: row.selected
                         size: 26
-                        iconSize: 12
-                        icon: "window-close"
+                        iconSize: 16
+                        icon: "x"
                         tooltip: "Remove"
                         onClicked: Clipboard.remove(row.modelData)
                     }

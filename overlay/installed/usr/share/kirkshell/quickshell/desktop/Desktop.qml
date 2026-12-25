@@ -16,6 +16,8 @@ Item {
     id: root
 
     required property var screen
+    // Whether the picture behind it is a bright one
+    property bool bright: false
     readonly property bool showIcons: Settings.desktopIcons && DesktopFiles.screen === screen
     readonly property bool singleClick: Theme.value("KDE", "SingleClick", "false") === "true"
 
@@ -461,25 +463,25 @@ Item {
             if (list.length === 0) return [];
             const one = list.length === 1 ? list[0] : null;
             const paths = list.map(it => it.path);
-            const entries = [{ text: "Open", icon: "document-open", run: () => root.openItems(list) }];
+            const entries = [{ text: "Open", icon: "external-link", run: () => root.openItems(list) }];
             const mime = list[0].mime;
             if (list.every(it => it.mime === mime)) {
                 const apps = DesktopFiles.appsFor(mime).slice(0, 12);
                 if (apps.length > 0) {
                     entries.push({
                         text: "Open With",
-                        icon: "document-open",
+                        icon: "app-window",
                         submenu: apps.map(e => ({ text: e.name, icon: e.icon, appIcon: true, run: () => DesktopFiles.openWith(e, paths) }))
                     });
                 }
             }
             entries.push({ separator: true });
-            entries.push({ text: "Copy", icon: "edit-copy", run: () => DesktopFiles.copy(paths) });
-            if (one) entries.push({ text: "Rename…", icon: "edit-rename", run: () => root.renameItem(one) });
-            entries.push({ text: "Move to Trash", icon: "user-trash", run: () => DesktopFiles.trash(paths) });
+            entries.push({ text: "Copy", icon: "copy", run: () => DesktopFiles.copy(paths) });
+            if (one) entries.push({ text: "Rename…", icon: "pencil", run: () => root.renameItem(one) });
+            entries.push({ text: "Move to Trash", icon: "trash-2", run: () => DesktopFiles.trash(paths) });
             if (one) {
                 entries.push({ separator: true });
-                entries.push({ text: "Properties", icon: "document-properties", run: () => DesktopFiles.properties(one.path) });
+                entries.push({ text: "Properties", icon: "info", run: () => DesktopFiles.properties(one.path) });
             }
             return entries;
         }, x, y);
@@ -491,16 +493,16 @@ Item {
         menu.open(() => {
             const entries = [];
             if (root.showIcons) {
-                entries.push({ text: "New Folder…", icon: "folder-new", run: () => root.newFolder(cell) });
-                entries.push({ text: "New Text File…", icon: "document-new", run: () => root.newTextFile(cell) });
-                entries.push({ text: "Paste", icon: "edit-paste", enabled: DesktopFiles.canPaste, run: () => root.paste(cell) });
+                entries.push({ text: "New Folder…", icon: "folder-plus", run: () => root.newFolder(cell) });
+                entries.push({ text: "New Text File…", icon: "file-plus", run: () => root.newTextFile(cell) });
+                entries.push({ text: "Paste", icon: "clipboard-paste", enabled: DesktopFiles.canPaste, run: () => root.paste(cell) });
                 entries.push({ separator: true });
-                entries.push({ text: "Sort Icons by Name", icon: "view-sort-ascending", run: () => root.sortByName() });
+                entries.push({ text: "Sort Icons by Name", icon: "arrow-down-a-z", run: () => root.sortByName() });
                 entries.push({ text: "Open Desktop Folder", icon: "folder-open", run: () => DesktopFiles.openFolder() });
                 entries.push({ separator: true });
             }
             entries.push({ text: "Display Settings…", icon: "monitor", run: () => Ui.openSettings("displays") });
-            entries.push({ text: "Desktop and Wallpaper…", icon: "viewimage", run: () => Ui.openSettings("desktop") });
+            entries.push({ text: "Desktop and Wallpaper…", icon: "wallpaper", run: () => Ui.openSettings("desktop") });
             return entries;
         }, x, y);
     }
@@ -528,18 +530,18 @@ Item {
         const allowed = can || (Qt.CopyAction | Qt.MoveAction | Qt.LinkAction);
         menu.open(() => {
             const entries = [
-                { text: "Move Here", icon: "go-jump", enabled: local && (allowed & Qt.MoveAction) !== 0, run: () => go("move") },
-                { text: "Copy Here", icon: "edit-copy", enabled: (allowed & Qt.CopyAction) !== 0, run: () => go("copy") },
-                { text: "Link Here", icon: "edit-link", enabled: local && (allowed & Qt.LinkAction) !== 0, run: () => go("link") }
+                { text: "Move Here", icon: "folder-input", enabled: local && (allowed & Qt.MoveAction) !== 0, run: () => go("move") },
+                { text: "Copy Here", icon: "copy", enabled: (allowed & Qt.CopyAction) !== 0, run: () => go("copy") },
+                { text: "Link Here", icon: "link", enabled: local && (allowed & Qt.LinkAction) !== 0, run: () => go("link") }
             ];
             // a picture dropped on the desktop can be the wallpaper
             const path = urls.length === 1 ? DesktopFiles.pathOf(urls[0]) : "";
             if (dest === DesktopFiles.dir && path !== "" && DesktopFiles.mimeOf(DesktopFiles.baseName(path), false).startsWith("image/")) {
                 entries.push({ separator: true });
-                entries.push({ text: "Set as Wallpaper", icon: "viewimage", run: () => Settings.wallpaper = path });
+                entries.push({ text: "Set as Wallpaper", icon: "wallpaper", run: () => Settings.wallpaper = path });
             }
             entries.push({ separator: true });
-            entries.push({ text: "Cancel", icon: "dialog-cancel", run: () => {} });
+            entries.push({ text: "Cancel", icon: "x", run: () => {} });
             return entries;
         }, x, y);
     }

@@ -5,7 +5,7 @@ import qs.services
 
 // Light or dark mode, the accent color, fonts, icons and the
 // mouse pointer. Saved where KDE keeps them, so apps use them too
-// (services/Appearance.qml).
+// (services/Appearance.qml). And the login screen (services/LoginScreen.qml).
 SettingsPage {
     id: page
 
@@ -15,6 +15,8 @@ SettingsPage {
     onShown: {
         Appearance.load();
         IconTheme.problem = "";
+        LoginScreen.load();
+        LoginScreen.error = "";
     }
 
     // Accent colors to pick from: the default first
@@ -165,7 +167,9 @@ SettingsPage {
 
         SettingRow {
             title: "Accent color"
-            note: "For selected items, focus, switches" + (IconTheme.used ? ", folders" : "") + " and the lock screen."
+            note: "For selected items, focus, switches" + (IconTheme.used ? ", folders" : "")
+                  + (LoginScreen.used ? " and the lock and login screens." : " and the lock screen.")
+                  + " Some apps change only when they open again."
             below: true
 
             Flow {
@@ -285,7 +289,8 @@ SettingsPage {
                 title: "Icons"
                 note: IconTheme.getting ? "Getting the Conflux icons…"
                     : IconTheme.problem !== "" ? IconTheme.problem
-                    : IconTheme.used ? "Conflux, by MoshiurRahmanAdib." : ""
+                    : (IconTheme.used ? "Conflux, by MoshiurRahmanAdib, for apps, files and folders. " : "For apps, files and folders. ")
+                      + "Kirkshell's buttons and menus have Lucide's line icons."
                 noteColor: IconTheme.problem !== "" ? Theme.negative : Theme.textMuted
                 popupLayer: page.popupLayer
                 value: Appearance.iconTheme
@@ -321,6 +326,36 @@ SettingsPage {
                     value: Appearance.cursorSize
                     options: page.sizes([24, 30, 36, 48, 60, 72], Appearance.cursorSize)
                     onActivated: v => Appearance.setCursor(Appearance.cursorTheme, v)
+                }
+            }
+        }
+    }
+
+    // ---- Login screen (Kirkshell's is for SDDM)
+    Section {
+        visible: LoginScreen.sddm
+        title: "Login screen"
+
+        Card {
+            SwitchRow {
+                enabled: LoginScreen.installed && !LoginScreen.busy
+                title: "Match the lock screen"
+                note: LoginScreen.error !== "" ? LoginScreen.error
+                    : !LoginScreen.installed ? "To get this, run kirkshell update in Konsole."
+                    : "Your wallpaper, accent color and clock before you log in, too. For everyone who uses this computer."
+                noteColor: LoginScreen.error !== "" ? Theme.negative : Theme.textMuted
+                checked: LoginScreen.used
+                onToggled: c => LoginScreen.set(c)
+            }
+
+            SettingRow {
+                visible: LoginScreen.installed
+                title: "See how it looks"
+                note: "It fills the screen until you press Esc."
+
+                KButton {
+                    text: "Preview"
+                    onClicked: LoginScreen.preview()
                 }
             }
         }

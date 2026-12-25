@@ -86,12 +86,11 @@ PanelPopup {
                     x: 6
                     spacing: 10
 
-                    KIcon {
+                    LineIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: Power.hasBattery ? Power.icon : "user-identity"
-                        line: true
-                        fallback: Power.hasBattery ? "battery-good" : "user"
-                        implicitSize: 22
+                        name: Power.hasBattery ? Power.icon : "user"
+                        size: 22
+                        color: Power.low ? Theme.negative : Theme.text
                     }
 
                     Column {
@@ -124,21 +123,21 @@ PanelPopup {
             RoundButton {
                 size: 38
                 iconSize: 18
-                icon: "configure"
+                icon: "settings"
                 tooltip: "Kirkshell Settings"
                 onClicked: { Ui.close(); Ui.openSettings(); }
             }
             RoundButton {
                 size: 38
                 iconSize: 18
-                icon: "system-lock-screen"
+                icon: "lock"
                 tooltip: "Lock"
                 onClicked: { Ui.close(); Session.lock(); }
             }
             RoundButton {
                 size: 38
                 iconSize: 18
-                icon: "system-shutdown"
+                icon: "power"
                 tooltip: "Sleep, restart, shut down or log out"
                 onClicked: { Ui.close(); Session.showLogout("logout"); }
             }
@@ -169,7 +168,7 @@ PanelPopup {
 
             Tile {
                 visible: root.adapter !== null
-                icon: root.connected.length > 0 ? "network-bluetooth-activated" : "network-bluetooth"
+                icon: "bluetooth"
                 title: "Bluetooth"
                 subtitle: !root.adapter || !root.adapter.enabled ? "Off"
                         : root.connected.length === 1 ? (root.connected[0].name || root.connected[0].deviceName)
@@ -181,7 +180,7 @@ PanelPopup {
             }
 
             Tile {
-                icon: "notifications-disabled"
+                icon: "bell-off"
                 title: "Do Not Disturb"
                 subtitle: Notifs.dnd ? "On" : "Off"
                 on: Notifs.dnd
@@ -232,8 +231,7 @@ PanelPopup {
 
             ListRow {
                 Layout.fillWidth: true
-                icon: "audio-card"
-                fallbackIcon: "audio-speakers"
+                icon: "speaker"
                 text: Audio.nameOf(Audio.sink)
                 onClicked: root.openDetail("volume")
             }
@@ -245,13 +243,11 @@ PanelPopup {
             visible: Brightness.available
             spacing: 8
 
-            KIcon {
+            LineIcon {
                 Layout.leftMargin: 7
                 Layout.rightMargin: 7
-                name: "video-display-brightness"
-                line: true
-                fallback: "display-brightness"
-                implicitSize: 18
+                name: "sun"
+                size: 18
             }
 
             KSlider {
@@ -272,7 +268,6 @@ PanelPopup {
         ListRow {
             Layout.fillWidth: true
             icon: "monitor"
-            fallbackIcon: "preferences-desktop-display"
             text: root.screensText
             onClicked: { Ui.close(); Ui.openSettings("displays"); }
         }
@@ -305,7 +300,7 @@ PanelPopup {
             Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
         }
 
-        TintIcon {
+        LineIcon {
             id: tileIcon
             x: 14
             anchors.verticalCenter: parent.verticalCenter
@@ -362,9 +357,9 @@ PanelPopup {
             width: tile.detail ? 34 : 0
             height: parent.height
 
-            TintIcon {
+            LineIcon {
                 anchors.centerIn: parent
-                name: "go-next"
+                name: "chevron-right"
                 size: 16
                 color: tile.ink
             }
@@ -383,7 +378,6 @@ PanelPopup {
         id: lr
 
         property string icon: ""
-        property string fallbackIcon: ""
         property string text: ""
         signal clicked
 
@@ -395,14 +389,12 @@ PanelPopup {
             pressed: lrMouse.pressed
         }
 
-        KIcon {
+        LineIcon {
             id: lrIcon
             x: 7
             anchors.verticalCenter: parent.verticalCenter
             name: lr.icon
-            line: true
-            fallback: lr.fallbackIcon
-            implicitSize: 18
+            size: 18
         }
 
         KText {
@@ -414,14 +406,13 @@ PanelPopup {
             text: lr.text
         }
 
-        KIcon {
+        LineIcon {
             id: lrArrow
             anchors.right: parent.right
             anchors.rightMargin: 9
             anchors.verticalCenter: parent.verticalCenter
-            name: "go-next"
-            line: true
-            implicitSize: 16
+            name: "chevron-right"
+            size: 16
         }
 
         MouseArea {

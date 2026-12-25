@@ -6,14 +6,24 @@ import qs.common
 import qs.desktop
 import qs.services
 
-// The desktop background. Uses, in order: the picture set in Kirkshell's
-// settings, the wallpaper you chose in Plasma, or the Kirkus wallpaper.
-// The desktop's icons and menu are drawn on it.
+// The desktop background: the picture set in Kirkshell's settings, or the
+// default one (bin/kirkshell-wallpaper finds it). The desktop's icons and
+// menu are drawn on it.
 PanelWindow {
     id: root
 
     required property var modelData
     property string file: ""
+    // Whether it is a bright picture, on the whole: names of files on it are
+    // dark then, not white
+    readonly property bool bright: {
+        const c = average.colors[0];
+        return c ? 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.55 : !Theme.dark;
+    }
+
+    // The screen's size in its own pixels
+    readonly property size pixels: Qt.size(Math.round((screen ? screen.width : 1920) * devicePixelRatio),
+                                           Math.round((screen ? screen.height : 1080) * devicePixelRatio))
 
     screen: modelData
     color: Theme.view
@@ -36,57 +46,50 @@ PanelWindow {
         resolver.running = true;
     }
 
-    Component.onCompleted: resolve()
-    // (the window overview shows it too)
-    onFileChanged: if (screen) Overview.setWallpaper(screen.name, file)
+    // (once for what changes together)
+    Component.onCompleted: Qt.callLater(resolve)
+    onPixelsChanged: Qt.callLater(resolve)
 
     Connections {
         target: Settings
-        function onWallpaperChanged() { root.resolve(); }
+        function onWallpaperChanged() { Qt.callLater(root.resolve); }
     }
 
     Connections {
         target: Theme
-        function onDarkChanged() { root.resolve(); }
+        function onDarkChanged() { Qt.callLater(root.resolve); }
     }
 
-    // Find the picture: a file, or the best image in a wallpaper package
     Process {
         id: resolver
-        environment: ({
-            KS_WALLPAPER: Settings.wallpaper,
-            KS_DARK: Theme.dark ? "1" : "0",
-            KS_WIDTH: String(root.screen ? root.screen.width : 1920)
-        })
-        command: ["sh", "-c", `
-            cfg="\${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
-            data="\${XDG_DATA_HOME:-$HOME/.local/share}"
-            plasma=""
-            if [ -r "$cfg" ]; then
-                plasma=$(awk '/^\\[Containments\\]\\[[0-9]+\\]\\[Wallpaper\\]\\[org.kde.image\\]\\[General\\]$/ {f=1; next}
-                              /^\\[/ {f=0}
-                              f && /^Image=/ {sub(/^Image=/, ""); print; exit}' "$cfg")
-            fi
-            for w in "$KS_WALLPAPER" "$plasma" "$data/wallpapers/kirkus" /usr/share/wallpapers/kirkus; do
-                [ -n "$w" ] || continue
-                w=\${w#file://}
-                w=\${w%/}
-                case "$w" in "~"/*) w="$HOME/\${w#\\~/}" ;; esac
-                if [ -f "$w" ]; then printf '%s\\n' "$w"; exit 0; fi
-                if [ -d "$w/contents" ]; then
-                    if [ "$KS_DARK" = 1 ]; then subs="images_dark images"; else subs="images images_dark"; fi
-                    for s in $subs; do
-                        [ -d "$w/contents/$s" ] || continue
-                        best=$(ls "$w/contents/$s" | awk -F'[x.]' -v want="$KS_WIDTH" '
-                            { w = $1 + 0; d = w - want; if (d < 0) d = -d * 2;
-                              if (best == "" || d < bd) { best = $0; bd = d } }
-                            END { print best }')
-                        if [ -n "$best" ]; then printf '%s\\n' "$w/contents/$s/$best"; exit 0; fi
-                    done
-                fi
-            done`]
+        command: [Quickshell.shellDir + "/../bin/kirkshell-wallpaper", Theme.dark ? "dark" : "light",
+                  root.pixels.width + "x" + root.pixels.height, Settings.wallpaper]
         stdout: StdioCollector {
-            onStreamFinished: root.file = text.trim()
+            onStreamFinished: {
+                const [shown, dark] = text.trim().split("\n");
+                root.file = shown;
+                // (others show it too)
+                if (root.screen) Overview.setWallpaper(root.screen.name, shown, dark || shown);
+            }
+        }
+    }
+
+    // (all of the picture's colors in one)
+    ColorQuantizer {
+        id: average
+        source: root.file !== "" ? "file://" + root.file : ""
+        depth: 0
+        rescaleSize: 64
+    }
+
+    // (under it: a picture for the login screen being drawn)
+    Loader {
+        active: LoginScreen.drawing !== "" && root.screen === LoginScreen.screen
+        sourceComponent: LoginPicture {
+            width: root.width
+            height: root.height
+            screenName: root.screen.name
+            density: root.devicePixelRatio
         }
     }
 
@@ -95,7 +98,7 @@ PanelWindow {
         anchors.fill: parent
         source: root.file !== "" ? "file://" + root.file : ""
         fillMode: Image.PreserveAspectCrop
-        sourceSize: Qt.size(root.screen ? root.screen.width : 1920, root.screen ? root.screen.height : 1080)
+        sourceSize: root.pixels
         asynchronous: true
         cache: false
         opacity: status === Image.Ready ? 1 : 0
@@ -106,5 +109,6 @@ PanelWindow {
         id: desktop
         anchors.fill: parent
         screen: root.screen
+        bright: root.bright
     }
 }

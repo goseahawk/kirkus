@@ -268,7 +268,7 @@ SettingsPage {
 
         SettingRow {
             title: "Picture"
-            note: "Shown on the lock screen and in the launcher."
+            note: "Shown on the lock and login screens and in the launcher."
 
             KButton {
                 text: "Remove"
@@ -479,7 +479,7 @@ SettingsPage {
         KButton {
             visible: !page.adding
             text: "Add Account…"
-            icon: "list-add-user"
+            icon: "user-plus"
             onClicked: page.adding = true
         }
 

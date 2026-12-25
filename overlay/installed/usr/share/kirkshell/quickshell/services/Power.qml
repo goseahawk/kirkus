@@ -24,10 +24,8 @@ Singleton {
     readonly property bool pluggedIn: !UPower.onBattery
 
     readonly property string icon: {
-        if (!hasBattery) return "battery-missing";
-        const level = Math.min(100, Math.round(percent / 10) * 10);
-        const name = "battery-" + String(level).padStart(3, "0");
-        return charging || (full && pluggedIn) ? name + "-charging" : name;
+        if (!hasBattery) return "battery-level-0";
+        return charging || (full && pluggedIn) ? "battery-charging" : "battery-level-" + percent;
     }
 
     readonly property string status: {

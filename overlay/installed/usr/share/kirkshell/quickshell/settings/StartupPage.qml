@@ -115,7 +115,7 @@ SettingsPage {
                         for (const e of Apps.all) {
                             const file = Apps.fileOf(e);
                             if (file === "" || there.indexOf(file.split("/").pop()) >= 0) continue;
-                            list.push({ text: e.name, value: file, icon: e.icon, keywords: e.genericName || "" });
+                            list.push({ text: e.name, value: file, icon: e.icon, appIcon: true, keywords: e.genericName || "" });
                         }
                         return list;
                     }

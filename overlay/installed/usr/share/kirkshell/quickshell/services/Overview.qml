@@ -37,8 +37,10 @@ Singleton {
     property int waiting: 0
     // The window that was clicked (drawn over the others on the way back)
     property string picked: ""
-    // Each screen's desktop picture (from the wallpaper), by screen name
+    // Each screen's desktop picture (from the wallpaper), by screen name, and
+    // the dark version of it, if there is one, for the lock and login screens
     property var wallpapers: ({})
+    property var darkWallpapers: ({})
 
     // The swipe going on
     property bool tracking: false
@@ -48,10 +50,12 @@ Singleton {
     property real moved: 0
     property var samples: []
 
-    function setWallpaper(name, file) {
-        const all = Object.assign({}, wallpapers);
+    function setWallpaper(name, file, dark) {
+        const all = Object.assign({}, wallpapers), alsoDark = Object.assign({}, darkWallpapers);
         all[name] = file;
+        alsoDark[name] = dark;
         wallpapers = all;
+        darkWallpapers = alsoDark;
     }
 
     // address:screen:x:y:width:height;... (from overview.lua)

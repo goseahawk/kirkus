@@ -144,7 +144,7 @@ Item {
     function labelFor(key) {
         const m = monitorsByKey[key];
         if (!m) return key;
-        if (Displays.isInternal(m.name)) return "Built-in Screen";
+        if (Displays.isInternal(m.name)) return "Built-in screen";
         return m.model !== "" ? m.model : m.name;
     }
 
@@ -583,7 +583,7 @@ Item {
 
                             flat: false
                             checked: page.selected === modelData
-                            icon: page.isInternal(modelData) ? "computer-laptop" : "video-display"
+                            icon: page.isInternal(modelData) ? "laptop" : "monitor"
                             iconSize: 18
                             text: page.labelFor(modelData) + (s && !s.enabled ? " (off)" : "")
                             onClicked: page.selected = modelData

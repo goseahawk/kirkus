@@ -58,20 +58,15 @@ Singleton {
 
     function streamIcon(node) {
         const p = node.properties || {};
-        return p["application.icon-name"] || p["application.process.binary"] || "audio-volume-high";
+        return p["application.icon-name"] || p["application.process.binary"] || "";
     }
 
     function volumeIcon(v, m) {
-        if (m || v <= 0.001) return "audio-volume-muted";
-        if (v < 0.34) return "audio-volume-low";
-        if (v < 0.67) return "audio-volume-medium";
-        return "audio-volume-high";
+        if (m || v <= 0.001) return "volume-x";
+        return "volume-level-" + (v < 0.34 ? 0 : v < 0.67 ? 1 : 2);
     }
 
     function micIcon(v, m) {
-        if (m || v <= 0.001) return "microphone-sensitivity-muted";
-        if (v < 0.34) return "microphone-sensitivity-low";
-        if (v < 0.67) return "microphone-sensitivity-medium";
-        return "microphone-sensitivity-high";
+        return m || v <= 0.001 ? "mic-off" : "mic";
     }
 }

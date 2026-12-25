@@ -5,7 +5,6 @@ Item {
     id: root
 
     property string icon: ""
-    property string fallbackIcon: ""
     property string tooltip: ""
     property int size: 32
     property int iconSize: 16
@@ -27,12 +26,11 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
     }
 
-    KIcon {
+    LineIcon {
         anchors.centerIn: parent
         name: root.icon
-        line: true
-        fallback: root.fallbackIcon
-        implicitSize: root.iconSize
+        size: root.iconSize
+        color: root.tint
     }
 
     MouseArea {

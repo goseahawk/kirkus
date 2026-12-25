@@ -45,13 +45,17 @@ hl.config({
         active_opacity = 1.0,
         inactive_opacity = 1.0,
         dim_modal = true,
+        -- As if lit from above. The shadow is a little smaller than its window
+        -- (scale), or the part below it that doesn't fade yet would show as a
+        -- hard band. Fainter in light mode, where the wallpaper is light too.
         shadow = {
             enabled = true,
-            range = 26,
+            range = 40,
             render_power = 3,
-            offset = { 0, 8 },
-            color = "rgba(00000070)",
-            color_inactive = "rgba(00000038)",
+            scale = 0.97,
+            offset = { 0, 12 },
+            color = c.dark and "rgba(00000080)" or "rgba(00000048)",
+            color_inactive = c.dark and "rgba(00000040)" or "rgba(00000028)",
         },
         blur = {
             enabled = blur,

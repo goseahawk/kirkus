@@ -26,7 +26,7 @@ Item {
 
     BirdIcon {
         anchors.centerIn: parent
-        implicitSize: Math.round(root.panel.thickness * 0.6)
+        size: Math.round(root.panel.thickness * 0.6)
         scale: mouse.pressed ? 0.92 : 1
         Behavior on scale { NumberAnimation { duration: 80 } }
     }

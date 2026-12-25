@@ -3,9 +3,11 @@ import QtQuick.Effects
 import Quickshell
 import qs.services
 
-// A screen's wallpaper, blurred and dimmed, behind the lock screen. Bright
-// pictures are dimmed more, so that light words on them are easy to read.
-// Plain with Reduce transparency on, and until the picture is there.
+// A screen's wallpaper (the dark version, if it has one), blurred and dimmed,
+// behind the lock screen (the login screen gets a copy of it:
+// services/LoginScreen.qml). Bright pictures are dimmed more, so that light
+// words on them are easy to read. Plain with Reduce transparency on, and until
+// the picture is there.
 Item {
     id: root
 
@@ -13,8 +15,12 @@ Item {
     // How much of a dark picture's light is left (0 to 1)
     property real brightness: 0.8
 
-    readonly property string file: Theme.glass ? Overview.wallpapers[screenName] || "" : ""
+    readonly property string file: Theme.glass ? Overview.darkWallpapers[screenName] || "" : ""
     readonly property string source: file !== "" ? "file://" + file : ""
+    // The blurred picture itself, and whether it is there, or can't be shown
+    readonly property alias picture: blurred
+    readonly property bool ready: image.status === Image.Ready && brightest >= 0
+    readonly property bool failed: image.status === Image.Error
 
     // How bright the picture's brightest parts are (0 to 1), from a few
     // colors that stand for all of it; -1 until they are known
@@ -45,6 +51,7 @@ Item {
     }
 
     Item {
+        id: blurred
         x: -root.spare * root.shrink
         y: x
         width: Math.ceil(root.width / root.shrink) + 2 * root.spare
@@ -54,7 +61,7 @@ Item {
         // (kept as a picture, so it is blurred once, not at every key press)
         layer.enabled: true
         layer.smooth: true
-        opacity: image.status === Image.Ready && root.brightest >= 0 ? 1 : 0
+        opacity: root.ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 300 } }
 
         Image {

@@ -696,3 +696,16 @@ function qt6ctConfig(oldText, s) {
     }
     return stringify(blocks);
 }
+
+// What Konsole's settings (konsolerc) need for its bars to have the colors.
+// The first time it runs, Konsole brings settings over from older versions,
+// and leaves itself a color scheme without a name: Breeze's light one,
+// whatever the colors are. "clear": take that out; "done": there is nothing
+// to bring over, so say that it is done.
+function konsoleFix(text) {
+    const rc = read(text || "");
+    const own = rc.UiSettings || {};
+    if (own.ColorScheme === "") return "clear";
+    const old = own.WindowColorScheme !== undefined || (rc.KonsoleWindow || {}).SaveGeometryOnExit !== undefined;
+    return old || (rc.General || {}).ConfigVersion !== undefined ? "" : "done";
+}

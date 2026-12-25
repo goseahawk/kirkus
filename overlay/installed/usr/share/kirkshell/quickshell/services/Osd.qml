@@ -19,8 +19,8 @@ Singleton {
         let icon = "";
         if (kind === "volume") icon = Audio.volumeIcon(value, muted);
         else if (kind === "mic") icon = Audio.micIcon(value, muted);
-        else if (kind === "brightness") icon = "video-display-brightness";
-        else if (kind === "keyboard") icon = "input-keyboard-brightness";
+        else if (kind === "brightness") icon = "sun";
+        else if (kind === "keyboard") icon = "keyboard-light";
         root.icon = icon;
         root.value = Math.max(0, value);
         root.muted = !!muted;

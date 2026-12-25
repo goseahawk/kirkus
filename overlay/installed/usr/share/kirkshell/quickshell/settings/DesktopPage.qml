@@ -190,7 +190,7 @@ SettingsPage {
             }
 
             SwitchRow {
-                title: "Show desktop button"
+                title: "Show Desktop button"
                 note: "At the right end of the panel. Meta+D shows the desktop too."
                 checked: Settings.showDesktopButton
                 onToggled: c => Settings.showDesktopButton = c

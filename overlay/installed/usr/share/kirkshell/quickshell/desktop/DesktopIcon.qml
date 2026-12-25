@@ -21,6 +21,9 @@ Item {
     readonly property int iconSize: desktop.iconSize
     // (shown faded while it is being dragged)
     readonly property bool lifted: desktop.dragging && desktop.dragNames.indexOf(item.name) >= 0
+    // A white name on a dark wallpaper, a dark one on a bright one
+    readonly property color words: desktop.bright ? Theme.ink : "white"
+    readonly property color behind: desktop.bright ? Theme.bone : Theme.ink
 
     // A .desktop file shows the app's name and icon, as in Plasma
     readonly property bool isLauncher: !item.isDir && /\.desktop$/i.test(item.name)
@@ -72,14 +75,14 @@ Item {
         launcherIcon = keys["Icon"] || "";
     }
 
-    // Behind the name, so that it reads on any wallpaper (on a dark one this
-    // doesn't show)
+    // Behind the name, so that it reads on any part of the wallpaper (it
+    // hardly shows, being as dark or as light as most of the picture)
     Rectangle {
         anchors.centerIn: name
         width: name.contentWidth + 14
         height: name.contentHeight + 4
         radius: 7
-        color: Theme.alpha(Theme.ink, root.selected || root.hovered || root.dropTarget ? 0.85 : 0.6)
+        color: Theme.alpha(root.behind, root.selected || root.hovered || root.dropTarget ? 0.85 : 0.6)
     }
 
     // The highlight behind the icon and name
@@ -91,12 +94,13 @@ Item {
         height: icon.height + 8 + name.height + 6
         radius: Theme.radius
         // (solid when the whole name is shown over the icon below)
-        color: root.selected ? (root.expanded ? Theme.mix(Qt.rgba(0.09, 0.09, 0.11, 0.96), Theme.accent, 0.5)
+        color: root.selected ? (root.expanded ? Theme.mix(Theme.alpha(root.behind, 0.96), Theme.accent, 0.5)
                                               : Theme.alpha(Theme.accent, root.hovered ? 0.48 : 0.38))
-            : root.hovered || root.dropTarget ? (root.expanded ? Qt.rgba(0.2, 0.2, 0.23, 0.96) : Qt.rgba(1, 1, 1, 0.16))
+            : root.hovered || root.dropTarget ? (root.expanded ? Theme.mix(Theme.alpha(root.behind, 0.96), root.words, 0.1)
+                                                               : Theme.alpha(root.words, root.desktop.bright ? 0.1 : 0.16))
             : "transparent"
         border.width: root.isCurrent && root.desktop.keyNav && root.desktop.hasKeys ? 1 : 0
-        border.color: Qt.rgba(1, 1, 1, 0.5)
+        border.color: Theme.alpha(root.words, 0.5)
     }
 
     Item {
@@ -137,7 +141,7 @@ Item {
         anchors.topMargin: 6
         width: parent.width - 14
         text: root.label
-        color: "white"
+        color: root.words
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize
         horizontalAlignment: Text.AlignHCenter

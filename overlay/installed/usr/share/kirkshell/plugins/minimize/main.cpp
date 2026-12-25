@@ -8,29 +8,47 @@
 // Hyprland's "window.minimize" event, which Kirkshell's settings (hypr/
 // kirkshell/session.lua) turn into a minimize, as for a click on the panel.
 //
+// Hyprland also tells apps what it can do for a window (xdg-shell's
+// wm_capabilities), and minimizing isn't on its list. GNOME-style apps
+// (GTK 4) dim their minimize button then, and Chrome versions after 159
+// ignore a click on theirs. So this plugin sends a list with minimizing on
+// it: as the app makes a window, before it draws it, and to the apps that
+// are open as the plugin is loaded.
+//
 // Maximize: Kirkshell maximizes floating windows itself (hypr/kirkshell/
 // windows.lua), so they stay normal windows that others can go above, and
 // tells Hyprland to leave apps' own maximize requests alone. This plugin
-// passes those requests on to kirkshell.app_maximize(), also the one an X11
-// app makes as it opens. It gives Kirkshell hl.plugin.kirkshell.set_maximized(),
-// which tells an X11 app whether it is maximized, so its own button shows the
-// right state.
+// passes those requests on to kirkshell.app_maximize(), also the one an app
+// makes before its window is open (Hyprland drops that). It gives Kirkshell
+// hl.plugin.kirkshell.set_maximized(), which tells an app whether it is
+// maximized, so its own button shows the right state.
 //
-// Wayland apps are told they are maximized, always, as Hyprland does on its
-// own. It has to: Hyprland 0.57 draws all of a window's picture from the
+// Hyprland on its own tells every Wayland app that it is maximized, always,
+// and apps believe it: KDE's keep that as they close, in place of the size of
+// their window, and open small or at their first size the next time. But some
+// have to hear it. Hyprland 0.57 draws all of a window's picture from the
 // window's corner, and leaves out where the app says its window is inside
-// that picture (xdg-shell's window geometry). An app that isn't maximized
-// leaves room round its window for a shadow (Chrome: 10 px), which then
-// shows as a gap inside the border at the top and left, and the window is
-// cut off at the right and bottom. So a Wayland app's maximize button always
-// shows "restore", and asking to restore only means it was clicked: that is
-// passed on as nil (maximize the window, or make it smaller again). Asking
-// to be maximized is passed on as true.
+// that picture (xdg-shell's window geometry). Chrome, Firefox and GTK apps
+// leave room round a window that isn't maximized for a shadow (Chrome:
+// 10 px), which then shows as a gap inside the border at the top and left,
+// and the window is cut off at the right and bottom. An app draws its first
+// picture before it hears anything, so that shows what it does: one that
+// leaves room always hears it is maximized, and the others hear what is so.
+// (GTK apps leave none yet if they ask to be maximized before their window is
+// open, so one that asks then and draws its own title bar counts as leaving
+// room too.)
+//
+// The maximize button of an app that leaves room always shows "restore", and
+// asking to restore only means it was clicked: that is passed on as nil
+// (maximize the window, or make it smaller again). Asking to be maximized is
+// passed on as true. As it opens, though, it asks for that because it always
+// was when it last closed: that is nil too, and Kirkshell gives the window
+// the size it had. (hl.plugin.kirkshell.leaves_room() tells which these are.)
 //
 // After one click on that button Chrome's would do nothing any more: Chrome
 // remembers it was maximized before it was restored, and asks for that,
 // which it is, until it hears it isn't maximized. So after a click this
-// plugin tells a Wayland app it isn't maximized and, straight after that, it
+// plugin tells such an app it isn't maximized and, straight after that, it
 // is: both go out together (see remindMaximized()), so the app takes both in
 // before it draws again.
 //
@@ -121,6 +139,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -157,18 +176,70 @@ static SP<CXDGToplevelResource> xdgToplevel(const PHLWINDOW& w) {
     return XDG ? XDG->m_toplevel.lock() : nullptr;
 }
 
-// Tell an X11 app whether it is maximized, through its window's properties
-// (Wayland apps are always told they are: see the top)
+// The windows listened to
+struct SWatched {
+    PHLWINDOWREF        window;
+    CHyprSignalListener listener;
+    bool                leavesRoom = false; // for a shadow, so it always hears it is maximized (see the top)
+};
+static std::vector<SWatched> g_watched;
+
+static SWatched* watched(const PHLWINDOW& w) {
+    for (auto& x : g_watched) {
+        if (w && x.window.lock() == w)
+            return &x;
+    }
+    return nullptr;
+}
+
+// Tell an app whether it is maximized
 static void tellMaximized(const PHLWINDOW& w, bool on) {
-    if (w && w->backend().isX11())
+    if (!w)
+        return;
+    if (w->backend().isX11())
         w->backend().setMaximized(on);
+    else if (const auto TOPLEVEL = xdgToplevel(w); TOPLEVEL) {
+        const auto* WATCHED = watched(w);
+        TOPLEVEL->setMaximized(on || !WATCHED || WATCHED->leavesRoom);
+    }
+}
+
+// Does the app leave room round its window for a shadow, in what it drew
+// last? Its window then starts inside its picture.
+static bool drawnWithRoom(const SP<CXDGToplevelResource>& toplevel) {
+    const auto OWNER = toplevel->m_owner.lock();
+    return OWNER && (OWNER->m_current.geometry.x > 0 || OWNER->m_current.geometry.y > 0);
+}
+
+static bool drawsOwnWayland(const PHLWINDOW& w, bool open);
+
+// A Wayland window opens: its first picture tells what the app has to hear.
+// (Hyprland has told it that it is maximized, but only sends that once it is
+// done here.) "asked": to be maximized, before it was open.
+static void tellAsItOpens(const PHLWINDOW& w, bool asked) {
+    auto* const WATCHED  = watched(w);
+    const auto  TOPLEVEL = xdgToplevel(w);
+    if (!WATCHED || !TOPLEVEL)
+        return;
+    WATCHED->leavesRoom = WATCHED->leavesRoom || drawnWithRoom(TOPLEVEL) || (asked && drawsOwnWayland(w, true));
+    tellMaximized(w, false);
+}
+
+// An open Wayland window was drawn again: with room round it now, after all?
+static void lookForRoom(const PHLWINDOW& w) {
+    auto* const WATCHED  = watched(w);
+    const auto  TOPLEVEL = xdgToplevel(w);
+    if (!WATCHED || WATCHED->leavesRoom || !TOPLEVEL || !drawnWithRoom(TOPLEVEL))
+        return;
+    WATCHED->leavesRoom = true;
+    TOPLEVEL->setMaximized(true);
 }
 
 // Reminders still to go out (taken back if the plugin is unloaded first)
 static std::vector<uint64_t> g_reminders;
 
-// Tell a Wayland app it isn't maximized and then that it is, so Chrome
-// forgets that it was maximized before (see the top). Hyprland sends what it
+// Tell an app that leaves room that it isn't maximized and then that it is, so
+// Chrome forgets that it was maximized before (see the top). Hyprland sends what it
 // has to tell an app once it is done with what it is doing, in turn: first
 // "not maximized" (with the window's new size, once Kirkshell has changed
 // it), then this plugin's turn comes, and "maximized" goes out right after.
@@ -189,18 +260,11 @@ static void remindMaximized(const PHLWINDOW& w) {
     g_reminders.push_back(*SEQ);
 }
 
-// The windows listened to
-struct SWatched {
-    PHLWINDOWREF        window;
-    CHyprSignalListener listener;
-};
-static std::vector<SWatched> g_watched;
-
-// Windows that asked to be maximized before they opened (X11 apps can)
+// Windows whose app asked for them to be maximized before they opened
 static std::vector<PHLWINDOWREF> g_openMaximized;
 
-// Windows opening and going away
-static CHyprSignalListener g_onOpen, g_onOpenLate, g_onDestroy;
+// Windows being made, opening and going away
+static CHyprSignalListener g_onNew, g_onOpen, g_onOpenLate, g_onDestroy;
 
 static void watch(PHLWINDOW window) {
     if (!window)
@@ -228,10 +292,13 @@ static void watch(PHLWINDOW window) {
                                  // For a Wayland app Hyprland passes on the opposite of its own
                                  // maximize, whatever the app asked, so that is read from the
                                  // app's request itself (still there while Hyprland passes it
-                                 // on). Asking to restore is a click (see the top).
-                                 const auto TOPLEVEL = xdgToplevel(WINDOW);
-                                 const bool CLICK    = !TOPLEVEL || TOPLEVEL->m_state.requestsMaximize != true;
-                                 askKirkshell(WINDOW, CLICK ? std::nullopt : std::optional<bool>{true}, false);
+                                 // on). From an app that leaves room, asking to restore is a
+                                 // click (see the top).
+                                 const auto  TOPLEVEL = xdgToplevel(WINDOW);
+                                 const auto* WATCHED  = watched(WINDOW);
+                                 const bool  WANT     = TOPLEVEL && TOPLEVEL->m_state.requestsMaximize == true;
+                                 const bool  CLICK    = !WANT && (!WATCHED || WATCHED->leavesRoom);
+                                 askKirkshell(WINDOW, CLICK ? std::nullopt : std::optional<bool>{WANT}, false);
                                  if (CLICK)
                                      remindMaximized(WINDOW);
                              }
@@ -248,13 +315,23 @@ static PHLWINDOW windowByAddress(const char* address) {
     return nullptr;
 }
 
-// hl.plugin.kirkshell.set_maximized("0x...", true): tells an X11 app (a
-// Wayland app is always told it is maximized)
+// hl.plugin.kirkshell.set_maximized("0x...", true): tells the app whether it
+// is maximized (one that leaves room for a shadow always hears that it is)
 static int luaSetMaximized(lua_State* L) {
     const auto WINDOW = windowByAddress(lua_tostring(L, 1));
     if (WINDOW && validMapped(WINDOW))
         tellMaximized(WINDOW, lua_toboolean(L, 2));
     return 0;
+}
+
+// hl.plugin.kirkshell.leaves_room("0x...") -> whether the app always hears
+// that it is maximized, as it leaves room round its window for a shadow. It
+// can't tell how big its window is, then: Kirkshell keeps that for it.
+static int luaLeavesRoom(lua_State* L) {
+    const auto  WINDOW  = windowByAddress(lua_tostring(L, 1));
+    const auto* WATCHED = watched(WINDOW);
+    lua_pushboolean(L, WATCHED && WATCHED->leavesRoom);
+    return 1;
 }
 
 // hl.plugin.kirkshell.take_maximize_requests("0x..."): Hyprland leaves the
@@ -428,6 +505,99 @@ template struct SReach<SXdgDecorationResource, &CXDGDecoration::m_resource>;
 template struct SReach<SKdeDecorations, &CServerDecorationKDEProtocol::m_decos>;
 template struct SReach<SToplevelResource, &CXDGToplevelResource::m_resource>;
 
+// What an app is told takes effect with the next configure. This sends one
+// with the size and states the window has: GTK takes a configure without
+// them to mean the window isn't focused or maximized any more.
+static void configureAgain(const SP<CXDGToplevelResource>& toplevel) {
+    if (toplevel->m_owner.lock())
+        toplevel->setSize(toplevel->m_pendingApply.size);
+}
+
+// Tells a Wayland app that its window can be minimized too (see the top).
+// Hyprland has sent its own list by now; the last one counts.
+static void tellCanMinimize(const PHLWINDOW& w) {
+    const auto TOPLEVEL = xdgToplevel(w);
+    if (!TOPLEVEL)
+        return;
+    const auto& RESOURCE = TOPLEVEL.get()->*reach(SToplevelResource{});
+    // (the list came with version 5 of the protocol; apps that use an older
+    // one take it that everything works)
+    if (!RESOURCE || !RESOURCE->resource() || RESOURCE->version() < 5)
+        return;
+
+    wl_array list;
+    wl_array_init(&list);
+    for (const uint32_t CAN : {XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE, XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE}) {
+        if (auto* const ENTRY = static_cast<uint32_t*>(wl_array_add(&list, sizeof(uint32_t))); ENTRY)
+            *ENTRY = CAN;
+    }
+    RESOURCE->sendWmCapabilities(&list);
+    wl_array_release(&list);
+
+    // A new window's first configure is still to come
+    if (const auto OWNER = TOPLEVEL->m_owner.lock(); OWNER && !OWNER->m_initialCommit)
+        configureAgain(TOPLEVEL);
+}
+
+// Wayland windows that are being made. Hyprland drops a request to maximize a
+// window that isn't open yet (it tells every app that it is maximized, and
+// some send that back), so until then this plugin hears for itself what the
+// app asks.
+struct SComing {
+    PHLWINDOWREF window;
+    wl_resource* toplevel = nullptr; // (only compared)
+    bool         maximize = false;   // what it asked last
+};
+static std::vector<SComing> g_coming;
+static wl_protocol_logger*  g_hearing = nullptr; // only while there are any
+
+static void hear(void*, wl_protocol_logger_type direction, const wl_protocol_logger_message* said) {
+    if (direction != WL_PROTOCOL_LOGGER_REQUEST)
+        return;
+    for (auto& c : g_coming) {
+        if (c.toplevel != said->resource)
+            continue;
+        const std::string_view REQUEST = said->message->name;
+        if (REQUEST == "set_maximized")
+            c.maximize = true;
+        else if (REQUEST == "unset_maximized")
+            c.maximize = false;
+    }
+}
+
+static void hearOrNot() {
+    if (!g_coming.empty() && !g_hearing)
+        g_hearing = wl_display_add_protocol_logger(g_pCompositor->m_wlDisplay, hear, nullptr);
+    else if (g_coming.empty() && g_hearing) {
+        wl_protocol_logger_destroy(g_hearing);
+        g_hearing = nullptr;
+    }
+}
+
+static void isComing(const PHLWINDOW& w) {
+    const auto TOPLEVEL = xdgToplevel(w);
+    if (!TOPLEVEL)
+        return;
+    const auto& RESOURCE = TOPLEVEL.get()->*reach(SToplevelResource{});
+    if (!RESOURCE || !RESOURCE->resource())
+        return;
+    g_coming.push_back({w, RESOURCE->resource()});
+    hearOrNot();
+}
+
+// It is open (or gone, before it was): did the app ask for it to be maximized?
+static bool cameMaximized(const PHLWINDOW& w) {
+    bool asked = false;
+    std::erase_if(g_coming, [&](const auto& c) {
+        const auto WINDOW = c.window.lock();
+        if (WINDOW && WINDOW == w)
+            asked = c.maximize;
+        return !WINDOW || WINDOW == w;
+    });
+    hearOrNot();
+    return asked;
+}
+
 // What hl.plugin.kirkshell.title_bars() passed on; classes in small letters
 struct STitleBarExceptions {
     std::vector<std::string>                                   helpers;         // none, Kirkshell's choice: small helper windows
@@ -479,10 +649,8 @@ static void letDrawOwn(CXDGDecoration* deco, const SP<CXDGToplevelResource>& top
         return;
     RESOURCE->sendConfigure(ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
     deco->mostRecentlySent = ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
-    if (open) {
-        if (const auto OWNER = toplevel->m_owner.lock(); OWNER)
-            OWNER->scheduleConfigure();
-    }
+    if (open)
+        configureAgain(toplevel);
 }
 
 // Does the Wayland app draw its own title bar? (It is told it may, if it asked.)
@@ -716,7 +884,9 @@ static void watchTitleBar(const PHLWINDOW& w) {
         const auto W = REF.lock();
         if (!W)
             return;
-        const bool OPEN  = validMapped(W);
+        const bool OPEN = validMapped(W);
+        if (OPEN)
+            lookForRoom(W);
         const bool OWN   = drawsOwnWayland(W, OPEN);
         auto*      WATCH = titleBarWatch(W, false);
         if (!OPEN || !WATCH || WATCH->drawsOwn == OWN)
@@ -856,38 +1026,58 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     if (HASH != CLIENT_HASH)
         throw std::runtime_error("[kirkshell-minimize] built for another version of Hyprland");
 
+    g_onNew = Event::bus()->m_events.window.create.listen([](PHLWINDOW w) {
+        tellCanMinimize(w);
+        isComing(w);
+    });
     g_onOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
         watch(w);
         // asked to be maximized before it opened: Hyprland drops that, so pass it on
         // once the window is open
-        const auto& PENDING = w->fullscreenPolicy().pendingClientRequest();
-        if (PENDING.mode == Fullscreen::FSMODE_MAXIMIZED && maximizeLeftToKirkshell(w))
+        const bool ASKED = w->backend().isX11() ? w->fullscreenPolicy().pendingClientRequest().mode == Fullscreen::FSMODE_MAXIMIZED : cameMaximized(w);
+        tellAsItOpens(w, ASKED);
+        if (ASKED && maximizeLeftToKirkshell(w))
             g_openMaximized.emplace_back(w);
     });
     g_onOpenLate = Event::bus()->m_events.window.openLate.listen([](PHLWINDOW w) {
         const bool ASKED = std::ranges::any_of(g_openMaximized, [&](const auto& x) { return x.lock() == w; });
         std::erase_if(g_openMaximized, [&](const auto& x) { return x.expired() || x.lock() == w; });
-        if (ASKED && validMapped(w))
-            askKirkshell(w, true, true);
+        if (!ASKED || !validMapped(w))
+            return;
+        // (an app that leaves room only says that it was open before: see the top. Its
+        // window gets the size it had, unless a window rule of the user's sets one)
+        const auto* WATCHED = watched(w);
+        const bool  BEFORE  = WATCHED && WATCHED->leavesRoom;
+        if (!BEFORE || !w->m_ruleApplicator->static_.size)
+            askKirkshell(w, BEFORE ? std::nullopt : std::optional<bool>{true}, true);
     });
     g_onDestroy = Event::bus()->m_events.window.destroy.listen([](PHLWINDOWREF w) {
         const auto GONE = w.lock();
         std::erase_if(g_watched, [&](const auto& x) { return x.window.expired() || (GONE && x.window.lock() == GONE); });
         std::erase_if(g_openMaximized, [&](const auto& x) { return x.expired() || (GONE && x.lock() == GONE); });
+        (void)cameMaximized(GONE);
         forgetTitleBar(GONE);
     });
 
-    // windows that were open before the plugin was loaded (Wayland apps that
-    // an earlier build told they weren't maximized are told they are again)
+    // windows that were open before the plugin was loaded. They have all heard
+    // that they are maximized, so whether an app leaves room for a shadow
+    // doesn't show; only one that draws its own title bar may, so the others
+    // hear what is so.
     for (const auto& w : Desktop::windowState()->windows()) {
+        tellCanMinimize(w);
         if (!validMapped(w))
             continue;
         watch(w);
-        if (const auto TOPLEVEL = xdgToplevel(w); TOPLEVEL)
-            TOPLEVEL->setMaximized(true);
+        if (w->backend().isX11())
+            continue;
+        watched(w)->leavesRoom = drawsOwnWayland(w, true);
+        tellMaximized(w,
+                      w->m_ruleApplicator->m_tagKeeper.isTagged(MAXIMIZED_TAG, true) ||
+                          Fullscreen::controller()->getFullscreenModes(w).internal == Fullscreen::FSMODE_MAXIMIZED);
     }
 
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "set_maximized", ::luaSetMaximized);
+    HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "leaves_room", ::luaLeavesRoom);
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "size_limits", ::luaSizeLimits);
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "take_maximize_requests", ::luaTakeMaximizeRequests);
     HyprlandAPI::addLuaFunction(PHANDLE, "kirkshell", "managed", ::luaManaged);
@@ -896,7 +1086,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     startTitleBars();
 
     return {"kirkshell-minimize", "Lets apps minimize and maximize themselves and draw their own title bars, and maximized windows come back to their size when dragged",
-            "Kirkshell", "2.4"};
+            "Kirkshell", "2.6"};
 }
 
 // Unloaded (after an update, the new one is loaded next): nothing of this
@@ -905,11 +1095,14 @@ APICALL EXPORT void PLUGIN_EXIT() {
     if (g_dragHook)
         HyprlandAPI::removeFunctionHook(PHANDLE, g_dragHook);
     g_dragHook = nullptr;
+    g_onNew.reset();
     g_onOpen.reset();
     g_onOpenLate.reset();
     g_onDestroy.reset();
     g_watched.clear();
     g_openMaximized.clear();
+    g_coming.clear();
+    hearOrNot();
     for (const auto SEQ : g_reminders)
         g_pEventLoopManager->removeDoLater(SEQ);
     g_reminders.clear();

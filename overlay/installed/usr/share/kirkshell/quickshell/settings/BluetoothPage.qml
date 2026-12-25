@@ -116,15 +116,14 @@ SettingsPage {
 
                     RowLine { first: dev.index === 0 }
 
-                    KIcon {
+                    LineIcon {
                         id: devIcon
                         anchors.left: parent.left
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        name: dev.modelData.icon || "preferences-system-bluetooth"
-                        line: true
-                        fallback: "preferences-system-bluetooth"
-                        implicitSize: 24
+                        name: dev.modelData.icon
+                        fallback: "bluetooth"
+                        size: 22
                     }
 
                     Column {
@@ -163,7 +162,7 @@ SettingsPage {
                             }
                         }
                         KButton {
-                            text: dev.asking ? "Forget it?" : "Forget"
+                            text: dev.asking ? "Forget It?" : "Forget"
                             primary: dev.asking
                             onClicked: {
                                 if (!dev.asking) {
@@ -197,7 +196,7 @@ SettingsPage {
 
         KButton {
             text: page.searching ? "Stop Looking" : "Add Device…"
-            icon: page.searching ? "process-stop" : "list-add"
+            icon: page.searching ? "x" : "plus"
             onClicked: page.adapter.discovering = !page.searching
         }
 
@@ -219,15 +218,14 @@ SettingsPage {
 
                     RowLine { first: near.index === 0 }
 
-                    KIcon {
+                    LineIcon {
                         id: nearIcon
                         anchors.left: parent.left
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        name: near.modelData.icon || "preferences-system-bluetooth"
-                        line: true
-                        fallback: "preferences-system-bluetooth"
-                        implicitSize: 22
+                        name: near.modelData.icon
+                        fallback: "bluetooth"
+                        size: 22
                     }
 
                     KText {

@@ -25,28 +25,13 @@ Singleton {
     property int iconRevision: 0
     // Between a switch to light or dark and that (some seconds with qt6ct)
     property bool iconsBehind: false
-    // Line icons get their color from KIcon then, and while no colors were
-    // ever picked: the shell is dark, but the icons suit KDE's own colors,
-    // which are light
-    readonly property bool colorIcons: iconsBehind || value("Colors:Window", "BackgroundNormal", "") === ""
 
     function redrawIcons() {
         iconRevision++;
-        if (iconsBehind) iconsBehindEnd.interval = 400;
-        if (iconsBehind) iconsBehindEnd.restart();
+        iconsBehind = false;
     }
 
-    onDarkChanged: {
-        if (!started.done) return;
-        iconsBehind = true;
-        iconsBehindEnd.interval = 9000;
-        iconsBehindEnd.restart();
-    }
-
-    Timer {
-        id: iconsBehindEnd
-        onTriggered: root.iconsBehind = false
-    }
+    onDarkChanged: if (started.done) iconsBehind = true
 
     // (the colors are read as the shell starts: that is no switch)
     Timer {
@@ -92,7 +77,7 @@ Singleton {
     // Thin outlines round cards, pop-ups and the panel
     readonly property color edge: alpha(text, dark ? 0.08 : 0.12)
 
-    // The accent color for words (links, "Clear all")
+    // The accent color for words (links, "Clear All")
     readonly property color accentWords: readable(accent)
     // The accent color behind words and icons (they are in accentText):
     // deeper, or lighter behind dark words, only as far as it takes to read

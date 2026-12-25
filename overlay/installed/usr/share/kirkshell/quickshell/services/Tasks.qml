@@ -80,6 +80,14 @@ Singleton {
         return o && o.workspace ? o.workspace.name : "";
     }
 
+    // With no window active (the last one was minimized, or an empty desktop
+    // is showing), Quickshell goes on calling the last one active
+    property bool noneActive: false
+
+    function isActive(t) {
+        return t.activated && !noneActive;
+    }
+
     function isMinimized(t) {
         const n = workspaceName(t);
         return n === "special:minimized" || n === "special:desktop";
@@ -210,7 +218,7 @@ Singleton {
             toggle(list[0]);
             return;
         }
-        const active = list.findIndex(t => t.activated);
+        const active = list.findIndex(t => isActive(t));
         if (active >= 0) {
             activate(list[(active + 1) % list.length]);
         } else {
@@ -230,6 +238,7 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             const n = event.name;
+            if (n === "activewindowv2") root.noneActive = event.data === "";
             if (n.startsWith("openwindow") || n.startsWith("closewindow") || n.startsWith("movewindow")
                 || n.startsWith("changefloatingmode") || n.startsWith("fullscreen") || n.startsWith("activewindow")
                 || n.startsWith("windowtitle") || n === "workspace" || n === "workspacev2"

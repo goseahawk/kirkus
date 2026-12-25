@@ -6,7 +6,7 @@
      polkit has asked for a password. One rule for each of its commands (pkexec
      picks it by the command, exec.argv1): an administrator's password, which
      is remembered for a few minutes, or, to change your own password, your
-     own. -->
+     own. Only how the login screen looks for you needs none. -->
 <policyconfig>
   <vendor>Kirkshell</vendor>
   <vendor_url>https://github.com/goseahawk/Kirkshell</vendor_url>
@@ -35,6 +35,32 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kirkshell/kirkshell-admin</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">autologin</annotate>
+  </action>
+
+  <action id="org.kirkshell.admin.loginscreen">
+    <description>Change the login screen</description>
+    <message>Changing the login screen needs an administrator's password.</message>
+    <icon_name>preferences-system-users</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kirkshell/kirkshell-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">loginscreen</annotate>
+  </action>
+
+  <action id="org.kirkshell.admin.look">
+    <description>Show your wallpaper, colors and clock on the login screen</description>
+    <message>Your wallpaper, colors and clock are shown on the login screen.</message>
+    <icon_name>preferences-system-users</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kirkshell/kirkshell-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">look</annotate>
   </action>
 
   <action id="org.kirkshell.admin.printing">

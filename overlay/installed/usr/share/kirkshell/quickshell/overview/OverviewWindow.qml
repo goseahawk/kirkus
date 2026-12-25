@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import Quickshell.Hyprland
 import qs.common
 import qs.services
@@ -132,9 +133,9 @@ PanelWindow {
             return f ? "file://" + f : "";
         }
         fillMode: Image.PreserveAspectCrop
-        sourceSize: Qt.size(root.screenWidth, root.screenHeight)
+        sourceSize: Qt.size(Math.round(root.screenWidth * root.devicePixelRatio), Math.round(root.screenHeight * root.devicePixelRatio))
         asynchronous: true
-        opacity: root.cover * (1 - 0.4 * root.p)
+        opacity: root.cover * (1 - (Theme.dark ? 0.4 : 0.2) * root.p)
         visible: opacity > 0
     }
 
@@ -173,13 +174,21 @@ PanelWindow {
         }
     }
 
-    KText {
+    Rectangle {
         anchors.centerIn: parent
         visible: root.wins.length === 0 && Overview.ready
         opacity: root.p
-        text: "No windows open"
-        color: Theme.bone
-        font.pointSize: Theme.fontSize * 1.5
+        width: none.implicitWidth + 40
+        height: none.implicitHeight + 20
+        radius: height / 2
+        color: Theme.alpha(Theme.surface, 0.92)
+
+        KText {
+            id: none
+            anchors.centerIn: parent
+            text: "No windows open"
+            font.pointSize: Theme.fontSize * 1.25
+        }
     }
 
     Repeater {
@@ -235,12 +244,15 @@ PanelWindow {
                 Behavior on opacity { NumberAnimation { duration: Theme.shortAnim } }
             }
 
-            // The window's picture, at its own size, made smaller
-            Item {
+            // The window's picture, at its own size, made smaller (with the
+            // round corners windows have: see hypr/kirkshell/look.lua)
+            ClippingRectangle {
                 x: win.wx
                 y: win.wy
                 width: win.modelData.w
                 height: win.modelData.h
+                radius: 12
+                color: "transparent"
                 scale: win.s
                 transformOrigin: Item.TopLeft
                 visible: Overview.ready

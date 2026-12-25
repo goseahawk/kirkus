@@ -45,10 +45,9 @@ Item {
         height: 48
         spacing: 10
 
-        KIcon {
+        LineIcon {
             name: Net.signalIcon(row.network ? row.network.signalStrength : 0)
-            line: true
-            implicitSize: 22
+            size: 22
         }
         ColumnLayout {
             spacing: 0
@@ -72,13 +71,11 @@ Item {
                 Layout.fillWidth: true
             }
         }
-        KIcon {
+        LineIcon {
             visible: row.network && Net.secured(row.network)
-            name: "object-locked"
-            line: true
-            fallback: "lock"
-            implicitSize: 16
-            opacity: 0.7
+            name: "lock"
+            size: 16
+            color: Theme.textMuted
         }
     }
 

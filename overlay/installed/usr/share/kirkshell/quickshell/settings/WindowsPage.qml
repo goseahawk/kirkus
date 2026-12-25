@@ -162,9 +162,10 @@ SettingsPage {
 
                             flat: false
                             icon: modelData.icon
-                            fallbackIcon: "application-x-executable"
+                            appIcon: true
                             iconSize: 18
-                            text: modelData.name + (modelData.titleBar ? ": title bar" : ": no title bar") + "   ✕"
+                            text: modelData.name + (modelData.titleBar ? ": title bar" : ": no title bar")
+                            endIcon: "x"
                             tooltip: "Go back to what " + modelData.name + " asks for"
                             onClicked: TitleBars.clearException(modelData.app)
                         }
@@ -194,19 +195,14 @@ SettingsPage {
                         anchors.left: parent.left
                         width: 34
                         height: 34
+                        icon: "minus"
+                        iconSize: 16
                         tooltip: "Fewer desktops"
                         enabled: Settings.desktops > 1
                         opacity: enabled ? 1 : 0.4
                         onClicked: {
                             Settings.desktops = Math.max(1, Settings.desktops - 1);
                             Session.reloadHyprland();
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 11
-                            height: 1.5
-                            color: Theme.text
                         }
                     }
                     KText {
@@ -218,25 +214,14 @@ SettingsPage {
                         anchors.right: parent.right
                         width: 34
                         height: 34
+                        icon: "plus"
+                        iconSize: 16
                         tooltip: "More desktops"
                         enabled: Settings.desktops < 20
                         opacity: enabled ? 1 : 0.4
                         onClicked: {
                             Settings.desktops = Math.min(20, Settings.desktops + 1);
                             Session.reloadHyprland();
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 11
-                            height: 1.5
-                            color: Theme.text
-                        }
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 1.5
-                            height: 11
-                            color: Theme.text
                         }
                     }
                 }

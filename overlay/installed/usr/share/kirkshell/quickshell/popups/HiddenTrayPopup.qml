@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import qs.common
 
-// Tray icons that are hidden from the panel ("Show hidden icons")
+// Tray icons that are hidden from the panel ("Hidden Icons")
 PanelPopup {
     id: root
 
@@ -46,7 +46,7 @@ PanelPopup {
             width: parent.width
             spacing: 2
 
-            PopupHeader { title: "Hidden icons" }
+            PopupHeader { title: "Hidden Icons" }
 
             Repeater {
                 model: root.items
@@ -65,7 +65,7 @@ PanelPopup {
                     }
 
                     RoundButton {
-                        icon: "window-pin"
+                        icon: "pin"
                         tooltip: "Always show on the panel"
                         onClicked: root.toggleShown(line.modelData)
                     }

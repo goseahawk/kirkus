@@ -92,7 +92,7 @@ Item {
                             width: Math.max(2, size[0] * sx)
                             height: Math.max(2, size[1] * sy)
                             radius: 2
-                            color: modelData.activated ? Theme.alpha(Theme.accent, 0.6) : Theme.alpha(Theme.text, 0.22)
+                            color: Tasks.isActive(modelData) ? Theme.alpha(Theme.accent, 0.6) : Theme.alpha(Theme.text, 0.22)
                         }
                     }
                 }

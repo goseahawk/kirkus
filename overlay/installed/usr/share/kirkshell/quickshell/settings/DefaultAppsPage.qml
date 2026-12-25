@@ -35,7 +35,7 @@ SettingsPage {
                 value: current
                 options: {
                     const list = DefaultApps.choices(row.modelData.id, row.everything)
-                        .map(e => ({ text: e.name, value: DefaultApps.bare(e.id), icon: e.icon }));
+                        .map(e => ({ text: e.name, value: DefaultApps.bare(e.id), icon: e.icon, appIcon: true }));
                     if (row.current === "") list.unshift({ text: "None", value: "" });
                     if (!row.everything) list.push({ text: "Other…", value: page.other });
                     return list;

@@ -108,7 +108,7 @@ SettingsPage {
                         visible: Keyboard.layouts.length > 1
 
                         IconButton {
-                            icon: "go-up"
+                            icon: "arrow-up"
                             iconSize: 16
                             tooltip: "Move up"
                             enabled: row.index > 0
@@ -116,7 +116,7 @@ SettingsPage {
                             onClicked: Keyboard.moveLayout(row.index, -1)
                         }
                         IconButton {
-                            icon: "go-down"
+                            icon: "arrow-down"
                             iconSize: 16
                             tooltip: "Move down"
                             enabled: row.index < Keyboard.layouts.length - 1
@@ -124,8 +124,7 @@ SettingsPage {
                             onClicked: Keyboard.moveLayout(row.index, 1)
                         }
                         IconButton {
-                            icon: "window-close"
-                            fallbackIcon: "dialog-close"
+                            icon: "x"
                             iconSize: 16
                             tooltip: "Remove"
                             onClicked: Keyboard.removeLayout(row.index)
@@ -137,7 +136,7 @@ SettingsPage {
 
         KButton {
             text: page.adding ? "Done" : "Add Layout…"
-            icon: page.adding ? "dialog-ok-apply" : "list-add"
+            icon: page.adding ? "check" : "plus"
             onClicked: {
                 page.adding = !page.adding;
                 searchField.text = "";

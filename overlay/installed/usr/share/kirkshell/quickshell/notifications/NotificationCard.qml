@@ -97,11 +97,14 @@ Item {
         radius: 11
         color: root.inHistory ? "transparent" : root.critical ? Theme.alpha(Theme.negative, 0.2) : Theme.alpha(Theme.text, 0.08)
 
-        KIcon {
+        EntryIcon {
             anchors.centerIn: parent
-            name: root.appIcon
-            fallback: "preferences-desktop-notification-bell"
-            implicitSize: 28
+            readonly property string sign: Icons.sign(root.appIcon)
+            name: sign || root.appIcon
+            appIcon: sign === ""
+            instead: "bell"
+            size: sign !== "" ? 22 : 28
+            color: root.critical ? Theme.negative : Theme.text
         }
     }
 
@@ -122,8 +125,8 @@ Item {
         anchors.rightMargin: root.pad - 2
         y: root.pad - 2
         size: 22
-        iconSize: 12
-        icon: "window-close"
+        iconSize: 16
+        icon: "x"
         onClicked: Notifs.hidePopup(root.entry)
     }
 
@@ -224,8 +227,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.hovered
             size: 22
-            iconSize: 12
-            icon: "window-close"
+            iconSize: 16
+            icon: "x"
             onClicked: Notifs.dismiss(root.entry)
         }
     }

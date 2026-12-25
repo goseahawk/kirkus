@@ -19,12 +19,10 @@ Item {
         pressed: mouse.pressed
     }
 
-    KIcon {
+    LineIcon {
         anchors.centerIn: parent
-        name: "user-desktop"
-        line: true
-        fallback: "desktop"
-        implicitSize: root.panel.iconSize
+        name: "panel-bottom-close"
+        size: root.panel.lineIconSize
     }
 
     MouseArea {

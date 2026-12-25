@@ -7,6 +7,8 @@ BindsTo=graphical-session.target
 Wants=kirkshell-shell.service kirkshell-clipboard.service kirkshell-idle.service kirkshell-powerkey.service
 # Older apps' tray icons
 Wants=kirkshell-xembed-tray.service
+# Kirkshell's look for GTK and GNOME-style apps
+Wants=kirkshell-gtk.service
 # Title bars made ready again when Hyprland is updated (and tried again
 # every hour if that failed). The build itself is started by
 # bin/kirkshell-session-start, so the session doesn't wait for it.

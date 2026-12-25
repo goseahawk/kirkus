@@ -49,8 +49,10 @@ Singleton {
         }
         return null;
     }
-    readonly property var lightScheme: firstScheme(["KirkusLight", "BreezeLight", "BreezeClassic"])
-    readonly property var darkScheme: firstScheme(["KirkusDark", "BreezeDark"])
+    readonly property var lightSchemes: ["KirkusLight", "BreezeLight", "BreezeClassic"]
+    readonly property var darkSchemes: ["KirkusDark", "BreezeDark"]
+    readonly property var lightScheme: firstScheme(lightSchemes)
+    readonly property var darkScheme: firstScheme(darkSchemes)
 
     function setMode(dark) {
         const s = dark ? darkScheme : lightScheme;

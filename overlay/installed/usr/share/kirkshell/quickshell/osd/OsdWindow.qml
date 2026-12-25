@@ -40,10 +40,9 @@ PanelWindow {
             anchors.rightMargin: 18
             spacing: 14
 
-            KIcon {
+            LineIcon {
                 name: Osd.icon
-                line: true
-                implicitSize: 24
+                size: 24
             }
 
             Rectangle {

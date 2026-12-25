@@ -8,6 +8,7 @@
 -- windows fill the screen edge to edge, as in Plasma (by default they float
 -- with a gap round them, like the panel).
 
+local json = require("kirkshell.json")
 local kde = require("kirkshell.kde")
 local K = kirkshell
 local noop = hl.dsp.no_op
@@ -361,10 +362,11 @@ local function tile_box(area, h, v, f)
 end
 
 -- A contents box moved (and made smaller if need be) so the window, frame and
--- all, is inside the area
-local function fit(box, area, f)
-    local w = math.max(1, math.min(box.w, area.w - 2 * f.side))
-    local h = math.max(1, math.min(box.h, area.h - f.top - f.side))
+-- all, is inside the area. "lim" is the app's own limits, if they count: a
+-- window that can't get that small starts at the area's top left.
+local function fit(box, area, f, lim)
+    local w = math.max(1, lim and lim.min_w or 1, math.min(box.w, area.w - 2 * f.side))
+    local h = math.max(1, lim and lim.min_h or 1, math.min(box.h, area.h - f.top - f.side))
     local x = math.max(area.x + f.side, math.min(box.x, area.x + area.w - f.side - w))
     local y = math.max(area.y + f.top, math.min(box.y, area.y + area.h - f.side - h))
     return { x = x, y = y, w = w, h = h }
@@ -383,7 +385,7 @@ end
 -- given (MX,MY from the top left of its screen; MW,MH). Tags last through a
 -- reload of these settings. The kirkshell-minimize plugin
 -- (plugins/minimize/main.cpp) passes apps' own maximize requests on to
--- kirkshell.app_maximize(), tells X11 apps whether they are maximized, and
+-- kirkshell.app_maximize(), tells apps whether they are maximized, and
 -- brings a maximized window back to its own size when it is dragged.
 
 local MAXIMIZED = "kirkshell-maximized"
@@ -392,12 +394,14 @@ local RECORD_PATTERN = "^kirkshell%-maximized:" .. ("(%-?%d+)"):rep(8, ",") .. "
 
 local function int(v) return math.floor(v + 0.5) end
 
-local function is_tagged(win)
+local function has_tag(win, name)
     for _, t in ipairs(win and win.tags or {}) do
-        if t == MAXIMIZED then return true end
+        if t == name then return true end
     end
     return false
 end
+
+local function is_tagged(win) return has_tag(win, MAXIMIZED) end
 
 -- Is the window maximized (by Kirkshell, or by Hyprland if it is tiled)?
 function K.is_maximized(win)
@@ -430,12 +434,13 @@ local function write_record(win, rec, box, mon)
     tag(win, "+" .. new)
 end
 
--- X11 apps are told whether they are maximized, so their own maximize button
--- shows it. Hyprland tells Wayland apps they always are, and has to (see
--- plugins/minimize/main.cpp).
+-- Apps are told whether they are maximized: their own maximize button shows
+-- it, and they keep it, or the size of their window, for the next time. (The
+-- plugin tells those that leave room for a shadow that they always are: see
+-- plugins/minimize/main.cpp and "Sizes" below.)
 local function tell_app(win, on)
     local set = plugin_fn("set_maximized")
-    if set and win.xwayland then pcall(set, win.address, on) end
+    if set then pcall(set, win.address, on) end
 end
 
 -- (so the panel's menu says "Maximize" or "Restore Size")
@@ -502,6 +507,9 @@ local function fills(win)
     return mon ~= nil and win.floating and (win.fullscreen or 0) == 0 and is_full(box_of(win), win, mon)
 end
 
+-- Is a box too small to be the size of an app's window?
+local function is_tiny(box) return box.w < 400 and box.h < 300 end
+
 -- Where a window that has no smaller size to go back to goes: two thirds of
 -- the screen, in the middle
 local function middle_box(win, mon)
@@ -514,7 +522,8 @@ local function middle_box(win, mon)
     return { x = math.floor(box.x), y = math.floor(box.y), w = math.floor(box.w), h = math.floor(box.h) }
 end
 
-local function maximize(win)
+-- "opening": the app asked for it as it opened
+local function maximize(win, opening)
     local mon = win.monitor or hl.get_active_monitor()
     if not mon then return end
     local now = box_of(win)
@@ -524,8 +533,9 @@ local function maximize(win)
     local box = maximized_box(win, mon)
     local area = K.work_area(mon)
     -- (a window that was as big already comes back to the middle of the
-    -- screen, also when it is dragged)
-    local from = is_full(now, win, mon) and middle_box(win, mon) or now
+    -- screen, also when it is dragged; so does one that never had a size: an
+    -- app that has only been maximized so far may open tiny)
+    local from = (is_full(now, win, mon) or (opening and is_tiny(now))) and middle_box(win, mon) or now
     if not is_tagged(win) then tag(win, "+" .. MAXIMIZED) end
     write_record(win, { dx = from.x - area.x, dy = from.y - area.y, w = from.w, h = from.h }, box, mon)
     place(win, box)
@@ -540,6 +550,88 @@ local function restore(win)
     if mon and (is_full(box, win, mon) or (not box and fills(win))) then box = middle_box(win, mon) end
     unmark(win)
     if box then place(win, box) end
+end
+
+-- Sizes -------------------------------------------------------------------------
+-- An app that always hears it is maximized (Chrome, Firefox: see
+-- plugins/minimize/main.cpp) can't tell how big its window is. All it keeps
+-- as it closes is that it was maximized, and the next time it asks for that
+-- before its window is open. So Kirkshell keeps the size for it, and whether
+-- it was maximized, by the app's class, and gives it to the windows that ask
+-- (they get the tag "kirkshell-reopened"). An app's smaller extra windows
+-- don't ask, so they stay as they are; one of them counts only as long as
+-- no window that asked was closed. Picture in picture never counts (it is
+-- pinned, see rules.lua).
+
+local REOPENED = "kirkshell-reopened"
+local sizes_file = state_home .. "/kirkshell/window-sizes.json"
+local sizes -- class -> { w, h, maximized, reopened }, once read
+
+local function kept_size(class)
+    if not sizes then
+        local t = json.read(sizes_file)
+        sizes = type(t) == "table" and t or {}
+    end
+    local s = sizes[class]
+    if type(s) ~= "table" or type(s.w) ~= "number" or type(s.h) ~= "number" or s.w < 1 or s.h < 1 then return nil end
+    return s
+end
+
+-- How big a window is (before it was maximized), and whether it is maximized
+local function size_of(win)
+    if not win.floating or (win.fullscreen or 0) ~= 0 then return nil end
+    local on = is_tagged(win)
+    local rec = on and record_of(win)
+    return { w = int(rec and rec.w or win.size.x), h = int(rec and rec.h or win.size.y), maximized = on }
+end
+
+-- A window closes: keep its size if the app can't
+local function keep_size(win)
+    local leaves_room = plugin_fn("leaves_room")
+    local class = win.class or ""
+    if not leaves_room or win.xwayland or win.pinned or class == "" then return end
+    local ok, yes = pcall(leaves_room, win.address)
+    if not ok or yes ~= true then return end
+    local was, now = kept_size(class), size_of(win)
+    if not now then return end
+    now.reopened = has_tag(win, REOPENED)
+    if was and was.reopened and not now.reopened then return end
+    if was and was.w == now.w and was.h == now.h and was.maximized == now.maximized and was.reopened == now.reopened then return end
+    sizes[class] = now
+    json.write(sizes_file, sizes)
+end
+
+-- The size of the app's window that was used last, if it has another open
+local function open_size(win)
+    local ok, list = pcall(hl.get_windows)
+    local best, best_rank
+    for _, other in ipairs(ok and list or {}) do
+        if other.address ~= win.address and other.class == win.class and not other.xwayland and not other.pinned then
+            local id = other.focus_history_id or -1
+            local rank = (has_tag(other, REOPENED) and 0 or 1e6) + (id >= 0 and id or 1e5)
+            if not best or rank < best_rank then best, best_rank = other, rank end
+        end
+    end
+    return best and size_of(best)
+end
+
+-- A window opens whose app was open before: as big as it was, round the same
+-- middle. (Not known yet: at least not small, as Firefox is then.)
+local function reopen(win)
+    local mon = win.monitor
+    if not win.floating or (win.fullscreen or 0) ~= 0 or not mon then return end
+    tag(win, "+" .. REOPENED)
+    local now, area, g = box_of(win), K.work_area(mon), K.window_gap
+    local size = open_size(win) or kept_size(win.class or "")
+    if not size then
+        if now.w >= area.w / 2 or now.h >= area.h / 2 then return end
+        size = { w = area.w * 2 / 3, h = area.h * 2 / 3 }
+    end
+    if is_tagged(win) then unmark(win) end -- (it was as big as the screen as it opened)
+    area = { x = area.x + g, y = area.y + g, w = area.w - 2 * g, h = area.h - 2 * g }
+    place(win, fit({ x = now.x + (now.w - size.w) / 2, y = now.y + (now.h - size.h) / 2, w = size.w, h = size.h },
+        area, frame_for(win, border), size_limits(win)))
+    if size.maximized or fills(win) then maximize(win) end
 end
 
 -- Some apps ask to be maximized again right after they leave full screen (as
@@ -602,14 +694,18 @@ function K.toggle_maximize(address)
     return noop()
 end
 
--- An app asked to be maximized, or not (passed on by the kirkshell-minimize
--- plugin). "want" is true or false from X11 apps. Wayland apps are told they
--- are always maximized, so their maximize button always asks to restore,
--- which only means it was clicked: nil (true if one asks to be maximized).
--- "initial": it asked as it opened.
+-- An app asked to be maximized (want = true), or not any more (false): passed
+-- on by the kirkshell-minimize plugin. An app that always hears it is
+-- maximized always asks for the second, which only means its maximize button
+-- was clicked: nil. "initial": it asked before its window was open (which
+-- from such an app only means that it was open before: nil too).
 function K.app_maximize(address, want, initial)
     local win = K.window_by_address(address)
     if not win or (win.fullscreen or 0) == 2 then return noop() end
+    if initial and want == nil then
+        reopen(win)
+        return noop()
+    end
     if want ~= false and take_echo(win.address) then return noop() end
     -- (a window that fills the screen counts as maximized, marked or not:
     -- its button then makes it smaller)
@@ -637,7 +733,7 @@ function K.app_maximize(address, want, initial)
         hl.dispatch(hl.dsp.window.fullscreen({ window = win, mode = "maximized", action = "unset" }))
         if (win.fullscreen or 0) ~= 0 or not is_tagged(win) then return noop() end
     end
-    if want then maximize(win) else restore(win) end
+    if want then maximize(win, initial) else restore(win) end
     return noop()
 end
 
@@ -721,14 +817,35 @@ local function covers_screen(win, mon)
     return b.x <= s.x and b.y <= s.y and b.x + b.w >= s.x + s.w and b.y + b.h >= s.y + s.h
 end
 
+-- An ordinary window, which may be given another size and place? Not one that
+-- covers the panel too, a menu, or a minimized window.
+local function ordinary(win)
+    if not win.floating or (win.fullscreen or 0) ~= 0 or is_tagged(win) or not win.monitor then return false end
+    if (win.workspace and win.workspace.special) or not managed(win) then return false end
+    return not covers_screen(win, win.monitor)
+end
+
 -- A window that opens as big as the screen opens maximized: inside the gap
 -- round maximized windows, its own button shows it is maximized (X11 apps'
--- too), and that button or a drag makes it smaller. One that covers the
--- panel too is left as it is.
+-- too), and that button or a drag makes it smaller.
 local function maximize_if_full(win)
-    if not win.floating or (win.fullscreen or 0) ~= 0 or is_tagged(win) or not win.monitor then return end
-    if (win.workspace and win.workspace.special) or not managed(win) then return end
-    if fills(win) and not covers_screen(win, win.monitor) then maximize(win) end
+    if ordinary(win) and fills(win) then maximize(win) end
+end
+
+-- A window that opens wider or taller than the free part of the screen is
+-- made to fit in it (inside that same gap). Chrome's first window is nearly
+-- as tall as the whole screen, and Hyprland puts one that doesn't fit with
+-- its title bar, buttons and all, above the top of the screen. It also
+-- forgets the title bar as it puts a window in the middle: one that is almost
+-- as tall as the screen (Kirkshell Settings on a MacBook's) is moved down.
+local function keep_on_screen(win)
+    if not ordinary(win) then return end
+    local area, f, now = K.work_area(win.monitor), frame_for(win, border), box_of(win)
+    local fits = now.w + 2 * f.side <= area.w and now.h + f.top + f.side <= area.h
+    if fits and (now.y - f.top >= area.y or not K.has_title_bar(win)) then return end
+    local g = K.window_gap
+    area = { x = area.x + g, y = area.y + g, w = area.w - 2 * g, h = area.h - 2 * g }
+    place(win, fit(now, area, f, size_limits(win)))
 end
 
 local fs_was = {} -- address -> the window's full screen state, as last seen
@@ -743,8 +860,8 @@ if running() then -- (the settings were reloaded: windows are open)
         fs_was[win.address] = win.fullscreen or 0
         opened[win.address] = true
         if take then pcall(take, win.address) end
-        -- (windows from before the plugin was loaded: X11 apps are told
-        -- again, and those as big as the screen are maximized as if new)
+        -- (windows from before the plugin was loaded: apps are told again,
+        -- and those as big as the screen are maximized as if new)
         if is_tagged(win) then tell_app(win, true) else maximize_if_full(win) end
     end
 end
@@ -770,6 +887,7 @@ hl.on("window.open", function(win)
     if not win then return end
     opened[win.address] = true
     maximize_if_full(win)
+    keep_on_screen(win)
 end)
 
 hl.on("window.update_state", function(win, changes)
@@ -843,8 +961,15 @@ end
 
 hl.on("window.close", function(win)
     if not win then return end
+    keep_size(win)
     tiles[win.address] = nil
     fs_was[win.address] = nil
     opened[win.address] = nil
     echoes[win.address] = nil
+end)
+
+-- (windows still open as Hyprland ends: the log out screen closes them first)
+hl.on("hyprland.shutdown", function()
+    local ok, list = pcall(hl.get_windows)
+    for _, win in ipairs(ok and list or {}) do keep_size(win) end
 end)

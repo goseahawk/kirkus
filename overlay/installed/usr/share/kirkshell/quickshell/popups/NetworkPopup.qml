@@ -40,7 +40,7 @@ PanelPopup {
                 onToggled: on => Networking.wifiEnabled = on
             }
             RoundButton {
-                icon: "configure"
+                icon: "settings"
                 tooltip: "Network Settings"
                 onClicked: { Ui.close(); Ui.openSettings("network"); }
             }
@@ -62,16 +62,14 @@ PanelPopup {
                 anchors.margins: 10
                 spacing: 10
 
-                KIcon {
-                    name: Net.wiredConnected ? "network-wired-activated" : "network-wired-disconnected"
-                    line: true
-                    fallback: "network-wired"
-                    implicitSize: 22
+                LineIcon {
+                    name: Net.wiredConnected ? "network" : "unplug"
+                    size: 22
                 }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
-                    KText { text: "Wired Connection"; Layout.fillWidth: true }
+                    KText { text: "Wired connection"; Layout.fillWidth: true }
                     KText {
                         text: {
                             const w = Net.wired;

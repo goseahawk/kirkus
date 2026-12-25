@@ -73,12 +73,12 @@ PanelPopup {
                 sourceSize: Qt.size(480, 480)
             }
 
-            KIcon {
+            LineIcon {
                 anchors.centerIn: parent
                 visible: art.status !== Image.Ready
-                name: "media-album-cover"
-                fallback: "audio-x-generic"
-                implicitSize: 96
+                name: "music"
+                size: 80
+                color: Theme.mix(Theme.text, Theme.window, 0.6)
             }
         }
 
@@ -129,8 +129,8 @@ PanelPopup {
 
             RoundButton {
                 size: 44
-                iconSize: 20
-                icon: "media-skip-backward"
+                iconSize: 22
+                icon: "skip-back-filled"
                 tooltip: "Previous"
                 enabled: root.player !== null && root.player.canGoPrevious
                 onClicked: Media.previous()
@@ -143,10 +143,10 @@ PanelPopup {
                 color: playMouse.pressed ? Theme.accentFillPressed : playMouse.containsMouse ? Theme.accentFillHover : Theme.accentFill
                 Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
 
-                TintIcon {
+                LineIcon {
                     anchors.centerIn: parent
-                    size: 26
-                    name: Media.playing ? "media-playback-pause" : "media-playback-start"
+                    size: 28
+                    name: Media.playing ? "pause-filled" : "play-filled"
                     color: Theme.accentText
                 }
                 MouseArea {
@@ -159,8 +159,8 @@ PanelPopup {
 
             RoundButton {
                 size: 44
-                iconSize: 20
-                icon: "media-skip-forward"
+                iconSize: 22
+                icon: "skip-forward-filled"
                 tooltip: "Next"
                 enabled: root.player !== null && root.player.canGoNext
                 onClicked: Media.next()

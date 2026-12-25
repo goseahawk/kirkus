@@ -9,6 +9,7 @@
 #   kirkshell terminal [COMMAND...]  kirkshell files [FOLDER]
 #   kirkshell titlebars build|rebuild|status
 #   kirkshell tray build|status   (older apps' tray icons)
+#   kirkshell login-screen on|off (one like the lock screen, or the earlier one)
 #   kirkshell check      (Hyprland checks Kirkshell's settings and yours)
 #   kirkshell update | uninstall | version
 
@@ -317,6 +318,13 @@ case $1 in
         shift; exec "$KIRKSHELL_DIR/install.sh" --update "$@" ;;
     uninstall)
         shift; exec "$KIRKSHELL_DIR/install.sh" --uninstall "$@" ;;
+    login-screen)
+        # (from a text console too, should the login screen not work)
+        case ${2:-} in
+            on|off) sudo /usr/local/lib/kirkshell/kirkshell-admin loginscreen "$2" >/dev/null || exit 1
+                    echo "You'll see it the next time you log out or start the computer." ;;
+            *) echo "Usage: kirkshell login-screen on|off" >&2; exit 2 ;;
+        esac ;;
     check)
         # works from a text console too, when Kirkshell won't start
         command -v Hyprland >/dev/null || { echo "kirkshell: Hyprland is not installed" >&2; exit 1; }
