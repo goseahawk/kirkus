@@ -5,8 +5,8 @@
 #
 # It looks for a newer Kirkshell every day, so main (a release published by hand, kirk-update --main) is never
 # more than a day behind it; by hand is quicker: Actions > Kirkshell > Run workflow. The Weekly release
-# workflow runs it with the new Arch date, before releasing. And it runs when arch-date or kirkshell/ change
-# on main, then with the Kirkshell that kirkus has.
+# workflow runs it with the new Arch date, before releasing. And it runs when arch-date, kirkshell/ or
+# System Update (made of Kirkshell's parts) change on main, then with the Kirkshell that kirkus has.
 #
 # If Kirkshell's newest version doesn't pass, kirkus keeps the one it has, and an issue says why (closed again
 # when a later one passes). If that one doesn't work on the Arch date either, this fails, and the weekly
@@ -19,6 +19,7 @@ on:
     paths:
       - arch-date
       - "kirkshell/**"
+      - "overlay/installed/usr/share/kirkus/system-update/**"
       - .github/workflows/kirkshell.yml
   schedule:
     - cron: "23 5 * * *"       # (well away from the weekly release, which uses it too)

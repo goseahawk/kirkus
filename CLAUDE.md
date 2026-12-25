@@ -92,21 +92,23 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
 
 ## GUI apps
 
-The owner wants every custom window to look like KDE made it, to fit with Kirkshell and KDE's apps:
+The owner wants kirkus's own windows to look and work like Kirkshell's:
 
-- Simple choices and messages: kdialog. Anything bigger: PyQt6 with Qt Widgets, which picks up Breeze
-  and the colour scheme through KDE's platform theme. No stylesheets or hand-picked colours; a colour
-  KDE names (positive, negative...) comes from kdeglobals, as `kirk-system-update` reads it.
-- Settings windows work like KDE's: changes take effect on Apply, with Help, Defaults and Reset on the
-  left and OK, Apply and Cancel on the right (a QDialogButtonBox with those standard buttons gets KDE's
-  order and icons), and closing with an unapplied change asks. Actions (Update Now) act at once.
-- KDE's HIG: forms with right-aligned labels, title case for buttons, headings and window titles,
-  sentence case for labels and options, "…" on buttons that open a dialog, Breeze icon names,
-  KMessageWidget-style inline messages.
-- Check the look in Kirkshell (see Testing) and show screenshots.
-- The live USB's start screen (`overlay/airootfs/usr/share/kirkus/live/launcher.py`) is the one
-  window without a desktop, and KDE's platform theme would add about 290 MiB to the ISO. So it sets
-  what that would itself: Breeze, the palette from `/etc/xdg/kdeglobals` (a copy of the
+- They're made of Kirkshell's parts: QML that Quickshell runs, with `common` and `settings` as links to
+  Kirkshell's folders. System Update is the model (`overlay/installed/usr/share/kirkus/system-update`, with a
+  Python program behind the window; DEVELOPMENT.md → "System Update"). No colours, fonts or controls of their
+  own where Kirkshell has one: `Theme`, `KButton`, `SwitchRow`, `ChoiceRow`, `Card`, `Note`, `LineIcon`...
+- Only use parts and properties that the Kirkshell in `overlay/` has, and have `kirkshell/check.sh` open the
+  window, so that a new Kirkshell that breaks it doesn't come in.
+- As in Kirkshell Settings: choices take effect at once (no Apply), a question first where something is hard
+  to undo, one button in the accent color at most, title case for buttons, page names and window titles, and
+  everything else written like a sentence. Plain words, American spelling, "…" on buttons that ask something
+  first.
+- Simple choices and messages from scripts: kdialog and `kirk-notify`.
+- Try it in light and dark, in a small window, and in every state, and show screenshots.
+- The live USB's start screen (`overlay/airootfs/usr/share/kirkus/live/launcher.py`) is the exception. It's
+  PyQt6 in KDE's style: there's no desktop on the live USB, and KDE's platform theme would add about 290 MiB
+  to the ISO. So it sets what that would itself: Breeze, the palette from `/etc/xdg/kdeglobals` (a copy of the
   installed one), Breeze Dark icons recoloured to the scheme, Noto Sans. It renders pixel-identical
   to KDE's own theming; keep it that way. Openbox there has a matching theme
   (`overlay/airootfs/usr/share/themes/kirkus`). Test it on Arch's real packages too: Arch mirrors
@@ -156,16 +158,17 @@ There's no way to try kirkus on real hardware from here, so:
   chroot in its WORK folder. `KIRK_TEST_CONTAINER=yes kirkshell/ci.sh newest OUT` does everything the
   Kirkshell workflow does, on a bare Arch chroot made for it. Both download the icons;
   `KIRKSHELL_CONFLUX_REPO` and `KIRKSHELL_CONFLUX_COMMIT` can name a made-up set instead.
-- The desktop on real Hyprland, title bars included: QEMU as for boot changes below, with
+- One window or scene on the real Hyprland, title bars included: Kirkshell's project has a test session with a
+  pretend graphics card, `tests/session/run.sh SCRIPT` (not as root; `tools/pictures` uses it).
+- The whole way from the login screen on real Hyprland: QEMU as for boot changes below, with
   `-device virtio-vga` and 4 CPUs (software graphics; a minute or so from the login to the panel, and
   windows take 20 seconds). Where an app's window stays empty, start the app with
   `LP_NATIVE_VECTOR_WIDTH=128`: QEMU gets the wider vector instructions wrong. Not Hyprland itself, which
   crashes with it. Turn blur and animations off in `~/.config/kirkshell/hyprland.lua` before an account's first
   login: with them Hyprland crashes too, or crawls. A touchpad can be made with uinput.
-- Python windows: logic offscreen (`QT_QPA_PLATFORM=offscreen`, PyQt6 from pip), with `KIRK_TEST_*`
-  variables pointing the window at a fake system and a fake GitHub; the real look in the desktop that
-  `check.sh` opens. `kirk-update` and `kirk-auto-update` take `KIRK_TEST_ROOT` and `KIRK_TEST_BIN` the
-  same way.
+- System Update: `tools/pretend-updates.sh FOLDER STATE` makes a pretend computer and GitHub in that state,
+  which `KIRK_TEST_*` variables point the window at. `backend.py` runs by itself too: it reads and writes lines
+  of JSON. `kirk-update` and `kirk-auto-update` take `KIRK_TEST_ROOT` and `KIRK_TEST_BIN` the same way.
 - Update changes: `sudo tools/long-jump.sh WORK OLD_DAY` runs here too (about 25 GB; set `KIRK_TEST_CA`
   to the proxy's certificate). Mock tests of the package steps can't show what Arch's real packages do.
 - Boot changes: QEMU with OVMF works, without KVM (a minute or two per boot). pacstrap a small Btrfs

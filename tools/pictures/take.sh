@@ -20,8 +20,8 @@ parts=("$@")
 home=$(getent passwd "$account" | cut -d: -f6)
 
 pacman -S --needed --noconfirm --noprogressbar gcc pkgconf python-dbusmock imagemagick libwebp cliphist \
-  firefox konsole dolphin kdegraphics-thumbnailers kate gwenview okular discover fastfetch kdialog python-pyqt6 timeshift \
-  openbox xorg-server-xvfb xorg-xsetroot breeze breeze-icons noto-fonts \
+  firefox konsole dolphin kdegraphics-thumbnailers kate gwenview okular discover fastfetch kdialog timeshift \
+  openbox xorg-server-xvfb xorg-xsetroot python-pyqt6 breeze breeze-icons noto-fonts \
   grub mtools dosfstools qemu-system-x86 edk2-ovmf > /tmp/pictures-packages.log 2>&1 \
   || { cat /tmp/pictures-packages.log; exit 1; }
 # (dates the American way, as most people's first look at kirkus will have them)
@@ -30,6 +30,7 @@ localedef -i en_US -f UTF-8 en_US.UTF-8
 # This is a new version of kirkus, on a computer that has had it for a while
 version=$(date +%y.%m.%d) day=$(sh /usr/local/bin/kirk-mirrorlist --read "$here/../../arch-date")
 printf 'VERSION=%s\nARCH_DATE=%s\n' "$version" "$day" > /etc/kirk-release
+ln -sf ../usr/lib/os-release /etc/os-release      # (in Arch's container it's a file of its own)
 /usr/local/bin/kirk-branding
 usermod -c Kirk "$account"
 
@@ -37,30 +38,24 @@ t=$(mktemp -d /tmp/pictures.XXXX)
 chmod 755 "$t"
 jobs=()
 trap 'kill "${jobs[@]}" 2>/dev/null || true; rm -rf -- "$t"' EXIT
-mkdir -p "$out" "$t"/{bin,out,system/bin,system/run/kirkus,system/var/log/kirkus,github/"$version"}
+mkdir -p "$out" "$t"/{bin,out}
 
-# What System Update shows
-before=$(date -d '7 days ago' +%y.%m.%d)
-cat > "$t/system/bin/kirk-update" <<END
-#!/bin/sh
-printf '%s\n' VERSION=$version ARCH_DATE=$day SOURCE=$version AUTO=yes LAST_UPDATE=$(date -d '3 hours ago' +%s) \\
-  PREVIOUS=$before SKIP= RESTART=no FS=btrfs REPO=goseahawk/kirkus ARCH_MODE=no
-END
-echo "[{\"tag_name\": \"$version\", \"body\": \"\", \"published_at\": \"$(date -u +%FT%TZ)\"}]" > "$t/github/releases.json"
-echo "$day" > "$t/github/$version/arch-date"
+# What System Update shows: a new version
+"$here/../pretend-updates.sh" "$t/updates" ready
+mapfile -t updates < "$t/updates/env"
 # A screen with a brightness
 cat > "$t/bin/brightnessctl" <<'END'
 #!/bin/sh
 case "$*" in *kbd*) ;; *backlight*) echo "panel,backlight,722,71%,1017" ;; esac
 END
-chmod 755 "$t"/bin/* "$t"/system/bin/*
+chmod 755 "$t"/bin/*
 cp "$here/computer.py" "$here/scenes.sh" "$t/"
 chown -R "$account:" "$t"
 
 as_account() {
   runuser -u "$account" -- env -i -C "$home" HOME="$home" USER="$account" LOGNAME="$account" SHELL=/bin/bash \
     LANG=en_US.UTF-8 PATH="$t/bin:/usr/local/bin:/usr/bin" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$t/laptop" \
-    KIRK_TEST_ROOT="$t/system" KIRK_TEST_BIN="$t/system/bin" KIRK_TEST_GITHUB="$t/github" "$@"
+    "${updates[@]}" "$@"
 }
 desktop() {   # desktop MODE
   as_account LIKE="$home" SIZE=2880x1800 SCALE=2 NOSHELL=1 OUT="$t/out" PLUGINS=/usr/lib/kirkus/kirkshell/plugins \

@@ -4,6 +4,7 @@
 #   - the desktop opens the way an account gets it from the login screen (kirk-session, then
 #     kirk-session-theme), shows Dolphin and Konsole, the launcher, every page of Kirkshell Settings, the
 #     lock and the log out screen, and nothing in it failed to load;
+#   - System Update opens, kirkus's own window made of Kirkshell's parts;
 #   - the login screens open: Kirkshell's, which looks like the lock screen, and kirkus's own.
 # Hyprland itself needs a graphics card, which test machines don't have. sway and mock-hyprland.py stand in
 # for it, so what Hyprland does (moving windows, title bars, gestures) isn't covered.
@@ -53,6 +54,9 @@ chown -R "$uid:$gid" "$t"
 as_account Hyprland --verify-config --config "$kirkshell/hypr/hyprland.lua" > "$t/config.log" 2>&1 \
   || { cat "$t/config.log" >&2; fail "Hyprland doesn't accept Kirkshell's configuration"; }
 echo "Hyprland accepts Kirkshell's configuration."
+
+# What a part that failed to load leaves in a log
+errors='is not a type|is not installed|Cannot assign|(Reference|Type|Syntax|Range)Error|Error loading|Failed to load'
 
 # ----------------------------------------------------------------------------------- the desktop itself
 # What kirkshell-start runs in place of Hyprland
@@ -162,6 +166,36 @@ for page in "${pages[@]}"; do
   picture "settings-$page"
 done
 shell settings close
+
+# ---------------------------------------------------------------------------------------- System Update
+# On two pretend computers: one that's updating, and one with a new version, with each of its pages
+update_window() { in_session hyprctl -j clients | grep -q '"class": "kirkus-auto-update"'; }
+for state in running ready; do
+  "$here/../tools/pretend-updates.sh" "$t/$state" "$state"
+  chown -R "$uid:$gid" "$t/$state"
+  mapfile -t pretend < "$t/$state/env"
+  in_session env "${pretend[@]}" kirk-system-update > "$t/update.log" 2>&1 &
+  updates=$!
+  for _ in $(seq 60); do if update_window; then break; fi; sleep 0.5; done
+  sleep 2
+  wanted=(updates)
+  if [[ $state == ready ]]; then wanted+=(versions history); fi
+  for page in "${wanted[@]}"; do
+    # (it's open: this shows the page)
+    in_session timeout 20 kirk-system-update "$page" >> "$t/update.log" 2>&1 || fail "System Update doesn't answer"
+    sleep 1.5
+    picture "system-update-$state-$page"
+  done
+  if ! update_window || grep -E "$errors" "$t/update.log" || [[ -e $t/$state/asked ]]; then
+    cat "$t/update.log" >&2
+    fail "System Update didn't open as it should ($state)"
+  fi
+  in_session qs kill -p /usr/share/kirkus/system-update > /dev/null
+  wait "$updates" || true
+done
+echo "System Update opens, with its pages."
+
+# ------------------------------------------------------------------------- the lock and the log out screen
 shell lock lock
 sleep 2
 [[ $(shell lock isLocked) == true ]] || fail "the lock screen didn't come up"
@@ -172,7 +206,6 @@ sleep 2
 picture log-out
 kill -0 "$session" 2>/dev/null || fail "the desktop closed by itself"
 
-errors='is not a type|is not installed|Cannot assign|(Reference|Type|Syntax|Range)Error|Error loading|Failed to load'
 if grep -E "$errors" "$t/shell.log"; then
   fail "parts of the desktop failed to load (see the lines above)"
 fi

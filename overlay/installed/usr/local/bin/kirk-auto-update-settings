@@ -1,6 +1,6 @@
 #!/bin/bash
-# The plain version of System Update, for when its window (kirk-system-update) can't start because
-# PyQt6 is missing: the automatic update setting, with kdialog. Updating now: sudo kirk-update
+# The plain version of System Update, for when its window (kirk-system-update) can't open: the automatic
+# update setting, with kdialog. Updating now: sudo kirk-update
 mode=$(/usr/local/bin/kirk-update --status | sed -n 's/^AUTO=//p')
 last=$(/usr/local/bin/kirk-auto-update status | sed -n 2p)
 case $mode in notify) cur=notify ;; no) cur=off ;; *) cur=on ;; esac

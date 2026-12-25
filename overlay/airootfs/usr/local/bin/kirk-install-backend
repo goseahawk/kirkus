@@ -92,7 +92,7 @@ EXTRA_PKGS=(
   bluez bluez-utils bolt
   firefox konsole dolphin kate ark gwenview okular discover flatpak plasma-systemmonitor
   noto-fonts noto-fonts-emoji fastfetch
-  kdialog kimageformats kio-fuse qqc2-desktop-style python-pyqt6 xorg-xhost
+  kdialog kimageformats kio-fuse qqc2-desktop-style python xorg-xhost
   sddm xf86-input-libinput plymouth
   ufw plasma-firewall
 )

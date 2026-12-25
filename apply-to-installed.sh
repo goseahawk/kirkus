@@ -38,12 +38,17 @@ copy_tree() {
     skip=no
     for k in "${KEEP[@]}"; do [[ $rel == "$k" && -e /$rel ]] && skip=yes; done
     [[ $skip == yes ]] && continue
+    if [[ -L $from/$rel ]]; then      # (System Update's links to Kirkshell's parts)
+      mkdir -p "$(dirname "/$rel")"
+      ln -sfnT "$(readlink "$from/$rel")" "/$rel"
+      continue
+    fi
     case $rel in
       usr/local/bin/*|usr/local/lib/*|usr/lib/systemd/system-sleep/*|etc/grub.d/*) mode=755 ;;
       *) mode=644 ;;
     esac
     install -D -o root -g root -m "$mode" "$from/$rel" "/$rel"
-  done < <(cd "$from" && find . -path ./usr/share/kirkshell -prune -o -type f -print0)
+  done < <(cd "$from" && find . -path ./usr/share/kirkshell -prune -o \( -type f -o -type l \) -print0)
 }
 
 # Kirkshell's folder is swapped in whole. A desktop that's running watches the files it started with, and
@@ -99,7 +104,7 @@ mapfile -t DESKTOP < <(sed 's/[<>=].*//' "$SRC/usr/share/kirkshell/packages")
 DESKTOP+=(sddm plasma-firewall plasma-systemmonitor kimageformats kio-fuse qqc2-desktop-style
           noto-fonts-emoji xorg-xhost)
 PKGS=("${DESKTOP[@]}" linux-firmware fastfetch discover flatpak xf86-input-libinput plymouth bolt
-      power-profiles-daemon zram-generator ufw python-pyqt6)
+      power-profiles-daemon zram-generator ufw python)
 case $KIRK_CPU in
   intel) PKGS+=(intel-ucode thermald) ;;
   amd)   PKGS+=(amd-ucode) ;;

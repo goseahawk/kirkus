@@ -199,8 +199,8 @@ Arch's real packages. In a chroot it sets up a kirkus computer as it was on an o
 from then, what that release's installer installs, from that day, Arch's signing keys as they were that
 day, and the release that used that day. Then it wakes the computer up today, updates it as
 `kirk-update` does, and checks the result: every package at the new day, none missing or without what it
-needs, the boot image and the Broadcom driver built for the new kernel, SDDM, PyQt6 and `kirk-update` able
-to start, and the desktop opening (`kirkshell/check.sh`). A computer from Plasma's time then updates once
+needs, the boot image and the Broadcom driver built for the new kernel, SDDM and `kirk-update` able to
+start, and the desktop and System Update opening (`kirkshell/check.sh`). A computer from Plasma's time then updates once
 more, which takes Plasma away, and is checked again (see "From KDE Plasma"). Last, the computer goes back to
 the packages of the day before in `arch-date-history`, and is checked too. The Weekly release runs it on
 the new day from half a year and a year back (the latest day in `arch-date-history` on or before each;
@@ -218,27 +218,37 @@ until kirkus is that old, its first day).
 
 ## System Update
 
-`kirk-system-update` (PyQt6) is the System Update app (`kirkus-auto-update.desktop`). It
-shows the version, its Arch date and when it was last updated; a card with the current state
-(checking, up to date, a new version with What's New, running with progress, finished, didn't finish,
-skipped because the computer went back from it); the automatic update setting; Go Back (to the version
-before, from the history, if it names an Arch day), Other Versions and Snapshots (Timeshift, on
-Btrfs); and the update history.
+The System Update app (`kirkus-auto-update.desktop`) looks and works like Kirkshell Settings, because it's made
+of the same parts. `kirk-system-update [updates | versions | history]` opens it with Quickshell, at that page;
+if it's open already, it comes to the front. It's in `/usr/share/kirkus/system-update`:
 
-- It runs as the user. It reads `kirk-update --status`, `/run/kirkus` and the history, and asks
-  GitHub's API for the releases and raw.githubusercontent.com for each one's `arch-date`.
-- Changes go through pkexec: `org.kirkus.update` for `kirk-update --start [--goto VERSION]`, which
-  starts `kirk-update-now.service` or `kirk-update-goto@VERSION.service`, so closing the window never
-  stops an update; `org.kirkus.auto-update` for `kirk-auto-update on|notify|off`.
-- **Updates from** shows the source; **Change…** opens the Update Source dialog (kirkus versions or Arch
-  mode), applied like the other setting. In Arch mode the window shows Arch's news since the last update
-  (from archlinux.org's feed) and doesn't offer Go Back or Other Versions.
-- It looks and behaves like KDE's own settings windows: the setting changes on Apply, with Help,
-  Defaults, Reset, OK, Apply and Cancel along the bottom, and asks before closing with an unapplied
-  change. See "GUI apps" in CLAUDE.md.
-- Without PyQt6 it opens `kirk-auto-update-settings`, the setting alone, with kdialog.
+- **`shell.qml` and the pages** only show things. `common` and `settings` are links to Kirkshell's folders, so
+  the colours, light or dark, and every button and switch are Kirkshell's, and change along with it.
+  `kirkshell/check.sh` opens the window with every new Kirkshell, so one that changes a part the window uses
+  doesn't come in until the window fits it. Only use what the Kirkshell in `overlay/` has.
+- **`backend.py`** does the rest, as the user. It reads `kirk-update --status`, `/run/kirkus` and the history,
+  asks GitHub's API for the releases, raw.githubusercontent.com for each one's `arch-date` and, in Arch mode,
+  archlinux.org for the news, and tells the window what to show as lines of JSON. The window sends back what's
+  clicked. Both are explained at the top of the file.
+
+What it shows:
+
+- **Updates:** a card with the current state (checking, up to date, a new version, running with progress and
+  its output, finished, didn't finish, skipped because the computer went back from it), automatic updates, and
+  Arch mode, with Arch's news since the last update.
+- **Versions:** going back to the version before (from the history, if it names an Arch day), snapshots
+  (Timeshift, on Btrfs), and every version with its notes. Switching isn't offered in Arch mode.
+- **History:** this computer's updates.
+
+Changes take effect at once, like Kirkshell's, and go through pkexec, which asks for the password:
+`org.kirkus.update` for `kirk-update --start [--goto VERSION]` and `--arch-mode`, `org.kirkus.auto-update` for
+`kirk-auto-update on|notify|off`. `--start` starts `kirk-update-now.service` or
+`kirk-update-goto@VERSION.service`, so closing the window never stops an update.
+
+- If the window can't open, `kirk-auto-update-settings` does: the setting alone, with kdialog.
 - What's New shows each release's notes up to the line `<!-- end of notes -->`, which the Build ISO
   workflow puts above the install instructions.
+- `tools/pretend-updates.sh` makes pretend computers to try it on, in any state.
 
 ## The installer
 
@@ -246,7 +256,7 @@ Btrfs); and the update history.
 
 On the live USB, logging in on the first console starts X with `kirk-live-gui`: Openbox, with its
 kirkus theme (title bars like KDE's Breeze, `usr/share/themes/kirkus`), and the start screen,
-`/usr/share/kirkus/live/launcher.py`. It's a PyQt6 app that looks like KDE made it: two Breeze
+`/usr/share/kirkus/live/launcher.py`. It's a PyQt6 app in KDE's style: two Breeze
 buttons (Connect to Wi-Fi, Install kirkus), each opening an xterm, the network status from `nmcli`,
 and Restart / Shut Down / Text Console. While the installer's window is open, those three ask first.
 "Text Console" ends the X session and shows the text instructions (`welcome`; `gui` restarts it).

@@ -248,7 +248,8 @@ check_computer() {   # check_computer VERSION: after an update to that version
   check "all ${#WANTED[@]} packages kirkus wants are there" inside pacman -Qq "${WANTED[@]}"
   check "the boot image was rebuilt" test "$R/boot/initramfs-linux.img" -nt "$R/root/update-started"
   check "the Wi-Fi driver is built for linux $kernel" bash -c "ls '$R/usr/lib/modules/$kernel'/updates/dkms/wl.ko*"
-  check "kirkus's windows can start (PyQt6)" inside python3 -c 'from PyQt6 import QtWidgets'
+  check "System Update has everything it needs" inside bash -c 'cd /usr/share/kirkus/system-update &&
+    ls common/Theme.qml settings/SettingsPage.qml && qs --version && python3 -I backend.py < /dev/null | grep "about"'
   # (sddm has no --version: it would start the login screen)
   check "the login screen has everything it needs" \
     inside bash -c '! ldd /usr/bin/sddm /usr/bin/sddm-greeter-qt6 /usr/lib/sddm/sddm-helper | grep -F "not found"'

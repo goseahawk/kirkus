@@ -32,10 +32,10 @@ sed -i 's|<GroupState-Devices-IsHidden>false<|<GroupState-Devices-IsHidden>true<
 # System Update by itself, over the wallpaper
 if [[ " $scenes " == *" system-update "* ]]; then
   app kirk-system-update
-  place "system update" 390 143 660 572
+  place "system update" 310 143 820 556
   sleep 3
   focus "system update"
-  picture system-update 1040x650+200+92
+  picture system-update 1040x650+200+78
   hyprctl dispatch "hl.dsp.window.close({ window = 'address:$(windows "system update" | tail -1)' })" > /dev/null
   sleep 1
 fi
