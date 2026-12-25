@@ -496,10 +496,10 @@ graphics card, so sway and `mock-hyprland.py` stand in for it. The pictures are 
 look at them. If everything passes, it commits that version to main.
 
 - If the newest version doesn't pass, kirkus keeps the one it has, and an issue says why (it's closed when a
-  later one passes). If the one kirkus has doesn't pass either, the run fails and the weekly release waits.
+  later one passes). That version is tried again once a day, a newer one within the hour. If the one kirkus has doesn't pass either, the run fails and the weekly release waits.
   That's to be expected now and then: a new Hyprland can need a change in Kirkshell.
-- It runs every day if there's a newer Kirkshell than the one in main, so a release published by hand, and
-  `kirk-update --main`, are at most a day behind; in every weekly release, with the new Arch date; when
+- It looks every hour whether there's a newer Kirkshell than the one in main, so a release published by hand,
+  and `kirk-update --main`, are hardly ever behind; in every weekly release, with the new Arch date; when
   `arch-date` or `kirkshell/` change on main, with the version kirkus has; and by hand (Actions → Kirkshell
   → Run workflow), to have a new Kirkshell in main right away. Publishing a release is a step of its own.
 - What Hyprland does itself (moving windows, title bars, gestures) isn't covered. Try that on a real

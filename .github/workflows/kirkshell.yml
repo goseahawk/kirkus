@@ -3,13 +3,13 @@
 # builds the parts that fit one version of Hyprland only, and commits the result to overlay/installed.
 # See kirkshell/ and DEVELOPMENT.md, "Kirkshell".
 #
-# It looks for a newer Kirkshell every day, so main (a release published by hand, kirk-update --main) is never
-# more than a day behind it; by hand is quicker: Actions > Kirkshell > Run workflow. The Weekly release
+# It looks for a newer Kirkshell every hour, so main (a release published by hand, kirk-update --main) is never
+# far behind it; by hand is quicker: Actions > Kirkshell > Run workflow. The Weekly release
 # workflow runs it with the new Arch date, before releasing. And it runs when arch-date, kirkshell/ or
 # System Update (made of Kirkshell's parts) change on main, then with the Kirkshell that kirkus has.
 #
 # If Kirkshell's newest version doesn't pass, kirkus keeps the one it has, and an issue says why (closed again
-# when a later one passes). If that one doesn't work on the Arch date either, this fails, and the weekly
+# when a later one passes). That version is tried again once a day; a newer one right away. If that one doesn't work on the Arch date either, this fails, and the weekly
 # release waits.
 name: Kirkshell
 
@@ -22,7 +22,7 @@ on:
       - "overlay/installed/usr/share/kirkus/system-update/**"
       - .github/workflows/kirkshell.yml
   schedule:
-    - cron: "23 5 * * *"       # (well away from the weekly release, which uses it too)
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       newest:
@@ -52,7 +52,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The daily run: is there a newer Kirkshell than the one in kirkus? (If GitHub doesn't say: tomorrow then.)
+  # The hourly run: is there a newer Kirkshell than the one in kirkus? (If GitHub doesn't say: next time then.)
   # The event is "schedule" for the weekly release as well, which names a day.
   look:
     if: github.event_name == 'schedule' && inputs.day == ''
@@ -65,11 +65,20 @@ jobs:
         with:
           ref: main
       - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           has=$(sed -n 's/^commit=//p' overlay/installed/usr/share/kirkshell/version)
           newest=$(git ls-remote https://github.com/goseahawk/Kirkshell HEAD | awk '$2 == "HEAD" { print $1 }')
           echo "In kirkus: $has. Newest: ${newest:-no answer}."
-          if [[ -n $newest && $newest != "$has" ]]; then echo "newer=yes" >> "$GITHUB_OUTPUT"; fi
+          if [[ -z $newest || $newest == "$has" ]]; then exit 0; fi
+          # One that didn't pass (the issue names it) is tried again once a day: a download may have failed.
+          if [[ $(date -u +%H) != 05 ]]; then
+            tried=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --json title,body,comments \
+              --search "\"Kirkshell's newest version isn't in kirkus: it didn't pass\" in:title" || true)
+            if [[ $tried == *"$newest"* ]]; then echo "It didn't pass earlier."; exit 0; fi
+          fi
+          echo "newer=yes" >> "$GITHUB_OUTPUT"
 
   kirkshell:
     needs: look
@@ -107,9 +116,10 @@ jobs:
               bash /src/kirkshell/ci.sh "$1" /out 2>&1 | tee "$OUT/$1.log"
           }
           if [[ $NEWEST == true ]]; then
+            newest=$(git ls-remote https://github.com/goseahawk/Kirkshell HEAD | awk '$2 == "HEAD" { print $1 }' || true)
             if try newest; then exit 0; fi
             echo "::warning::Kirkshell's newest version didn't pass. Trying the one kirkus has."
-            touch "$OUT/newest-failed"
+            echo "$newest" > "$OUT/newest-failed"
             git checkout -q -- overlay && git clean -qfd overlay
           fi
           try keep
@@ -186,6 +196,10 @@ jobs:
             title=$not_in
             log=$OUT/newest.log
             what="The Kirkshell workflow tried Kirkshell's newest version on the Arch packages from ${day:-arch-date}, and it didn't pass. kirkus keeps the version it has, which works."
+            newest=$(cat "$OUT/newest-failed")
+            what+="
+
+          Kirkshell's commit: $newest"
           else
             if [[ $NEWEST == true ]]; then
               for n in $(open_issues "$not_in"); do
@@ -206,6 +220,10 @@ jobs:
           \`\`\`
 
           (Opened by the Kirkshell workflow.)"
-          if [[ -z $(open_issues "$title") ]]; then
+          n=$(open_issues "$title" | head -1)
+          if [[ -z $n ]]; then
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          elif [[ -n ${newest-} && $(gh issue view "$n" --repo "$GITHUB_REPOSITORY" --json body,comments) != *"$newest"* ]]; then
+            # (the hourly run reads this, to leave that version alone)
+            gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "Kirkshell's commit $newest didn't pass either: $RUN"
           fi

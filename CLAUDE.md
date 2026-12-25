@@ -84,7 +84,7 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   `kirkshell/update.sh` writes. Never edit those in kirkus: change Kirkshell, then bring the version in
   with the Kirkshell workflow (or `update.sh`). The workflow also builds the parts for the day's Hyprland
   (`usr/lib/kirkus/kirkshell`); never commit a build made anywhere else. Main gets Kirkshell's newest
-  version by itself, every day and in the Weekly release, when it passes the tests. What Kirkshell's
+  version by itself, within an hour or so and in the Weekly release, when it passes the tests. What Kirkshell's
   installer does for an account happens at login (`kirk-session`; `kirk-session-theme` runs the installer's
   own steps for the look). DEVELOPMENT.md → "Kirkshell".
 - **From KDE Plasma:** `apply-to-installed.sh` still moves computers from before Kirkshell over, in two
