@@ -3,7 +3,7 @@
 // The kirkus bird, faded so it doesn't compete with the password field, drawn with exactly the same
 // arithmetic as the GRUB background. Under it, the password field, which carries your name. Clock at the
 // top, session, user and power controls along the bottom, so nothing competes with the centre. Colours
-// are the brand palette: Ink #16171b, Bone #f3efe6, Marigold #f2a93b.
+// are the brand palette: Ink #16171b, Bone #f3efe6, purple #9b6ef3.
 import QtQuick
 
 Rectangle {
@@ -24,8 +24,9 @@ Rectangle {
 
     readonly property color textColor: "#f3efe6"      // Bone
     readonly property color dimColor: "#8f8b83"       // Bone, dimmed
-    readonly property color accent: "#f2a93b"         // Marigold
-    readonly property color accentHover: "#f5ba60"
+    readonly property color accent: "#9b6ef3"         // purple
+    readonly property color accentFill: "#8852f1"     // the same, deeper, behind white
+    readonly property color accentFillHover: "#7a4ad9"
     // the brand typeface, bundled in /usr/share/fonts/kirkus. If it's missing, Qt substitutes a
     // standard sans automatically.
     readonly property string fontFamily: "DM Sans"
@@ -158,7 +159,8 @@ Rectangle {
                 echoMode: TextInput.Password
                 passwordCharacter: "●"
                 color: root.textColor
-                selectionColor: root.accent
+                selectionColor: root.accentFill
+                selectedTextColor: "white"
                 font.family: root.fontFamily
                 font.pixelSize: 15
                 clip: true
@@ -185,13 +187,13 @@ Rectangle {
                 width: 32
                 height: 32
                 radius: 16
-                color: goArea.containsMouse ? root.accentHover : root.accent
+                color: goArea.containsMouse ? root.accentFillHover : root.accentFill
                 opacity: password.text.length > 0 && !root.busy ? 1 : 0.35
 
                 Text {
                     anchors.centerIn: parent
                     text: "→"
-                    color: "#16171b"        // Ink on Marigold
+                    color: "white"
                     font.family: root.fontFamily
                     font.pixelSize: 17
                 }

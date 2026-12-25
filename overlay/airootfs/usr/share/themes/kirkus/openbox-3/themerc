@@ -50,7 +50,7 @@ window.inactive.button.pressed.image.color: #c85a52
 window.inactive.button.disabled.bg: parentrelative
 window.inactive.button.disabled.image.color: #4a4a4a
 
-# Alt+Tab's window list and menus: Window colours, Marigold with Ink text for the chosen one
+# Alt+Tab's window list and menus: Window colours, and the selection's for the chosen one
 osd.border.width: 1
 osd.border.color: #36373d
 osd.bg: flat solid
@@ -58,7 +58,7 @@ osd.bg.color: #1f2025
 osd.label.bg: parentrelative
 osd.label.text.color: #f3efe6
 osd.hilight.bg: flat solid
-osd.hilight.bg.color: #f2a93b
+osd.hilight.bg.color: #7353b2
 osd.unhilight.bg: flat solid
 osd.unhilight.bg.color: #36373d
 menu.border.width: 1
@@ -68,8 +68,8 @@ menu.items.bg.color: #1f2025
 menu.items.text.color: #f3efe6
 menu.items.disabled.text.color: #78756e
 menu.items.active.bg: flat solid
-menu.items.active.bg.color: #f2a93b
-menu.items.active.text.color: #16171b
+menu.items.active.bg.color: #7353b2
+menu.items.active.text.color: #ffffff
 menu.title.bg: flat solid
 menu.title.bg.color: #1f2025
 menu.title.text.color: #f3efe6

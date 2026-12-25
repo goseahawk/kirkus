@@ -260,7 +260,7 @@ class ActionButton(QPushButton):
 
 
 class StartScreen(QWidget):
-    TERM_BG, TERM_FG, TERM_CURSOR = "#1f2025", "#f3efe6", "#f2a93b"
+    TERM_BG, TERM_FG, TERM_CURSOR = "#1f2025", "#f3efe6", "#9b6ef3"
 
     def __init__(self, scheme, icons):
         super().__init__()

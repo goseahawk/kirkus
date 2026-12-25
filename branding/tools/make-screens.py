@@ -28,7 +28,8 @@ INST = os.path.join(ROOT, "overlay", "installed")
 LIVE = os.path.join(ROOT, "overlay", "airootfs", "usr", "share", "kirkus", "live")
 FONTS = os.path.join(INST, "usr", "share", "fonts", "kirkus")
 
-INK, BONE, MARIGOLD = (0x16, 0x17, 0x1b), (0xf3, 0xef, 0xe6), (0xf2, 0xa9, 0x3b)
+INK, BONE, PURPLE = (0x16, 0x17, 0x1b), (0xf3, 0xef, 0xe6), (0x9b, 0x6e, 0xf3)
+FILL, WHITE = (0x88, 0x52, 0xf1), (0xff, 0xff, 0xff)         # the purple behind words, and those
 DIM, FIELD, FIELD_LINE, HINT = (0x8f, 0x8b, 0x83), (0x1f, 0x20, 0x25), (0x2e, 0x2f, 0x35), (0x77, 0x73, 0x6b)
 SCREEN = (1440, 900)
 MARK_INK = 140          # the bird's height on screen, px
@@ -142,13 +143,13 @@ def text(xy, s, size, fill, anchor="la", weight="Regular"):
 text((SCREEN[0] / 2, 44), "Tuesday, November 25     9:41 AM", 15, DIM, "ma")
 fx, fy = SCREEN[0] / 2 - 140, my + mark.height + 84
 d.rounded_rectangle([fx * S, fy * S, (fx + 280) * S, (fy + 42) * S], radius=21 * S,
-                    fill=FIELD, outline=MARIGOLD, width=S)      # focused, as the real screen starts
+                    fill=FIELD, outline=PURPLE, width=S)      # focused, as the real screen starts
 text((fx + 18, fy + 21), "Password for kirkus", 15, HINT, "lm")
 gx, gy = fx + 280 - 5 - 32, fy + 5
 go = Image.new("RGBA", big.size)
-ImageDraw.Draw(go).ellipse([gx * S, gy * S, (gx + 32) * S, (gy + 32) * S], fill=MARIGOLD + (89,))
+ImageDraw.Draw(go).ellipse([gx * S, gy * S, (gx + 32) * S, (gy + 32) * S], fill=FILL + (89,))
 big.alpha_composite(go)
-text((gx + 16, gy + 16), "→", 17, INK + (89,), "mm")
+text((gx + 16, gy + 16), "→", 17, WHITE + (89,), "mm")
 text((28, SCREEN[1] - 22), "Kirkshell", 13, DIM, "ls")
 x = SCREEN[0] - 28
 for label in ("Shut Down", "Restart", "Sleep"):
@@ -162,7 +163,7 @@ save(pv.convert("RGB"), INST, "usr/share/sddm/themes/kirkus/preview.png")
 def element(colour):
     m = re.search(r'<(path|circle)\b([^>]*?fill="%s"[^>]*?)\s*/?>(?:\s*</\1>)?' % colour, mark_dark)
     return f"<{m.group(1)}{re.sub(r' fill=\"[^\"]*\"', '', m.group(2))}"
-BODY, HEAD, EYE = element("#f3efe6"), element("#f2a93b"), element("#16171b")
+BODY, HEAD, EYE = element("#f3efe6"), element("#9b6ef3"), element("#16171b")
 vb = [float(v) for v in re.search(r'viewBox="([^"]*)"', mark_dark).group(1).split()]
 probe = render(mark_dark, 2000)
 _k = vb[3] / 2000
@@ -208,12 +209,12 @@ write(QUIET_DARK, INST, "usr/share/backgrounds/kirkus.svg")
 
 # ---- the bird on its own, square, for the launcher button. Its body takes the theme's text colour
 #      (KDE recolours "ColorScheme-Text"), so it's Bone on a dark panel and Ink on a light one; the
-#      head is Marigold (Kirkshell shows it in the accent colour). ----
+#      head is purple (Kirkshell shows it in the accent colour). ----
 side = max(INK_W, INK_H) * 1.06
 icon = (f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" '
         f'viewBox="{INK_X + INK_W / 2 - side / 2:.2f} {INK_Y + INK_H / 2 - side / 2:.2f} {side:.2f} {side:.2f}">'
         '<defs><style type="text/css" id="current-color-scheme">.ColorScheme-Text { color:#f3efe6; }</style></defs>'
-        f'{BODY} class="ColorScheme-Text" style="fill:currentColor"/>{HEAD} fill="#f2a93b"/>{EYE} fill="#16171b"/>'
+        f'{BODY} class="ColorScheme-Text" style="fill:currentColor"/>{HEAD} fill="#9b6ef3"/>{EYE} fill="#16171b"/>'
         '</svg>\n')
 write(icon, INST, "usr/share/icons/hicolor/scalable/apps/kirkus-mark.svg")
 
@@ -229,7 +230,7 @@ for theme, name, base in (("kirkus", "kirkus", "breeze-dark"), ("kirkus-light", 
           f"Inherits={base},hicolor\n"
           "Example=start-here-kde\n"
           "DisplayDepth=32\n"
-          # like Breeze: icons take the colour scheme's colours (Marigold folders, the bird's body)
+          # like Breeze: icons take the colour scheme's colours (folders in the accent, the bird's body)
           "FollowsColorScheme=true\n"
           "KDE-Extensions=.svg\n"
           "DesktopDefault=48\nDesktopSizes=16,22,32,48,64,128,256\n"
