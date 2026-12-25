@@ -87,7 +87,8 @@ EXTRA_PKGS=(
   base-devel git dkms sudo nano vim man-db cronie openssh htop wget
   networkmanager wpa_supplicant
   mesa vulkan-intel vulkan-radeon vulkan-nouveau intel-media-driver libva-intel-driver
-  pipewire pipewire-alsa pipewire-pulse wireplumber
+  pipewire pipewire-alsa pipewire-jack pipewire-pulse wireplumber
+  sof-firmware alsa-firmware      # for sound, on newer laptops above all: linux-firmware leaves them out
   power-profiles-daemon upower zram-generator
   bluez bluez-utils bolt
   firefox konsole dolphin kate ark gwenview okular discover flatpak plasma-systemmonitor

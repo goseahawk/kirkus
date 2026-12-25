@@ -103,8 +103,9 @@ fi
 mapfile -t DESKTOP < <(sed 's/[<>=].*//' "$SRC/usr/share/kirkshell/packages")
 DESKTOP+=(sddm plasma-firewall plasma-systemmonitor kimageformats kio-fuse qqc2-desktop-style
           noto-fonts-emoji xorg-xhost)
-PKGS=("${DESKTOP[@]}" linux-firmware fastfetch discover flatpak xf86-input-libinput plymouth bolt
-      power-profiles-daemon zram-generator ufw python)
+# (sof-firmware and alsa-firmware: what some sound cards need, newer laptops' above all)
+PKGS=("${DESKTOP[@]}" linux-firmware sof-firmware alsa-firmware fastfetch discover flatpak xf86-input-libinput
+      plymouth bolt power-profiles-daemon zram-generator ufw python)
 case $KIRK_CPU in
   intel) PKGS+=(intel-ucode thermald) ;;
   amd)   PKGS+=(amd-ucode) ;;
