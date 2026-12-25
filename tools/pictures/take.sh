@@ -1,6 +1,6 @@
 #!/bin/bash
 # Takes the pictures of kirkus on its GitHub page and website: the desktop in dark and light mode, the
-# launcher, Quick Settings, System Update, the lock screen, the live USB's start screen and the boot menu.
+# launcher, Quick Settings, System Update, the live USB's start screen and the boot menu.
 # They're real, except for what's on them: the files, networks, battery and snapshots are made up.
 #
 #     tools/pictures/take.sh ACCOUNT KIRKSHELL OUT [PART...]
@@ -20,6 +20,7 @@ parts=("$@")
 home=$(getent passwd "$account" | cut -d: -f6)
 
 pacman -S --needed --noconfirm --noprogressbar gcc pkgconf python-dbusmock imagemagick libwebp cliphist \
+  pipewire-pulse wireplumber \
   firefox konsole dolphin kdegraphics-thumbnailers kate gwenview okular discover fastfetch kdialog timeshift \
   openbox xorg-server-xvfb xorg-xsetroot python-pyqt6 breeze breeze-icons noto-fonts \
   grub mtools dosfstools qemu-system-x86 edk2-ovmf > /tmp/pictures-packages.log 2>&1 \

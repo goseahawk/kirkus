@@ -8,7 +8,7 @@
 # commands used here ("place", "focus", "picture").
 
 mode=${MODE:-dark}
-if [[ $mode == light ]]; then scenes=light-mode; else scenes=${PICTURES:-desktop launcher quick-settings system-update lock-screen}; fi
+if [[ $mode == light ]]; then scenes=light-mode; else scenes=${PICTURES:-desktop launcher quick-settings system-update}; fi
 SCENES=" "                       # (none of Kirkshell's own pictures)
 # shellcheck source=/dev/null
 source "$here/tests/session/pictures.sh"
@@ -67,10 +67,6 @@ for scene in $scenes; do
       picture quick-settings 864x540+576+360
       ipc shell closePopups; sleep 0.8 ;;
     system-update) ;;            # (taken above)
-    lock-screen)
-      ipc lock lock; sleep 3
-      picture lock-screen
-      ipc lock unlock; sleep 1 ;;
     *) echo "There is no picture $scene." >&2 ;;
   esac
 done
