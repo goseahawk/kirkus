@@ -96,20 +96,6 @@ kirkus gives you Arch Linux's software a week after Arch does. If you'd rather h
 When you turn it off, your computer keeps the newer software it has, and kirkus's versions take over again as
 they catch up.
 
-## If your kirkus still has KDE Plasma
-
-kirkus's desktop is now [Kirkshell](https://github.com/goseahawk/Kirkshell). A computer that had KDE Plasma
-moves over by itself, in two updates:
-
-1. **The first** adds Kirkshell, which starts the next time you log in. Your files, apps and passwords stay as
-   they are. If something doesn't work for you yet, log out and choose **Plasma** at the bottom left of the
-   login screen.
-2. **A later one,** once you use Kirkshell, removes Plasma. (Not if you have a Plasma Vault, because only Plasma
-   can open it. Move your files out of the vault first.)
-
-Going back to an earlier version of kirkus doesn't bring Plasma back. Starting from a snapshot from before the
-update does.
-
 ## Commands
 
 All of this works in Konsole too.
