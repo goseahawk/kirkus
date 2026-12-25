@@ -23,8 +23,12 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
 
 ## Docs
 
-- `README.md` and `UPDATING.md` are for **users**: plain steps, no internals, no maintainer notes.
-  Don't add lines about small internal features.
+- `README.md`, `docs/` and `UPDATING.md` are for **users**: plain steps, no internals, no maintainer notes.
+  Don't add lines about small internal features. They're laid out and worded like Kirkshell's page and guide
+  (American spelling, short sentences), and the website (`site/`) like the README. What Kirkshell's guide
+  already explains is linked, not repeated.
+- Their pictures (`docs/pictures/`) come from the Pictures workflow, never from here: they have to show the
+  real icons. Take them again when the look changes. DEVELOPMENT.md → "The GitHub page and the website".
 - `DEVELOPMENT.md` is for maintainers: internals, the release process and the project layout.
 - License stays the last section of the README, after "Building the ISO yourself".
 
@@ -116,14 +120,19 @@ The owner wants kirkus's own windows to look and work like Kirkshell's:
 
 ## Branding
 
-- The mark is a vulture (the bird) with a Marigold head. The logo files are in `branding/build/`:
+- kirkus's colours are Kirkshell's default ones: dark, with a purple accent. Palette: Ink `#16171b`, Bone
+  `#f3efe6`, purple `#9b6ef3` (`#8852f1` behind white words, `#b294f7` for words on Ink). Amber `#f2a93b`, the
+  accent until December 2026, is only for warnings and the terminal's yellow. If Kirkshell's defaults change,
+  kirkus's change with them. DEVELOPMENT.md → "Colours, icons and fonts".
+- The mark is a vulture (the bird) with a purple head. The logo files are in `branding/build/`:
   `logo.svg` (lockup on light), `logo-dark.svg` (on dark), `logo-one-color.svg`, `icon.svg` (app
-  icon: the bird on a Marigold rounded square), `mark.svg` (one-colour bird), `mark-color.svg` and
+  icon: the bird on a purple rounded square), `mark.svg` (one-colour bird), `mark-color.svg` and
   `mark-dark.svg` (the bird cut out of the two lockups). The wordmark is DM Sans Bold, always
   lowercase; DM Sans is bundled in `overlay/installed/usr/share/fonts/kirkus/`.
 - `branding/tools/make-screens.py` builds every screen image, the wallpaper and the app icon from
   those files (including the live USB's `wordmark.svg`); `make-fastfetch-logo.py` does the rest.
-  Rerun them after any logo change.
+  Rerun them after any logo change, copy the three files in `site/`, and run the Kirkshell workflow once
+  it's on main (with the version kirkus has: its login screen has a copy of the bird).
 - How the desktop looks is Kirkshell's (its defaults are kirkus's: dark, a purple accent, Google Sans).
   kirkus brings the colour schemes, icons (Breeze with the bird as KDE's start icon) and wallpaper, all
   called kirkus, with kirkus Light as the twin. DEVELOPMENT.md → "Colours, icons and fonts".
@@ -133,16 +142,16 @@ The owner wants kirkus's own windows to look and work like Kirkshell's:
   `branding/tools/make-color-schemes.py`.
 - The wallpaper is "Quiet": flat Ink with a large bird one shade lighter (flat Graphite `#2e2f34`,
   a step lighter than Ink, for the light look), as the package `/usr/share/wallpapers/kirkus`. No
-  gradients (the owner found the old one cheap; they band on real screens), and no light colour for
-  kirkus Light: the owner found Bone behind light windows hurt their eyes.
+  gradients (the owner found the old one cheap; they band on real screens), and no Bone one: the owner found
+  it hurt their eyes behind light windows. In light mode Kirkshell shows a sand-coloured copy, a shade darker
+  than Bone, which it makes itself by changing exactly the picture's two greys: don't change those.
 - SVG icons must suit Qt's strict SVG reader: self-closing elements, nothing nested oddly, no filters. A
   file Qt rejects shows nothing at all.
 - Every screen is Ink and centres its image at `x = W/2`, `y = H/2 - 50`, with even image sizes:
-  GRUB background = the bird; boot splash (Plymouth) = the word "kirkus", fading in; login screen
-  (SDDM) = the bird at 30% opacity.
+  GRUB background = the bird; boot splash (Plymouth) = the word "kirkus", fading in; kirkus's own login screen
+  (SDDM) = the bird at 30% opacity. The login screen in use is Kirkshell's, like its lock screen.
 - GRUB's snapshot list is a page of its own, `snapshots.txt` (monospaced, so grub-btrfs's columns
   line up), which kirk-grub-update's GRUB switches to. Keep it in step with `theme.txt`.
-- Palette: Ink `#16171b`, Bone `#f3efe6`, Marigold `#f2a93b`. Text on Marigold is Ink.
 
 ## Testing
 
@@ -179,6 +188,6 @@ There's no way to try kirkus on real hardware from here, so:
   monitor's `screendump` and `sendkey` drive the menus. `kirk-grub-update` takes `KIRK_TEST_ROOT`.
 
 Not yet confirmed on real hardware: Kirkshell as kirkus ships it (`kirk-session`, `kirk-session-theme`, the
-ready-made parts, moving over from Plasma), tap to click and the first-login touchpad question, "Physical
+ready-made parts, its login screen, moving over from Plasma), tap to click and the first-login touchpad question, "Physical
 clicks: Ignore", the update system (the Arch date, `kirk-update`, System Update, going back, catching up in
 steps), and the self-contained GRUB from `kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).

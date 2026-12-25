@@ -12,7 +12,7 @@ install and use kirkus, see the [README](README.md).
 | `apply-to-installed.sh` | updates an existing install to the current project |
 | `arch-date` | the day of Arch Linux packages this version of kirkus uses (see "The Arch date") |
 | `arch-date-history` | every Arch date a release has used; computers far behind catch up through them (see "Long jumps") |
-| `UPDATING.md` | how to keep an installed system up to date |
+| `README.md`, `docs/`, `UPDATING.md` | the GitHub page and the guide, for users; their pictures are in `docs/pictures/` (see "The GitHub page and the website") |
 | `DEVELOPMENT.md` | this file |
 | `CLAUDE.md` | project notes that Claude Code reads automatically |
 | `overlay/airootfs/` | files for the live USB: `install.sh`, `kirk-install-backend`, the start screen, live Wi-Fi detection |
@@ -20,10 +20,10 @@ install and use kirkus, see the [README](README.md).
 | `overlay/hardware/broadcom-wl/` | added only when a chip needs the `wl` driver |
 | `overlay/hardware/mac/` | added only on Intel Macs |
 | `branding/` | the logo files (`build/`) and the tools that make every screen image from them (`tools/`) |
-| `site/` | the download website, published to GitHub Pages by `.github/workflows/website.yml` |
+| `site/` | the website, published to GitHub Pages by `.github/workflows/website.yml` |
 | `kirkshell/` | brings Kirkshell, kirkus's desktop, into the project, and tries it out (see "Kirkshell") |
-| `.github/` | the Build ISO, Weekly release, Long jump test, Kirkshell and Website workflows, and the weekly release's helper script |
-| `tools/` | Intel Mac boot troubleshooting (a read-only diagnosis script and a repair script), and the long jump test (`long-jump.sh`) |
+| `.github/` | the Build ISO, Weekly release, Long jump test, Kirkshell, Pictures and Website workflows, and the weekly release's helper script |
+| `tools/` | Intel Mac boot troubleshooting (a read-only diagnosis script and a repair script), the long jump test (`long-jump.sh`), a pretend computer for System Update (`pretend-updates.sh`), and the pictures for the GitHub page and the website (`pictures/`) |
 
 ## Building the ISO
 
@@ -424,16 +424,31 @@ welcome message, Kirkshell Settings → About, fastfetch, the login banner and t
   `VERSION_ID`. pacman resets os-release whenever the `filesystem` package updates, so a hook
   rebuilds it from `/etc/kirk-release`.
 
-## The website
+## The GitHub page and the website
 
-`site/` is the download website, at https://goseahawk.github.io/kirkus/. It's plain HTML and CSS,
-with the DM Sans font (SIL Open Font License, `site/fonts/OFL.txt`) bundled so nothing loads from
-other sites. `download.js` asks GitHub's API for the latest release and points the button at its
-ISO, with the version, size and date; if that fails, the button links to the latest release page.
-So publishing a release updates the website by itself.
+Both are laid out like [Kirkshell's page](https://github.com/goseahawk/Kirkshell#readme), and in its words: what
+kirkus is, pictures of it, installing it in three steps, and then the guide. They're for users, so internals
+belong in this file.
 
-Any change to `site/` on main is published by the **Website** workflow. One-time setup: Settings →
-Pages → Source: **GitHub Actions**.
+- **The GitHub page** is `README.md`. The guide behind it is `docs/install.md`, `docs/using.md`,
+  `docs/help.md` and `UPDATING.md` (System Update's Help opens that one). What's in Kirkshell's own guide
+  is linked, not written again.
+- **The website** is `site/`, at https://goseahawk.github.io/kirkus/: plain HTML and CSS in Kirkshell's default
+  colours, with the DM Sans font (SIL Open Font License, `site/fonts/OFL.txt`) bundled, so nothing loads from
+  other sites. `icon.svg`, `logo.svg` and `mark.svg` are copies of `icon.svg`, `logo-dark.svg` and
+  `mark-dark.svg` in `branding/build`. `download.js` asks GitHub's API for the latest release and points the
+  button at its ISO, with the version, size and date; if that fails, the button links to the latest release
+  page. So publishing a release updates the website by itself.
+- Any change to `site/` or the pictures on main is published by the **Website** workflow. One-time setup:
+  Settings → Pages → Source: **GitHub Actions**.
+
+**The pictures** in `docs/pictures/` are on both (`site/pictures` is a link to them). Take them again when the
+look changes: Actions → **Pictures** → Run workflow, on the branch with the change. It sets the desktop up as
+the Kirkshell workflow does, and takes them with `tools/pictures/take.sh`: the desktop on the real Hyprland (in
+Kirkshell's test session, which has a pretend graphics card), the live USB's start screen, and the boot menu in
+QEMU. They're real, except for what's on them: the files, networks, battery and snapshots are made up. Download
+**pictures** from the run's page, look at them, and put the `.webp` files in `docs/pictures/`. They show the
+Conflux icons, so their author is named on both pages; keep that.
 
 ## Btrfs layout and snapshots
 
@@ -460,19 +475,21 @@ carries a copy in `overlay/installed`, so each kirkus version has the Kirkshell 
 Arch packages, and going back takes both back.
 
 **Bringing in a version.** `kirkshell/update.sh [REF]` downloads Kirkshell and puts its files where every
-account finds them: itself in `/usr/share/kirkshell`, its services in `/usr/lib/systemd/user`, and its
-administrator helper, app menu, portal settings and menu entry in the system's own folders. (Kirkshell's own
-installer sets it up in one account's home folder.) Beside them it notes the version, the packages Kirkshell
+account finds them: itself in `/usr/share/kirkshell`, its services in `/usr/lib/systemd/user`, its login
+screen where SDDM looks, and its administrator helper, app menu, portal settings and menu entry in the system's
+own folders. (Kirkshell's own installer sets it up in one account's home folder.) Beside them it notes the version, the packages Kirkshell
 needs (`packages`) and those it only uses (`packages-kept`), for the installer and the updates, and the steps
 of Kirkshell's own installer (`installer-steps.sh`), for `kirk-session` and `kirk-session-theme`. Don't edit
 those files in kirkus: change Kirkshell, then bring it in. When Kirkshell's installer does something the script
 doesn't know (a file for the system, a font, a new step for an account), it stops and says where to look. What
-Kirkshell only uses from its own folder comes along by itself.
+Kirkshell only uses from its own folder comes along by itself. After a change to the bird, run it again (the
+Kirkshell workflow, with the version kirkus has): Kirkshell's login screen has a copy of it.
 
 **The Kirkshell workflow** (`.github/workflows/kirkshell.yml`) does that on GitHub, in an Arch container
 brought to `arch-date` (`kirkshell/ci.sh`). It takes the newest version from Kirkshell's default branch, runs
 Kirkshell's own tests, and opens the desktop as a new account gets it (`kirkshell/check.sh`): Dolphin and
-Konsole, the launcher, every page of Kirkshell Settings, the lock and the log out screen. Hyprland needs a
+Konsole, the launcher, every page of Kirkshell Settings and of System Update, the lock, login and log out
+screens. Hyprland needs a
 graphics card, so sway and `mock-hyprland.py` stand in for it. The pictures are kept with the run; have a
 look at them. If everything passes, it commits that version to main.
 
@@ -556,14 +573,23 @@ starts. Files: `/usr/share/plymouth/themes/kirkus/`.
 
 ## Login screen
 
-An SDDM theme, `kirkus`, continues the boot splash: the logo in the same place, the password field
-under it, the date and time at the top, and the session plus Sleep / Restart / Shut Down along the
-bottom. A wrong password shakes the field; Caps Lock gets a warning.
+There are two themes for SDDM:
 
-- **Preview without logging out:** `kirk-login-preview`.
-- **Switch it off:** `sudo kirk-login-theme plain` gives SDDM's own plain screen, and
-  `sudo kirk-login-theme` brings kirkus's back. This also updates the file System Settings writes, so the
-  two always agree.
+- **Kirkshell's** (`kirkshell`) is the one in use: it looks like the lock screen, with the wallpaper, picture and
+  accent colour of the account that's logging in. `kirkshell/update.sh` makes it, with kirkus's bird
+  (Kirkshell's own installer puts it together on each computer).
+- **kirkus's own** (`kirkus`) is there for when the first is turned off, or isn't there yet. It continues the
+  boot splash: the logo in the same place, the password field under it, the date and time at the top, and the
+  session plus Sleep / Restart / Shut Down along the bottom.
+
+`/etc/sddm.conf.d/00-kirkus.conf` names kirkus's own, and `zz-kirkshell-theme.conf`, which SDDM reads last, puts
+Kirkshell's over it. Kirkshell Settings → Appearance → **Match the lock screen** writes that second file, and so
+does `kirk-login-theme`. Updates leave both files as they are.
+
+- **Preview without logging out:** `kirk-login-preview`, or `kirk-login-preview kirkus` for the other one.
+- **Switch:** `sudo kirk-login-theme kirkus` for kirkus's own, `sudo kirk-login-theme plain` for SDDM's plain
+  one, and `sudo kirk-login-theme` for Kirkshell's again. On a computer that had Plasma, it also updates the
+  file System Settings wrote, so the two always agree.
 - **If the login screen is ever blank:** press Ctrl+Alt+F2, log in, run `sudo kirk-login-theme plain`,
   then `sudo systemctl restart sddm`.
 
@@ -571,9 +597,21 @@ The lock screen (Super+L) belongs to Kirkshell, not SDDM, so it's unaffected.
 
 ## Colours, icons and fonts
 
-Kirkshell keeps its look where Plasma kept it (`kdeglobals`), and hands it on to Qt, KDE and GTK apps. Its own
-defaults are kirkus's: a new account is dark with a purple accent, and Kirkshell Settings → Appearance has
-the light twin and the rest. kirkus brings the files for it:
+Kirkshell's default colours are kirkus's: dark, with a purple accent. They're on everything: the logo, the boot
+menu, the login screen, the live USB, the desktop and the website.
+
+| Colour | | For |
+|---|---|---|
+| Ink | `#16171b` | backgrounds; words in light mode |
+| Bone | `#f3efe6` | words; backgrounds in light mode |
+| Purple | `#9b6ef3` | the accent: the bird's head, the app icon, what's selected or switched on |
+| Deeper purple | `#8852f1` | behind white words, on buttons |
+| Lighter purple | `#b294f7` | words in the accent colour, on Ink |
+| Amber | `#f2a93b` | warnings, and the terminal's yellow |
+
+Kirkshell keeps its look where Plasma kept it (`kdeglobals`), and hands it on to Qt, KDE and GTK apps. A new
+account is dark, and Kirkshell Settings → Appearance has the light twin and the rest. kirkus brings the files
+for it:
 
 | Part | Dark (the default) | Light | Where |
 |---|---|---|---|
@@ -584,8 +622,9 @@ the light twin and the rest. kirkus brings the files for it:
 - **Colours and fonts:** `branding/tools/make-color-schemes.py` writes both schemes, the defaults in
   `/etc/xdg/kdeglobals` (with the fonts, Google Sans and Hack), and Konsole's **kirkus** profile and colour
   scheme (`/usr/share/konsole/`, made the default by `/etc/xdg/konsolerc`; anyone who picks another
-  profile keeps theirs). The schemes' own accent is Marigold. The purple is Kirkshell's: `kirk-session`
-  sets it once, for accounts that never picked an accent colour.
+  profile keeps theirs). The purple in them is what Kirkshell makes of its accent colour, so apps look the same
+  before and after Kirkshell sets one; `kirk-session` does that once, for accounts that never picked an accent
+  colour. The live USB's start screen reads the same scheme from its copy of `kdeglobals`.
 - **Fonts:** Google Sans, and DM Sans (also as a variable font, for the lock screen's clock), are bundled in
   `/usr/share/fonts/kirkus/`, with their licences in `/usr/share/licenses/kirkus-fonts/`.
 - **Icons:** Kirkshell's are [Conflux](https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme) by
@@ -594,10 +633,11 @@ the light twin and the rest. kirkus brings the files for it:
   one; keep it that way. kirkus's own two icon themes are what an account has until then, or offline. They
   contain only KDE's start icons (`start-here-kde` and friends), redrawn as the bird; everything else comes
   from Breeze Dark or Breeze. `make-screens.py` makes them.
-- **Wallpaper ("Quiet"):** flat Ink with a large bird one shade lighter; the light one is flat
-  Graphite (`#2e2f34`, a step lighter than Ink) with the bird one shade lighter too. A light
-  wallpaper behind light windows made the whole screen glare. It's a wallpaper package like KDE's
-  own, with `contents/images_dark/` (Ink) and `contents/images/` (Graphite).
+- **Wallpaper ("Quiet"):** flat Ink with a large bird one shade lighter. It's a wallpaper package like KDE's
+  own, with `contents/images_dark/` (Ink) and, for light mode, `contents/images/`: flat Graphite (`#2e2f34`, a
+  step lighter than Ink), also with the bird one shade lighter (`#3b3c40`). Newer versions of Kirkshell show
+  light mode a sand-coloured copy of that one, which they make by changing exactly these two greys: change them
+  only together with Kirkshell.
   `/usr/share/backgrounds/kirkus.svg` is the Ink picture, kept for older accounts that point at it.
   No gradients: on 8-bit screens they show rings.
 - **Konsole** only follows the desktop's colours without Plasma if its settings don't hold an empty
