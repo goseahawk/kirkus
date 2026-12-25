@@ -234,8 +234,8 @@ if it's open already, it comes to the front. It's in `/usr/share/kirkus/system-u
 What it shows:
 
 - **Updates:** a card with the current state (checking, up to date, a new version, running with progress and
-  its output, finished, didn't finish, skipped because the computer went back from it), automatic updates, and
-  Arch mode, with Arch's news since the last update.
+  its output, finished, didn't finish, skipped because the computer went back from it), automatic updates,
+  Arch's news since the last update, and Arch mode, behind the Advanced Options button.
 - **Versions:** going back to the version before (from the history, if it names an Arch day), snapshots
   (Timeshift, on Btrfs), and every version with its notes. Switching isn't offered in Arch mode.
 - **History:** this computer's updates.

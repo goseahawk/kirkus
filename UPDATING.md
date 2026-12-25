@@ -83,8 +83,8 @@ kirkus notices this too, and waits for the next version.
 
 ## Arch mode
 
-kirkus gives you Arch Linux's software a week after Arch does. If you'd rather have it right away, turn on
-**Arch mode** in System Update. Then:
+kirkus gives you Arch Linux's software a week after Arch does. If you'd rather have it right away, open
+**Advanced Options** in System Update and turn on **Arch mode**. Then:
 
 - **Update Now** gets the newest software Arch has published.
 - Now and then an update needs you to do something by hand. [Arch's news](https://archlinux.org/news/) says so.

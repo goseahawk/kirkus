@@ -66,7 +66,7 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   is made: bump its `KIND`.
   DEVELOPMENT.md → "GRUB on the EFI partition".
 - **Arch mode** (`ARCH_MODE=yes` in `/etc/kirk-update.conf`, `kirk-update --arch-mode on|off`, or System
-  Update → Updates from) takes packages straight from Arch's mirrors. kirkus versions still apply
+  Update → Updates → Advanced Options) takes packages straight from Arch's mirrors. kirkus versions still apply
   their files, but in Arch mode nothing goes back (`--goto` is refused, `apply-to-installed.sh` never
   uses `-Syuu`), and automatic updates wait for new Arch news to be read. Every future
   `apply-to-installed.sh` must keep reading `ARCH_MODE`.

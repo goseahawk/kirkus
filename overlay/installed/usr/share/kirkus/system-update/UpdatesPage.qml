@@ -17,6 +17,8 @@ SettingsPage {
     readonly property bool ready: now !== null
     // An update's output is shown
     property bool detailed: false
+    // The advanced options are shown
+    property bool advanced: false
     // Arch mode as picked in the switch, until it's on or off
     property var wanted: null
 
@@ -164,15 +166,6 @@ SettingsPage {
             ]
             onActivated: v => { if (v !== page.now.auto) page.computer.ask("auto", { mode: v }) }
         }
-        SwitchRow {
-            enabled: page.ready && page.now.asking === "" && !page.now.busy
-            title: "Arch mode"
-            note: page.problem("arch") !== "" ? page.problem("arch")
-                : "Get system software straight from Arch Linux as soon as it's out, instead of a week later with kirkus's versions."
-            noteColor: page.problem("arch") !== "" ? Theme.negative : Theme.textMuted
-            checked: page.ready && page.now.arch
-            onToggled: on => page.archMode(on)
-        }
         SettingRow {
             readonly property bool arch: page.ready && page.now.arch
             readonly property bool snapshots: page.ready && page.now.snapshots
@@ -185,6 +178,26 @@ SettingsPage {
                 text: "Go Back…"
                 onClicked: page.showVersion("")
             }
+        }
+    }
+
+    // ---- What most people never need
+    KButton {
+        text: "Advanced Options"
+        icon: page.advanced ? "chevron-up" : "chevron-down"
+        onClicked: page.advanced = !page.advanced
+    }
+    Card {
+        visible: page.advanced
+
+        SwitchRow {
+            enabled: page.ready && page.now.asking === "" && !page.now.busy
+            title: "Arch mode"
+            note: page.problem("arch") !== "" ? page.problem("arch")
+                : "Get system software straight from Arch Linux as soon as it's out, instead of a week later with kirkus's versions."
+            noteColor: page.problem("arch") !== "" ? Theme.negative : Theme.textMuted
+            checked: page.ready && page.now.arch
+            onToggled: on => page.archMode(on)
         }
     }
 }
