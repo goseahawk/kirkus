@@ -39,8 +39,8 @@ os.environ.setdefault("QT_SCALE_FACTOR", f"{screen_scale():g}")
 
 from PyQt6.QtCore import QProcess, QSize, Qt, QTimer                                # noqa: E402
 from PyQt6.QtGui import QColor, QFont, QIcon, QPalette                              # noqa: E402
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMessageBox,        # noqa: E402
-                             QPushButton, QStyleFactory, QToolButton, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QAbstractButton, QApplication, QHBoxLayout, QLabel,    # noqa: E402
+                             QMessageBox, QPushButton, QStyleFactory, QToolButton, QVBoxLayout, QWidget)
 
 Role, Group = QPalette.ColorRole, QPalette.ColorGroup
 
@@ -369,6 +369,15 @@ class StartScreen(QWidget):
         install.set("Already open" if self.running("install") else "Asks before changing anything")
 
     # ---- doing things ----
+    def keyPressEvent(self, event):
+        """Enter presses the selected button, as in KDE's apps. Qt by itself only takes the space bar."""
+        button = self.focusWidget()
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and isinstance(button, QAbstractButton):
+            if not event.isAutoRepeat():
+                button.click()
+        else:
+            super().keyPressEvent(event)
+
     def open(self, key, title, command):
         if self.running(key):
             return
