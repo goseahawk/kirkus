@@ -46,7 +46,7 @@ SettingsPage {
     Section {
         title: "When you leave the computer alone"
         note: "Video and calls keep the screen on." + (Power.hasBattery
-              ? " To keep the computer awake for a while, click the battery in quick settings and turn on “Block sleep and screen locking”." : "")
+              ? " To keep the computer awake for a while, click the battery in Quick Settings and turn on “Block sleep and screen locking”." : "")
 
         Card {
             enabled: !Power.ownIdleConfig
@@ -103,9 +103,9 @@ SettingsPage {
                 value: Settings.powerButton
                 options: [
                     { value: "logout", text: "Show the log out screen" },
-                    { value: "sleep", text: "Sleep" },
+                    { value: "sleep", text: "Put the computer to sleep" },
                     { value: "lock", text: "Lock the screen" },
-                    { value: "shutdown", text: "Shut down" },
+                    { value: "shutdown", text: "Shut the computer down" },
                     { value: "nothing", text: "Do nothing" }
                 ]
                 onActivated: v => Settings.powerButton = v
@@ -118,11 +118,11 @@ SettingsPage {
                 value: Power.profile
                 options: {
                     const list = [
-                        { value: PowerProfile.PowerSaver, text: "Power Save", icon: "battery-profile-powersave" },
-                        { value: PowerProfile.Balanced, text: "Balanced", icon: "battery-profile-balanced" }
+                        { value: PowerProfile.PowerSaver, text: "Power Save", icon: "leaf" },
+                        { value: PowerProfile.Balanced, text: "Balanced", icon: "scale" }
                     ];
                     if (Power.hasPerformance)
-                        list.push({ value: PowerProfile.Performance, text: "Performance", icon: "battery-profile-performance" });
+                        list.push({ value: PowerProfile.Performance, text: "Performance", icon: "gauge" });
                     return list;
                 }
                 onActivated: v => Power.setProfile(v)

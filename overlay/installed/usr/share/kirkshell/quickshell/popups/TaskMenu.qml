@@ -28,9 +28,9 @@ PanelPopup {
         if (entry) {
             for (const a of entry.actions) {
                 const action = a;
-                list.push({ text: action.name, icon: action.icon, appIcon: !Icons.lineNames[action.icon], run: () => action.execute() });
+                list.push({ text: action.name, icon: action.icon, appIcon: !Icons.isLine(action.icon), run: () => action.execute() });
             }
-            list.push({ text: "Start New Instance", icon: "list-add", run: () => Apps.launch(entry) });
+            list.push({ text: "Start New Instance", icon: "plus", run: () => Apps.launch(entry) });
             list.push({ separator: true });
         }
 
@@ -47,15 +47,15 @@ PanelPopup {
                 list.push({ separator: true });
             }
             const minimized = Tasks.isMinimized(win);
-            list.push({ text: minimized ? "Restore" : "Minimize", icon: minimized ? "window-restore" : "window-minimize",
+            list.push({ text: minimized ? "Restore" : "Minimize", icon: minimized ? "window-restore" : "minus",
                         run: () => minimized ? Tasks.activate(win) : Tasks.minimize(win) });
             // (Kirkshell maximizes floating windows itself, and tags them)
             const o = win.lastIpcObject || {};
             const maximized = o.fullscreen === 1 || (o.tags || []).indexOf("kirkshell-maximized") >= 0;
-            list.push({ text: maximized ? "Restore Size" : "Maximize", icon: maximized ? "window-restore" : "window-maximize",
+            list.push({ text: maximized ? "Restore Size" : "Maximize", icon: maximized ? "window-restore" : "square",
                         run: () => Tasks.toggleMaximize(win) });
         } else if (windows.length > 1) {
-            list.push({ text: "Minimize All", icon: "window-minimize", run: () => { for (const t of windows) Tasks.minimize(t); } });
+            list.push({ text: "Minimize All", icon: "minus", run: () => { for (const t of windows) Tasks.minimize(t); } });
         }
 
         // Kirkshell's title bar for this app (none for apps that draw their
@@ -64,19 +64,19 @@ PanelPopup {
         const app = first ? Tasks.appIdOf(first) : "";
         if (Settings.titleBars && app !== "" && app !== "org.quickshell") {
             const has = TitleBars.hasTitleBar(first, app);
-            list.push({ text: "Show Title Bar", icon: "window", checked: has, run: () => TitleBars.setTitleBar(app, first, !has) });
+            list.push({ text: "Show Title Bar", icon: "app-window", checked: has, run: () => TitleBars.setTitleBar(app, first, !has) });
         }
 
         if (entry) {
             const pinned = Apps.isPinned(entry);
-            list.push({ text: pinned ? "Unpin from Panel" : "Pin to Panel", icon: pinned ? "window-unpin" : "window-pin",
+            list.push({ text: pinned ? "Unpin from Panel" : "Pin to Panel", icon: pinned ? "pin-off" : "pin",
                         run: () => Apps.togglePinned(entry) });
         }
 
         if (windows.length > 0) {
             list.push({ separator: true });
             const all = windows.slice();
-            list.push({ text: all.length > 1 ? "Close All" : "Close", icon: "window-close",
+            list.push({ text: all.length > 1 ? "Close All" : "Close", icon: "x",
                         run: () => { for (const t of all) Tasks.close(t); } });
         }
         return list;

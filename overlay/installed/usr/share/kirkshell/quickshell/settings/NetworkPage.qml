@@ -251,12 +251,10 @@ SettingsPage {
                         Layout.bottomMargin: 2
                         spacing: 10
 
-                        KIcon {
-                            name: deviceBox.d.type === "wifi" ? (Net.activeWifi ? Net.signalIcon(Net.activeWifi.signalStrength) : "network-wireless")
-                                                               : "network-wired-activated"
-                            line: true
-                            fallback: "network-wired"
-                            implicitSize: 22
+                        LineIcon {
+                            name: deviceBox.d.type !== "wifi" ? "network"
+                                : Net.activeWifi ? Net.signalIcon(Net.activeWifi.signalStrength) : "wifi"
+                            size: 22
                         }
                         KText {
                             Layout.fillWidth: true
@@ -335,14 +333,13 @@ SettingsPage {
 
                     RowLine { first: saved.index === 0 }
 
-                    KIcon {
+                    LineIcon {
                         id: savedIcon
                         anchors.left: parent.left
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "network-wireless"
-                        line: true
-                        implicitSize: 20
+                        name: "wifi"
+                        size: 20
                     }
 
                     KText {
@@ -380,7 +377,7 @@ SettingsPage {
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         readonly property bool asking: page.forgetting === saved.modelData.uuid
-                        text: asking ? "Forget it?" : "Forget"
+                        text: asking ? "Forget It?" : "Forget"
                         primary: asking
                         onClicked: {
                             if (!asking) {
@@ -425,15 +422,13 @@ SettingsPage {
 
                     RowLine { first: vpn.index === 0 }
 
-                    KIcon {
+                    LineIcon {
                         id: vpnIcon
                         anchors.left: parent.left
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "network-vpn"
-                        line: true
-                        fallback: "network-wired"
-                        implicitSize: 20
+                        name: "shield"
+                        size: 20
                     }
 
                     KText {

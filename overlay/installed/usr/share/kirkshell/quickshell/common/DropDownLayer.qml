@@ -163,15 +163,15 @@ Item {
                     pressed: mouse.pressed
                 }
 
-                KIcon {
+                EntryIcon {
                     id: entryIcon
-                    visible: !!entry.modelData.icon
-                    anchors.left: parent.left
-                    anchors.leftMargin: 8
+                    visible: !!entry.modelData.icon || appIcon
+                    x: 18 - width / 2
                     anchors.verticalCenter: parent.verticalCenter
                     name: entry.modelData.icon || ""
+                    appIcon: !!entry.modelData.appIcon
                     fallback: "application-x-executable"
-                    implicitSize: 20
+                    size: appIcon ? 20 : 16
                 }
 
                 KText {
@@ -181,15 +181,13 @@ Item {
                     text: entry.modelData.text
                 }
 
-                KIcon {
+                LineIcon {
                     visible: root.same(entry.modelData.value, root.current)
                     anchors.right: parent.right
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "checkmark"
-                    line: true
-                    fallback: "dialog-ok"
-                    implicitSize: 16
+                    name: "check"
+                    size: 16
                 }
 
                 MouseArea {

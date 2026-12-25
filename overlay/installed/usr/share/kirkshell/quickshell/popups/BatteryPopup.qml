@@ -29,7 +29,7 @@ PanelPopup {
         PopupHeader {
             title: Power.hasBattery ? "Power and Battery" : "Brightness"
             RoundButton {
-                icon: "configure"
+                icon: "settings"
                 tooltip: "Power Settings"
                 onClicked: { Ui.close(); Ui.openSettings("power"); }
             }
@@ -42,11 +42,10 @@ PanelPopup {
             Layout.leftMargin: 4
             spacing: 12
 
-            KIcon {
+            LineIcon {
                 name: Power.icon
-                line: true
-                fallback: "battery-good"
-                implicitSize: 32
+                size: 32
+                color: Power.low ? Theme.negative : Theme.text
             }
             ColumnLayout {
                 spacing: 0
@@ -78,9 +77,9 @@ PanelPopup {
 
                 Repeater {
                     model: [
-                        { name: "Power Save", value: PowerProfile.PowerSaver, icon: "battery-profile-powersave" },
-                        { name: "Balanced", value: PowerProfile.Balanced, icon: "battery-profile-balanced" },
-                        { name: "Performance", value: PowerProfile.Performance, icon: "battery-profile-performance" }
+                        { name: "Power Save", value: PowerProfile.PowerSaver, icon: "leaf" },
+                        { name: "Balanced", value: PowerProfile.Balanced, icon: "scale" },
+                        { name: "Performance", value: PowerProfile.Performance, icon: "gauge" }
                     ]
 
                     IconButton {
@@ -89,7 +88,6 @@ PanelPopup {
                         Layout.fillWidth: true
                         flat: false
                         icon: modelData.icon
-                        fallbackIcon: "speedometer"
                         iconSize: 16
                         text: modelData.name
                         checked: Power.profile === modelData.value
@@ -110,7 +108,7 @@ PanelPopup {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
                 spacing: 8
-                KIcon { name: "video-display-brightness"; line: true; fallback: "brightness-high"; implicitSize: 18 }
+                LineIcon { name: "sun"; size: 18 }
                 KSlider {
                     Layout.fillWidth: true
                     value: Brightness.value
@@ -137,7 +135,7 @@ PanelPopup {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
                 spacing: 8
-                KIcon { name: "input-keyboard-brightness"; line: true; fallback: "input-keyboard"; implicitSize: 18 }
+                LineIcon { name: "keyboard-light"; size: 18 }
                 KSlider {
                     Layout.fillWidth: true
                     value: Brightness.keyboard

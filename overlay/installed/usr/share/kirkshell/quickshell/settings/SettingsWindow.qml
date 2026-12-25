@@ -109,26 +109,13 @@ FloatingWindow {
                             }
 
                             // a line icon, in the accent color for the page shown
-                            KIcon {
+                            LineIcon {
                                 id: entryIcon
-                                visible: !entry.selected
                                 x: 10
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: entry.target.icon
-                                line: true
-                                fallback: "configure"
-                                implicitSize: 16
-                                opacity: 0.75
-                            }
-                            Loader {
-                                active: entry.selected
-                                anchors.fill: entryIcon
-                                sourceComponent: TintIcon {
-                                    name: entry.target.icon
-                                    fallback: "configure"
-                                    size: 16
-                                    color: Theme.accentWords
-                                }
+                                size: 16
+                                color: entry.selected ? Theme.accentWords : Theme.mix(Theme.text, Theme.window, 0.25)
                             }
 
                             KText {

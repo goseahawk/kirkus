@@ -34,10 +34,10 @@ PanelWindow {
     }
 
     readonly property var actions: [
-        { key: "suspend", text: "Sleep", icon: "sleep" },
-        { key: "reboot", text: "Restart", icon: "restart" },
-        { key: "shutdown", text: "Shut Down", icon: "shutdown" },
-        { key: "logout", text: "Log Out", icon: "logout" }
+        { key: "suspend", text: "Sleep", icon: "moon" },
+        { key: "reboot", text: "Restart", icon: "rotate-cw" },
+        { key: "shutdown", text: "Shut Down", icon: "power" },
+        { key: "logout", text: "Log Out", icon: "log-out" }
     ]
 
     function run(key) {
@@ -148,7 +148,7 @@ PanelWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 name: tile.modelData.icon
                                 size: 44
-                                thickness: 1.7
+                                color: Theme.bone
                             }
                             Words {
                                 anchors.horizontalCenter: parent.horizontalCenter

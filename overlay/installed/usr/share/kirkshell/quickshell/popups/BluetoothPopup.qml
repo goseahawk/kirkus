@@ -42,7 +42,7 @@ PanelPopup {
                 onToggled: on => { if (root.adapter) root.adapter.enabled = on; }
             }
             RoundButton {
-                icon: "configure"
+                icon: "settings"
                 tooltip: "Bluetooth Settings"
                 onClicked: { Ui.close(); Ui.openSettings("bluetooth"); }
             }
@@ -130,11 +130,10 @@ PanelPopup {
                     anchors.rightMargin: 10
                     spacing: 10
 
-                    KIcon {
-                        name: row.modelData.icon || "preferences-system-bluetooth"
-                        line: true
-                        fallback: "preferences-system-bluetooth"
-                        implicitSize: 24
+                    LineIcon {
+                        name: row.modelData.icon
+                        fallback: "bluetooth"
+                        size: 22
                     }
                     ColumnLayout {
                         spacing: 0
@@ -172,7 +171,7 @@ PanelPopup {
             Layout.topMargin: 4
             Layout.alignment: Qt.AlignRight
             text: root.searching ? "Stop Looking" : "Add Device…"
-            icon: root.searching ? "process-stop" : "list-add"
+            icon: root.searching ? "x" : "plus"
             onClicked: root.adapter.discovering = !root.searching
         }
     }

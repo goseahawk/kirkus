@@ -15,7 +15,7 @@ RowLayout {
 
     RoundButton {
         visible: Ui.popupParent !== ""
-        icon: "go-previous"
+        icon: "chevron-left"
         tooltip: "Back"
         onClicked: Ui.back()
     }

@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "signin.js" as Look
 
 // Kirkshell's own settings, kept in ~/.config/kirkshell/settings.json.
 // Changes made from the panel are saved there; edits to the file apply live.
@@ -47,8 +48,7 @@ Singleton {
     // where that is usual
     function dateText(date, format) {
         const l = Qt.locale();
-        const dayFirst = !/^[^d]*M/.test(l.dateFormat(Locale.ShortFormat));
-        return l.toString(date, dayFirst ? format.replace(/(M+) d/, "d $1") : format);
+        return l.toString(date, Look.dateFormat(format, l.dateFormat(Locale.ShortFormat)));
     }
     property alias showDate: adapter.showDate
     property alias showSeconds: adapter.showSeconds

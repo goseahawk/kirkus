@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs.common
 import qs.services
 
@@ -18,14 +19,16 @@ PanelWindow {
     WlrLayershell.namespace: "kirkshell-switcher"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    readonly property int columns: Math.min(Switcher.windows.length, 5)
+    readonly property int columns: Math.max(1, Math.min(Switcher.windows.length, 5))
+    // (counted, as the grid has no size yet when this opens)
+    readonly property int rows: Math.ceil(Switcher.windows.length / columns)
     readonly property int cellWidth: 230
     readonly property int cellHeight: 178
     // (room for the shadow)
     readonly property int pad: 18
 
     implicitWidth: Math.max(320, columns * cellWidth + 32) + pad * 2
-    implicitHeight: grid.implicitHeight + title.implicitHeight + 52 + pad * 2
+    implicitHeight: rows * cellHeight + title.implicitHeight + 52 + pad * 2
 
     mask: Region { item: frame }
 
@@ -41,7 +44,7 @@ PanelWindow {
         id: grid
         x: root.pad + 16
         y: root.pad + 16
-        columns: Math.max(1, root.columns)
+        columns: root.columns
         rowSpacing: 0
         columnSpacing: 0
 
@@ -74,13 +77,20 @@ PanelWindow {
                     width: parent.width - 28
                     height: parent.height - 50
 
-                    ScreencopyView {
-                        id: view
+                    ClippingRectangle {
                         anchors.centerIn: parent
-                        captureSource: root.visible ? cell.modelData.wayland : null
-                        live: true
-                        constraintSize: Qt.size(shot.width, shot.height)
-                        visible: hasContent
+                        width: view.width
+                        height: view.height
+                        radius: 6
+                        color: "transparent"
+                        visible: view.hasContent
+
+                        ScreencopyView {
+                            id: view
+                            captureSource: root.visible ? cell.modelData.wayland : null
+                            live: true
+                            constraintSize: Qt.size(shot.width, shot.height)
+                        }
                     }
 
                     KIcon {

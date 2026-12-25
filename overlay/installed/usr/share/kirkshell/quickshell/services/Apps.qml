@@ -22,6 +22,9 @@ Singleton {
 
     // We run KDE apps and Hyprland, so entries for either are shown
     readonly property var desktops: ["KDE", "Hyprland"]
+    // Hidden too: what Kirkshell needs installed, but does the work of itself
+    // (qt6ct's window: Kirkshell Settings > Appearance, CUPS's web page: Printers)
+    readonly property var replaced: ["qt6ct", "cups"]
 
     readonly property var all: {
         revision;
@@ -31,7 +34,7 @@ Singleton {
     }
 
     function visible(entry) {
-        if (!entry) return false;
+        if (!entry || replaced.includes(entry.id)) return false;
         const rule = showIn[entry.id];
         if (!rule) return true;
         if (rule.only && !rule.only.some(d => desktops.includes(d))) return false;

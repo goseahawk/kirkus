@@ -238,15 +238,16 @@ SettingsPage {
             }
         }
 
-        KIcon {
+        EntryIcon {
             id: appIcon
             visible: row.stream
             anchors.left: parent.left
             anchors.leftMargin: 12
             y: 12
             name: row.stream ? Audio.streamIcon(row.node) : ""
-            fallback: "audio-volume-high"
-            implicitSize: 20
+            appIcon: row.stream
+            instead: "music"
+            size: 20
         }
 
         KText {

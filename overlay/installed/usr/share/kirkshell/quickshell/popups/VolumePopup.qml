@@ -31,7 +31,7 @@ PanelPopup {
                 title: "Sound"
 
                 RoundButton {
-                    icon: "configure"
+                    icon: "settings"
                     tooltip: "Sound Settings"
                     onClicked: { Ui.close(); Ui.openSettings("sound"); }
                 }
@@ -141,13 +141,14 @@ PanelPopup {
             }
         }
 
-        KIcon {
+        EntryIcon {
             x: 13
             y: 12
             visible: row.stream
             name: row.stream ? Audio.streamIcon(row.node) : ""
-            fallback: "audio-volume-high"
-            implicitSize: 18
+            appIcon: row.stream
+            instead: "music"
+            size: 18
         }
 
         KText {

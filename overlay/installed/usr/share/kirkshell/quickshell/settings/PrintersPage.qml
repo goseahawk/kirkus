@@ -102,9 +102,8 @@ SettingsPage {
                             Layout.fillWidth: true
                             spacing: 10
 
-                            KIcon {
+                            LineIcon {
                                 name: "printer"
-                                implicitSize: 28
                                 Layout.alignment: Qt.AlignVCenter
                             }
 
@@ -125,11 +124,10 @@ SettingsPage {
                                 }
                             }
 
-                            KIcon {
-                                name: row.open ? "arrow-up" : "arrow-down"
-                                line: true
-                                implicitSize: 16
-                                opacity: 0.6
+                            LineIcon {
+                                name: row.open ? "chevron-up" : "chevron-down"
+                                size: 16
+                                color: Theme.textMuted
                             }
                         }
 
@@ -238,15 +236,13 @@ SettingsPage {
 
                     RowLine { first: jobRow.index === 0 }
 
-                    KIcon {
+                    LineIcon {
                         id: jobIcon
                         anchors.left: parent.left
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "document-print"
-                        line: true
-                        fallback: "printer"
-                        implicitSize: 22
+                        name: "file-text"
+                        size: 22
                     }
                     Column {
                         anchors.left: jobIcon.right
@@ -288,7 +284,7 @@ SettingsPage {
 
         KButton {
             text: "Other Printers…"
-            icon: "internet-web-browser"
+            icon: "globe"
             onClicked: Printers.openWebPage()
         }
     }

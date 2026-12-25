@@ -15,7 +15,7 @@ Item {
     // The entries of the submenu that is open, if one is
     property var submenu: null
     readonly property var shown: submenu
-        ? [{ text: "Back", icon: "go-previous", back: true }, { separator: true }].concat(submenu)
+        ? [{ text: "Back", icon: "chevron-left", back: true }, { separator: true }].concat(submenu)
         : entries
 
     signal triggered
@@ -107,13 +107,11 @@ Item {
                     anchors.rightMargin: 10
                     spacing: 10
 
-                    KIcon {
+                    EntryIcon {
                         name: entry.modelData.icon || ""
-                        line: !entry.modelData.appIcon
-                        implicitSize: 16
+                        appIcon: !!entry.modelData.appIcon
+                        color: entry.usable ? Theme.text : Theme.textMuted
                         visible: !entry.isHeader
-                        opacity: entry.usable || entry.isHeader ? 1 : 0.5
-                        Layout.preferredWidth: 16
                     }
 
                     KText {
@@ -124,20 +122,18 @@ Item {
                     }
 
                     // Check mark for options that are on
-                    KIcon {
+                    LineIcon {
                         visible: entry.modelData.checked === true
-                        name: "checkmark"
-                        line: true
-                        fallback: "dialog-ok"
-                        implicitSize: 16
+                        name: "check"
+                        size: 16
+                        color: entry.usable ? Theme.text : Theme.textMuted
                     }
 
                     // An arrow for an entry with a submenu
-                    KIcon {
+                    LineIcon {
                         visible: !!entry.modelData.submenu
-                        name: "go-next"
-                        line: true
-                        implicitSize: 16
+                        name: "chevron-right"
+                        size: 16
                     }
                 }
 

@@ -1,6 +1,6 @@
 import QtQuick
 
-// A small button with round ends ("All apps", the launcher's categories,
+// A small button with round ends ("All Apps", the launcher's categories,
 // the buttons of a notification)
 Item {
     id: root
@@ -31,12 +31,11 @@ Item {
         anchors.centerIn: parent
         spacing: 5
 
-        KIcon {
+        LineIcon {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.icon !== ""
             name: root.icon
-            line: true
-            implicitSize: 14
+            size: 14
         }
         KText {
             anchors.verticalCenter: parent.verticalCenter
@@ -44,12 +43,11 @@ Item {
             font.pointSize: Theme.smallFontSize
             font.weight: root.weight
         }
-        KIcon {
+        LineIcon {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.arrow
-            name: "go-next"
-            line: true
-            implicitSize: 14
+            name: "chevron-right"
+            size: 14
         }
     }
 

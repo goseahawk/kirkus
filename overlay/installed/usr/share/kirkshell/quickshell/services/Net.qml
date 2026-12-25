@@ -25,12 +25,11 @@ Singleton {
                                        || (wired !== null && wired.state === ConnectionState.Connecting)
 
     readonly property string icon: {
-        if (wiredConnected) return "network-wired-activated";
+        if (wiredConnected) return "network";
         if (activeWifi) return signalIcon(activeWifi.signalStrength);
-        if (connecting) return "network-wireless-acquiring";
-        if (wifi) return "network-wireless-disconnected";
-        if (wired) return "network-wired-disconnected";
-        return "network-offline";
+        if (connecting) return "wifi-level-1";
+        if (wifi && Networking.wifiEnabled) return "wifi-level-0";
+        return wired && !wifi ? "unplug" : "wifi-off";
     }
 
     readonly property string status: {
@@ -44,11 +43,7 @@ Singleton {
     }
 
     function signalIcon(s) {
-        if (s >= 0.75) return "network-wireless-signal-excellent";
-        if (s >= 0.5) return "network-wireless-signal-good";
-        if (s >= 0.25) return "network-wireless-signal-ok";
-        if (s > 0.05) return "network-wireless-signal-weak";
-        return "network-wireless-signal-none";
+        return "wifi-level-" + (s >= 0.75 ? 4 : s >= 0.5 ? 3 : s >= 0.25 ? 2 : s > 0.05 ? 1 : 0);
     }
 
     function secured(n) {

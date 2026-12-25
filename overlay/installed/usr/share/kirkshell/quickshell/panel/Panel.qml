@@ -18,6 +18,8 @@ PanelWindow {
     readonly property int gap: floating ? 8 : 0
     readonly property int thickness: Math.max(32, Settings.panelHeight)
     readonly property int iconSize: thickness >= 40 ? 22 : 16
+    // (line icons fill more of their square than apps' tray icons)
+    readonly property int lineIconSize: thickness >= 40 ? 18 : 16
 
     screen: modelData
     color: "transparent"

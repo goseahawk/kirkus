@@ -8,8 +8,6 @@ Item {
 
     required property var panel
     property string icon: ""
-    property string fallbackIcon: ""
-    property string source: ""
     // Words shown instead of an icon (the keyboard layout)
     property string label: ""
     property string tooltip: ""
@@ -39,13 +37,11 @@ Item {
         checked: root.open
     }
 
-    KIcon {
+    LineIcon {
         visible: root.label === ""
         anchors.centerIn: parent
-        name: root.source !== "" ? root.source : root.icon
-        line: root.source === ""
-        fallback: root.fallbackIcon
-        implicitSize: root.panel.iconSize
+        name: root.icon
+        size: root.panel.lineIconSize
         opacity: root.dimmed ? 0.55 : 1
     }
 

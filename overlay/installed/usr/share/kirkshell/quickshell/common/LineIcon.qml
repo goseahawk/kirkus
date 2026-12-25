@@ -1,29 +1,41 @@
 import QtQuick
 import QtQuick.Shapes
+import "lineicons.js" as LineIcons
 
-// One of Kirkshell's own line icons, in any color and size. For the lock and
-// log out screens, which are dark in light mode too: the icon theme's icons
-// would be dark on dark there.
+// One of Kirkshell's line icons (lineicons.js has them), in any color and
+// size. (The login screen has a copy.)
 Item {
     id: root
 
-    // (drawn in a square of 24 by 24)
-    readonly property var paths: ({
-        "sleep": "M 20 14.5 A 8 8 0 0 1 9.5 4 A 8 8 0 1 0 20 14.5 Z",
-        "restart": "M 20 12 A 8 8 0 1 1 17.7 6.3 M 20 4 V 9 H 15",
-        "shutdown": "M 12 3 V 11 M 6.6 6.6 A 8 8 0 1 0 17.4 6.6",
-        "logout": "M 15 4 H 18 A 2 2 0 0 1 20 6 V 18 A 2 2 0 0 1 18 20 H 15 M 10 17 L 5 12 L 10 7 M 5 12 H 16",
-        "arrow": "M 5 12 H 19 M 13 6 L 19 12 L 13 18"
-    })
-
     property string name: ""
-    property int size: 24
-    property color color: Theme.bone
-    // How thick its lines are, in that square
-    property real thickness: 1.9
+    // The one to show if there is none of that name
+    property string fallback: ""
+    property int size: 22
+    // (not a see-through one: its lines would show where they cross)
+    property color color: Theme.text
+    // How thick its lines are. (In step with the size, small icons would
+    // look faint and big ones heavy.)
+    property real thickness: 0.7 + size * 0.05
+
+    readonly property var icon: {
+        const found = LineIcons.find(name) || LineIcons.find(fallback);
+        if (!found && name !== "") console.warn("There is no line icon", name);
+        return found || LineIcons.icon("");
+    }
 
     implicitWidth: size
     implicitHeight: size
+
+    component Lines: ShapePath {
+        property alias path: svg.path
+        strokeWidth: root.thickness
+        fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        joinStyle: ShapePath.RoundJoin
+        // (they are drawn in a square of 24 by 24)
+        scale: Qt.size(root.size / 24, root.size / 24)
+        PathSvg { id: svg }
+    }
 
     // (a Shape takes its own size from what is drawn, so it can't be the
     // icon itself: the icon would be off center)
@@ -31,14 +43,14 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 
+        Lines { path: root.icon.lines; strokeColor: root.color }
+        Lines { path: root.icon.dim; strokeColor: Qt.alpha(root.color, root.color.a * 0.35) }
         ShapePath {
-            strokeColor: root.color
-            strokeWidth: root.thickness * root.size / 24
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
+            fillColor: root.color
+            strokeColor: "transparent"
+            strokeWidth: -1
             scale: Qt.size(root.size / 24, root.size / 24)
-            PathSvg { path: root.paths[root.name] || "" }
+            PathSvg { path: root.icon.fill }
         }
     }
 }

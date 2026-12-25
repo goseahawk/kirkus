@@ -35,10 +35,9 @@ Row {
     TrayButton {
         panel: root.panel
         visible: root.hiddenItems.length > 0
-        icon: "arrow-up"
-        fallbackIcon: "go-up"
+        icon: "chevron-up"
         popupName: "tray-hidden"
-        tooltip: "Show hidden icons"
+        tooltip: "Hidden Icons"
     }
 
     // Apps' tray icons
@@ -57,8 +56,7 @@ Row {
     TrayButton {
         panel: root.panel
         visible: Media.active
-        icon: Media.playing ? "media-playback-playing" : "media-playback-paused"
-        fallbackIcon: "media-playback-start"
+        icon: Media.playing ? "play" : "pause"
         popupName: "media"
         tooltip: Media.title(Media.player)
         subtext: Media.artist(Media.player)
@@ -84,8 +82,7 @@ Row {
 
     TrayButton {
         panel: root.panel
-        icon: "klipper-symbolic"
-        fallbackIcon: "edit-paste"
+        icon: "clipboard-list"
         popupName: "clipboard"
         tooltip: "Clipboard"
         subtext: "Clipboard history"

@@ -43,6 +43,7 @@ SettingsPage {
         add("Hyprland", info.hyprland || "");
         add("Quickshell", info.quickshell || "");
         add("Icons", IconTheme.used ? "Conflux, by MoshiurRahmanAdib" : "");
+        add("Line icons", "Lucide (lucide.dev)");
         return r;
     }
 
@@ -88,7 +89,7 @@ SettingsPage {
 
     KButton {
         text: copied.running ? "Copied" : "Copy Details"
-        icon: "edit-copy"
+        icon: "copy"
         onClicked: {
             const lines = ["Computer name: " + page.shownName].concat(page.rows.map(r => r.label + ": " + r.value));
             Quickshell.execDetached(["wl-copy", "--", lines.join("\n")]);

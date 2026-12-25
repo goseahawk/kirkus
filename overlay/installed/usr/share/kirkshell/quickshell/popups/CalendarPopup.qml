@@ -90,8 +90,8 @@ PanelPopup {
                 text: "Today"
                 onClicked: root.month_ = new Date()
             }
-            RoundButton { icon: "go-previous"; tooltip: "Previous month"; onClicked: root.shiftMonth(-1) }
-            RoundButton { icon: "go-next"; tooltip: "Next month"; onClicked: root.shiftMonth(1) }
+            RoundButton { icon: "chevron-left"; tooltip: "Previous month"; onClicked: root.shiftMonth(-1) }
+            RoundButton { icon: "chevron-right"; tooltip: "Next month"; onClicked: root.shiftMonth(1) }
         }
 
         Grid {
@@ -168,7 +168,7 @@ PanelPopup {
             }
             TextButton {
                 visible: Notifs.count > 0
-                text: "Clear all"
+                text: "Clear All"
                 onClicked: Notifs.clearAll()
             }
         }
@@ -226,7 +226,7 @@ PanelPopup {
             font.weight: Font.Medium
         }
         RoundButton {
-            icon: "configure"
+            icon: "settings"
             tooltip: "Notification Settings"
             fill: 0
             onClicked: { Ui.close(); Ui.openSettings("notifications"); }

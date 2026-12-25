@@ -13,7 +13,6 @@ Item {
     readonly property bool open: Ui.popup === "quick" && Ui.popupScreen === panel.screen
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property var connectedDevices: adapter && adapter.enabled ? Bluetooth.devices.values.filter(d => d.connected) : []
-    readonly property int iconSize: panel.thickness >= 40 ? 18 : 16
 
     implicitWidth: pill.width + 4
     implicitHeight: panel.thickness
@@ -34,30 +33,25 @@ Item {
             anchors.centerIn: parent
             spacing: 9
 
-            KIcon {
+            LineIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: Net.available
                 name: Net.icon
-                line: true
-                fallback: "network-wired"
-                implicitSize: root.iconSize
+                size: root.panel.lineIconSize
             }
 
-            KIcon {
+            LineIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.connectedDevices.length > 0
-                name: "network-bluetooth-activated"
-                line: true
-                fallback: "network-bluetooth"
-                implicitSize: root.iconSize
+                name: "bluetooth"
+                size: root.panel.lineIconSize
             }
 
-            KIcon {
+            LineIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: Audio.ready
                 name: Audio.volumeIcon(Audio.volume, Audio.muted)
-                line: true
-                implicitSize: root.iconSize
+                size: root.panel.lineIconSize
             }
 
             Row {
@@ -65,12 +59,11 @@ Item {
                 visible: Power.hasBattery
                 spacing: 4
 
-                KIcon {
+                LineIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     name: Power.icon
-                    line: true
-                    fallback: "battery-good"
-                    implicitSize: root.iconSize
+                    size: root.panel.lineIconSize
+                    color: Power.low ? Theme.negative : Theme.text
                 }
 
                 KText {
@@ -81,13 +74,11 @@ Item {
             }
 
             // With none of those (no network, sound or battery known yet)
-            KIcon {
+            LineIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !Net.available && !Audio.ready && !Power.hasBattery
-                name: "configure"
-                line: true
-                fallback: "preferences-system"
-                implicitSize: root.iconSize
+                name: "settings"
+                size: root.panel.lineIconSize
             }
         }
     }

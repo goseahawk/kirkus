@@ -81,14 +81,15 @@ SettingsPage {
 
                     RowLine { first: app.index === 0 }
 
-                    KIcon {
+                    EntryIcon {
                         id: appIcon
                         anchors.left: parent.left
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         name: app.modelData.icon
-                        fallback: "preferences-desktop-notification"
-                        implicitSize: 22
+                        appIcon: true
+                        instead: "bell"
+                        size: 22
                     }
 
                     KText {
@@ -115,8 +116,7 @@ SettingsPage {
                         anchors.right: parent.right
                         anchors.rightMargin: 4
                         anchors.verticalCenter: parent.verticalCenter
-                        icon: "window-close"
-                        fallbackIcon: "dialog-close"
+                        icon: "x"
                         iconSize: 16
                         tooltip: "Take off the list (it comes back with its next notification)"
                         onClicked: Notifs.forgetApp(app.modelData.key)

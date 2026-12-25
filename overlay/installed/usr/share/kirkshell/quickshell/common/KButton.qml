@@ -9,6 +9,7 @@ Item {
     property string icon: ""
     property bool primary: false
     readonly property bool hovered: mouse.containsMouse
+    readonly property color ink: !enabled ? Theme.textMuted : primary ? Theme.accentText : Theme.text
 
     signal clicked
 
@@ -33,19 +34,18 @@ Item {
         anchors.centerIn: parent
         spacing: 7
 
-        KIcon {
+        LineIcon {
             anchors.verticalCenter: parent.verticalCenter
             name: root.icon
-            line: true
-            implicitSize: 16
+            size: 16
+            color: root.ink
             visible: root.icon !== ""
-            opacity: root.enabled ? 1 : 0.5
         }
 
         KText {
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
-            color: !root.enabled ? Theme.textMuted : root.primary ? Theme.accentText : Theme.text
+            color: root.ink
             font.weight: Font.Medium
         }
     }

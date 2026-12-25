@@ -1,6 +1,6 @@
 import QtQuick
 
-// Words to click, in the accent color ("Clear all")
+// Words to click, in the accent color ("Clear All")
 KText {
     id: root
 

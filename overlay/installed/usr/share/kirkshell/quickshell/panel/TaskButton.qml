@@ -14,7 +14,7 @@ Item {
 
     readonly property var windows: group.windows
     readonly property bool running: windows.length > 0
-    readonly property bool active: windows.some(t => t.activated)
+    readonly property bool active: windows.some(t => Tasks.isActive(t))
     readonly property bool urgent: windows.some(t => t.urgent)
     readonly property bool allMinimized: running && windows.every(t => Tasks.isMinimized(t))
     readonly property bool hovered: mouse.containsMouse

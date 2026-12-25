@@ -53,15 +53,18 @@ Singleton {
         }
     }
 
-    // kdeglobals (the system's, then yours), what was written last time, and
-    // "pair" if there are Kirkus icons for light and dark
+    // kdeglobals (the system's, then yours), what was written last time,
+    // Konsole's settings, and "pair" if there are Kirkus icons for light and
+    // dark (your own, or the system's, where a Kirkus computer has them)
     Process {
         id: reader
         command: ["sh", "-c",
             'c="${XDG_CONFIG_HOME:-$HOME/.config}"; d="${XDG_DATA_HOME:-$HOME/.local/share}"; ' +
             'for f in /etc/xdg/kdeglobals "$c/kdeglobals" "$c/qt6ct/qt6ct.conf" "$c/qt6ct/colors/Kirkshell.conf" ' +
-            '"$d/color-schemes/Kirkshell.colors"; do cat "$f" 2>/dev/null; printf "\\036"; done; ' +
-            '[ -d "$d/icons/kirkus" ] && [ -d "$d/icons/kirkus-light" ] && printf pair']
+            '"$d/color-schemes/Kirkshell.colors" "$c/konsolerc"; do cat "$f" 2>/dev/null; printf "\\036"; done; ' +
+            'icons() { printf "%s:%s\\n" "$d" "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" | tr ":" "\\n" | ' +
+            '{ while IFS= read -r p; do [ -d "$p/icons/$1" ] && exit 0; done; exit 1; }; }; ' +
+            'icons kirkus && icons kirkus-light && printf pair']
         stdout: StdioCollector {
             onStreamFinished: root.compare(text)
         }
@@ -69,14 +72,14 @@ Singleton {
 
     function compare(text) {
         const parts = text.split("\x1e");
-        if (parts.length < 6) {
+        if (parts.length < 7) {
             finish();
             return;
         }
         const uiScheme = KConfig.entry(KConfig.read(parts[1]).UiSettings, "ColorScheme") || "";
         if (!qt6ct) {
             // Plasma's part is there again: KDE apps take the colors from it
-            if (uiScheme === "Kirkshell") write(["", "", "unset", ""]);
+            if (uiScheme === "Kirkshell") write(["", "", "unset", "", ""]);
             else finish();
             return;
         }
@@ -85,7 +88,7 @@ Singleton {
         const colors = KConfig.qt6ctColors(globals);
         const scheme = "# Written by Kirkshell from your colors, for KDE apps (Kirkshell Settings > Appearance)\n" +
                        KConfig.currentScheme(globals, "Kirkshell");
-        const icons = iconTheme(g, parts[5] === "pair");
+        const icons = iconTheme(g, parts[6] === "pair");
         const conf = KConfig.qt6ctConfig(parts[2], {
             colors: colorsFile,
             icons: icons,
@@ -104,7 +107,8 @@ Singleton {
         const args = [colorsChanged ? colors : "",
                       scheme !== parts[4] ? scheme : "",
                       uiScheme !== "Kirkshell" ? "set" : "",
-                      colorsChanged || conf !== parts[2] ? conf : ""];
+                      colorsChanged || conf !== parts[2] ? conf : "",
+                      KConfig.konsoleFix(parts[5])];
         if (args.every(a => a === "")) finish();
         else write(args);
     }
@@ -123,8 +127,8 @@ Singleton {
     }
 
     // [qt6ct colors, KDE color scheme, "set" or "unset" the scheme KDE apps
-    // use, qt6ct.conf], each written next to its file and then put in its
-    // place; "" leaves one as it is
+    // use, qt6ct.conf, what konsoleFix() says], each written next to its file
+    // and then put in its place; "" leaves one as it is
     function write(args) {
         writer.confWritten = args[3] !== "";
         writer.command = ["sh", "-c",
@@ -134,6 +138,8 @@ Singleton {
             'if [ -n "$2" ]; then w "$d/color-schemes/Kirkshell.colors" "$2" || exit 1; fi; ' +
             'if [ "$3" = set ]; then kwriteconfig6 --file kdeglobals --group UiSettings --key ColorScheme Kirkshell || exit 1; fi; ' +
             'if [ "$3" = unset ]; then kwriteconfig6 --file kdeglobals --group UiSettings --key ColorScheme --delete; fi; ' +
+            'case $5 in clear) kwriteconfig6 --file konsolerc --group UiSettings --key ColorScheme --delete ;; ' +
+            'done) kwriteconfig6 --file konsolerc --group General --key ConfigVersion 1 ;; esac; ' +
             'if [ -n "$4" ]; then w "$c/qt6ct/qt6ct.conf" "$4" || exit 1; fi',
             "sh"].concat(args);
         writer.running = true;

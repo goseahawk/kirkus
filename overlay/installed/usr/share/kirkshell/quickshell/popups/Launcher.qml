@@ -7,7 +7,7 @@ import qs.common
 import qs.services
 
 // The application launcher: search first, then your favorite apps and your
-// recent files (or folders); "All apps" lists every app, by category.
+// recent files (or folders); "All Apps" lists every app, by category.
 // Searching finds apps, Kirkshell Settings pages, folders, recent files,
 // other files (when the KDE file index runs), sums, web addresses, and runs
 // the text as a command. Apps can be dragged to the panel to pin them there.
@@ -17,7 +17,9 @@ PanelPopup {
     popupName: "launcher"
     wantsKeyboard: true
     popupWidth: 640
-    popupHeight: 620
+    // (taller for two rows of favorites with long names)
+    popupHeight: Math.min(620 + Math.max(0, favoritesView.cellHeight * favoritesView.shownRows - 184),
+                          (targetScreen ? targetScreen.height : 900) - Settings.panelHeight - 40)
     radius: Theme.hugeRadius
 
     property string query: ""
@@ -113,7 +115,7 @@ PanelPopup {
 
         const path = q.startsWith("~") ? User.home + q.slice(1) : q;
         if (path.startsWith("/")) {
-            list.push({ kind: "Location", name: "Open " + path, sub: "", icon: "document-open-folder", tile: true,
+            list.push({ kind: "Location", name: "Open " + path, sub: "", icon: "folder-open", tile: true,
                         run: () => Quickshell.execDetached(["xdg-open", path]) });
         } else if (/^(https?:\/\/)\S+$/.test(q) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(q) && !/\s/.test(q) && !/^\d+(\.\d+)*$/.test(q)) {
             const url = q.startsWith("http") ? q : "https://" + q;
@@ -121,7 +123,7 @@ PanelPopup {
                         run: () => Quickshell.execDetached(["xdg-open", url]) });
         }
 
-        list.push({ kind: "Command", name: "Run “" + q + "”", sub: "Runs the command", icon: "dialog-scripts", tile: true,
+        list.push({ kind: "Command", name: "Run “" + q + "”", sub: "Runs the command", icon: "terminal", tile: true,
                     run: () => Quickshell.execDetached(["sh", "-c", q]) });
         return list;
     }
@@ -222,15 +224,15 @@ PanelPopup {
         const list = [];
         for (const a of entry.actions) {
             const action = a;
-            list.push({ text: action.name, icon: action.icon, appIcon: !Icons.lineNames[action.icon],
+            list.push({ text: action.name, icon: action.icon, appIcon: !Icons.isLine(action.icon),
                         run: () => { Ui.close(); action.execute(); } });
         }
         if (list.length > 0) list.push({ separator: true });
         const fav = Apps.isFavorite(entry);
-        list.push({ text: fav ? "Remove from Favorites" : "Add to Favorites", icon: fav ? "bookmark-remove" : "bookmark-new",
+        list.push({ text: fav ? "Remove from Favorites" : "Add to Favorites", icon: fav ? "star-off" : "star",
                     run: () => Apps.toggleFavorite(entry) });
         const pinned = Apps.isPinned(entry);
-        list.push({ text: pinned ? "Unpin from Panel" : "Pin to Panel", icon: pinned ? "window-unpin" : "window-pin",
+        list.push({ text: pinned ? "Unpin from Panel" : "Pin to Panel", icon: pinned ? "pin-off" : "pin",
                     run: () => Apps.togglePinned(entry) });
         return list;
     }
@@ -289,6 +291,12 @@ PanelPopup {
         }
     }
 
+    FontMetrics {
+        id: nameMetrics
+        font.family: Theme.fontFamily
+        font.pointSize: Theme.smallFontSize
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 18
@@ -332,7 +340,7 @@ PanelPopup {
                     title: "Favorites"
 
                     PillButton {
-                        text: "All apps"
+                        text: "All Apps"
                         arrow: true
                         onClicked: { root.view = "all"; search.forceFocus(); }
                     }
@@ -340,11 +348,17 @@ PanelPopup {
 
                 GridView {
                     id: favoritesView
+
+                    readonly property int shownRows: Math.max(1, Math.min(2, Math.ceil(count / root.columns)))
+                    readonly property int nameWidth: cellWidth - 10
+                    // (two lines for all of them if one has a long name)
+                    readonly property int nameLines: root.favorites.some(e => nameMetrics.advanceWidth(e.name) > nameWidth) ? 2 : 1
+
                     Layout.fillWidth: true
-                    Layout.preferredHeight: cellHeight * Math.max(1, Math.min(2, Math.ceil(count / root.columns)))
+                    Layout.preferredHeight: cellHeight * shownRows
                     clip: true
                     cellWidth: Math.floor(width / root.columns)
-                    cellHeight: 92
+                    cellHeight: (nameLines > 1 ? 70 : 77) + Math.ceil(nameMetrics.height) * nameLines
                     model: root.favorites
                     currentIndex: -1
                     boundsBehavior: Flickable.StopAtBounds
@@ -368,7 +382,8 @@ PanelPopup {
                         }
 
                         Column {
-                            anchors.centerIn: parent
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: favoritesView.nameLines > 1 ? 12 : 15
                             spacing: 7
 
                             KIcon {
@@ -381,8 +396,10 @@ PanelPopup {
                             }
                             KText {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: fav.width - 10
+                                width: favoritesView.nameWidth
                                 horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
                                 text: fav.modelData.name
                                 font.pointSize: Theme.smallFontSize
                             }
@@ -419,17 +436,17 @@ PanelPopup {
                     KText {
                         anchors.centerIn: parent
                         visible: favoritesView.count === 0
-                        text: "Right-click an app in All apps to add it here"
+                        text: "Right-click an app in All Apps to add it here"
                         color: Theme.textMuted
                     }
                 }
 
                 SectionHeader {
                     Layout.topMargin: 8
-                    title: root.lower === "recent" ? "Recent files" : "Folders"
+                    title: root.lower === "recent" ? "Recent Files" : "Folders"
 
                     PillButton {
-                        text: "Recent files"
+                        text: "Recent Files"
                         checked: root.lower === "recent"
                         onClicked: { root.lower = "recent"; search.forceFocus(); }
                     }
@@ -477,7 +494,7 @@ PanelPopup {
                 }
             }
 
-            // All apps, by category
+            // All Apps, by category
             ColumnLayout {
                 anchors.fill: parent
                 visible: root.query === "" && root.view === "all"
@@ -489,13 +506,13 @@ PanelPopup {
 
                     PillButton {
                         text: "Back"
-                        icon: "go-previous"
+                        icon: "chevron-left"
                         onClicked: { root.view = "home"; search.forceFocus(); }
                     }
 
                     KText {
                         Layout.fillWidth: true
-                        text: "All apps"
+                        text: "All Apps"
                         font.pointSize: Theme.fontSize + 1
                         font.weight: Font.DemiBold
                     }
@@ -643,24 +660,24 @@ PanelPopup {
             }
 
             IconButton {
-                icon: "system-lock-screen"
+                icon: "lock"
                 iconSize: 18
                 tooltip: "Lock"
                 onClicked: { Ui.close(); Session.lock(); }
             }
             IconButton {
                 id: power
-                icon: "system-shutdown"
+                icon: "power"
                 iconSize: 18
                 tooltip: "Sleep, restart, shut down or log out"
                 onClicked: {
                     const p = power.mapToItem(menu, 0, 0);
                     menu.open([
-                        { text: "Sleep", icon: "system-suspend", run: () => { Ui.close(); Session.suspend(); } },
-                        { text: "Restart", icon: "system-reboot", run: () => Session.showLogout("reboot") },
-                        { text: "Shut Down", icon: "system-shutdown", run: () => Session.showLogout("shutdown") },
+                        { text: "Sleep", icon: "moon", run: () => { Ui.close(); Session.suspend(); } },
+                        { text: "Restart", icon: "rotate-cw", run: () => Session.showLogout("reboot") },
+                        { text: "Shut Down", icon: "power", run: () => Session.showLogout("shutdown") },
                         { separator: true },
-                        { text: "Log Out", icon: "system-log-out", run: () => Session.showLogout("logout") }
+                        { text: "Log Out", icon: "log-out", run: () => Session.showLogout("logout") }
                     ], p.x - 200, p.y - 170);
                 }
             }
@@ -753,10 +770,9 @@ PanelPopup {
                         radius: 8
                         color: Theme.accentFill
 
-                        TintIcon {
+                        LineIcon {
                             anchors.centerIn: parent
                             name: row.icon
-                            fallback: row.fallbackIcon
                             size: 16
                             color: Theme.accentText
                         }

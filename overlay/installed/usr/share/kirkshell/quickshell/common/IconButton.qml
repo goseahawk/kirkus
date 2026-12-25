@@ -5,8 +5,11 @@ Item {
     id: root
 
     property string icon: ""
-    property string fallbackIcon: ""
+    // It is an app's, not one of the shell's line icons
+    property bool appIcon: false
     property string text: ""
+    // A line icon after the words
+    property string endIcon: ""
     property string tooltip: ""
     property int iconSize: 22
     property bool checked: false
@@ -34,13 +37,13 @@ Item {
         anchors.centerIn: parent
         spacing: 6
 
-        KIcon {
+        EntryIcon {
             anchors.verticalCenter: parent.verticalCenter
             name: root.icon
-            line: true
-            fallback: root.fallbackIcon
-            implicitSize: root.iconSize
-            visible: root.icon !== ""
+            appIcon: root.appIcon
+            fallback: "application-x-executable"
+            size: root.iconSize
+            visible: root.icon !== "" || root.appIcon
         }
 
         KText {
@@ -48,6 +51,13 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
             visible: root.text !== ""
+        }
+
+        LineIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            name: root.endIcon
+            size: 14
+            visible: root.endIcon !== ""
         }
     }
 

@@ -30,14 +30,13 @@ Rectangle {
         input.forceActiveFocus();
     }
 
-    KIcon {
+    LineIcon {
         id: leading
         anchors.left: parent.left
         anchors.leftMargin: 11
         anchors.verticalCenter: parent.verticalCenter
         name: root.icon
-        line: true
-        implicitSize: 16
+        size: 16
         visible: root.icon !== ""
     }
 

@@ -5,7 +5,7 @@ import QtQuick
 Item {
     id: root
 
-    // [{ text, value, icon (optional) }]
+    // [{ text, value, icon (optional), appIcon: true if the icon is an app's }]
     property var options: []
     property var value
     property Item popupLayer: null
@@ -18,6 +18,7 @@ Item {
     }
     readonly property string currentText: currentOption ? currentOption.text : ""
     readonly property string currentIcon: currentOption && currentOption.icon ? currentOption.icon : ""
+    readonly property bool hasIcon: currentIcon !== "" || (currentOption !== null && !!currentOption.appIcon)
 
     signal activated(var value)
 
@@ -41,37 +42,37 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.shortAnim } }
     }
 
-    KIcon {
+    EntryIcon {
         id: optionIcon
-        visible: root.currentIcon !== ""
-        anchors.left: parent.left
-        anchors.leftMargin: 8
+        visible: root.hasIcon
+        // (in the middle of the room for it, whichever size it has)
+        x: 18 - width / 2
         anchors.verticalCenter: parent.verticalCenter
         name: root.currentIcon
+        appIcon: root.currentOption !== null && !!root.currentOption.appIcon
         fallback: "application-x-executable"
-        implicitSize: 20
-        opacity: root.enabled ? 1 : 0.5
+        size: appIcon ? 20 : 16
+        color: label.color
+        opacity: root.enabled || !appIcon ? 1 : 0.5
     }
 
     KText {
         id: label
-        x: root.currentIcon !== "" ? 36 : 12
+        x: root.hasIcon ? 36 : 12
         width: Math.max(0, arrow.x - 6 - x)
         anchors.verticalCenter: parent.verticalCenter
         text: root.currentText
         color: root.enabled ? Theme.text : Theme.textMuted
     }
 
-    KIcon {
+    LineIcon {
         id: arrow
         anchors.right: parent.right
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
-        name: "arrow-down"
-        line: true
-        fallback: "go-down"
-        implicitSize: 16
-        opacity: root.enabled ? 1 : 0.5
+        name: "chevron-down"
+        size: 16
+        color: label.color
     }
 
     MouseArea {

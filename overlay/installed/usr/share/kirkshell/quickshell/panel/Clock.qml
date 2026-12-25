@@ -46,12 +46,11 @@ Item {
             color: Theme.accent
         }
 
-        KIcon {
+        LineIcon {
             anchors.verticalCenter: parent.verticalCenter
             visible: Notifs.dnd
-            name: "notifications-disabled"
-            line: true
-            implicitSize: 16
+            name: "bell-off"
+            size: 16
         }
 
         KText {
