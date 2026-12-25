@@ -261,6 +261,7 @@ class ActionButton(QPushButton):
 
 class StartScreen(QWidget):
     TERM_BG, TERM_FG, TERM_CURSOR = "#1f2025", "#f3efe6", "#9b6ef3"
+    TERM_YELLOW, TERM_BOLD_YELLOW = "#f2a93b", "#f7c46e"
 
     def __init__(self, scheme, icons):
         super().__init__()
@@ -385,6 +386,7 @@ class StartScreen(QWidget):
         p.finished.connect(self.update_actions)
         p.start("xterm", ["-title", title, "-geometry", "100x32", "-fa", "Noto Sans Mono", "-fs", "12",
                           "-bg", self.TERM_BG, "-fg", self.TERM_FG, "-cr", self.TERM_CURSOR, "-bc",
+                          "-xrm", f"*color3: {self.TERM_YELLOW}", "-xrm", f"*color11: {self.TERM_BOLD_YELLOW}",
                           "-e", "bash", "-c", command])
         self.procs[key] = p
         self.update_actions()
