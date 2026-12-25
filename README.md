@@ -114,13 +114,6 @@ Kirkshell's guide.
 - [Updates](UPDATING.md): how they work, going back to an earlier version, and Arch mode
 - [If something goes wrong](docs/help.md): what to do, and how to report it
 
-## Tested
-
-Before a new version comes out, a test system opens its desktop on the new software, and brings a kirkus that
-hasn't been updated for a year up to date. What can't be tried that way is the computer itself: its Wi-Fi,
-graphics, touchpad, and going to sleep. Please [report](https://github.com/goseahawk/kirkus/issues) what
-doesn't work on yours.
-
 ## Credits
 
 **The icons of apps, files and folders are
