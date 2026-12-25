@@ -5,23 +5,14 @@
 #   KIRK_ROOT      (partition) existing partition to FORMAT and use for /
 #   KIRK_ESP       (partition) existing EFI System Partition to reuse (NOT formatted)
 #   KIRK_FS        btrfs (default, Timeshift-ready subvolumes) | ext4
-#   KIRK_ENGINE    archinstall (default) | pacstrap   -- which tool installs the base system
 #   KIRK_HOST KIRK_USER KIRK_PASSWORD KIRK_TZ KIRK_LOCALE
 #   KIRK_KEYMAP    console keymap, e.g. uk (default us)
 #   KIRK_XKB_LAYOUT  keyboard layout for the desktop and login screen, e.g. gb (default us)
 #   KIRK_IS_MAC / KIRK_BROADCOM_WL   yes|no: override hardware detection (normally from kirk-detect)
 # Emits "##STEP n/total text" lines so frontends can show progress.
 #
-# DIVISION OF LABOUR
-#   This script owns partitioning and the bootloader; archinstall owns everything in between.
-#   - Partitioning: archinstall cannot carve a Linux partition out of free space beside another
-#     system (macOS, Windows) while reusing its EFI partition, so we do that and hand it a
-#     pre-mounted tree.
-#   - Bootloader: archinstall's pre-mounted mode has a known, unfixed bug where grub-install resolves
-#     a doubled path and fails (archinstall issue #2054). The documented workaround is to run
-#     grub-install yourself in the chroot afterwards, which is exactly what step 6 does.
-#   - Everything else (pacstrap, locale, mirrors, fstab) is archinstall's job. It installs our package list
-#     (EXTRA_PKGS), without one of its desktop profiles: the desktop is kirkus's own, Kirkshell.
+# pacstrap, Arch's own tool for it, installs the packages; everything around that is done here. Why not
+# archinstall: DEVELOPMENT.md, "How the install works".
 set -euo pipefail
 
 # Never put an apostrophe in BRAND: GRUB's config generators read it from /etc/default/grub and
@@ -55,20 +46,17 @@ largest_free_mib() {
 
 KIRK_MODE=${KIRK_MODE:-wipe}
 KIRK_FS=${KIRK_FS:-btrfs}
-KIRK_ENGINE=${KIRK_ENGINE:-archinstall}
 KIRK_KEYMAP=${KIRK_KEYMAP:-us}
 KIRK_XKB_LAYOUT=${KIRK_XKB_LAYOUT:-us}
 [[ $KIRK_KEYMAP =~ ^[A-Za-z0-9_-]+$ ]] || die "Bad keymap '$KIRK_KEYMAP'"
 [[ $KIRK_XKB_LAYOUT =~ ^[a-z]+$ ]] || die "Bad keyboard layout '$KIRK_XKB_LAYOUT'"
 [[ $KIRK_FS == btrfs || $KIRK_FS == ext4 ]] || die "Unknown filesystem '$KIRK_FS'"
-[[ $KIRK_ENGINE == archinstall || $KIRK_ENGINE == pacstrap ]] || die "Unknown engine '$KIRK_ENGINE'"
 BTRFS_OPTS=noatime,compress=zstd:1,space_cache=v2,discard=async
 
 for v in KIRK_HOST KIRK_USER KIRK_PASSWORD KIRK_TZ KIRK_LOCALE; do
   [[ -n ${!v-} ]] || die "Missing $v"
 done
 [[ -d /sys/firmware/efi ]] || die "Not booted in UEFI mode"
-command -v archinstall >/dev/null || KIRK_ENGINE=pacstrap
 
 # ---- hardware detection (see kirk-detect); KIRK_IS_MAC / KIRK_BROADCOM_WL set by the caller win ----
 _mac=${KIRK_IS_MAC-}; _wl=${KIRK_BROADCOM_WL-}
@@ -156,7 +144,7 @@ case $KIRK_MODE in
     ;;
   *) die "Unknown mode '$KIRK_MODE'" ;;
 esac
-echo "Root: $ROOT   EFI: $ESP (format: $ESP_FORMAT)   Filesystem: $KIRK_FS   Engine: $KIRK_ENGINE"
+echo "Root: $ROOT   EFI: $ESP (format: $ESP_FORMAT)   Filesystem: $KIRK_FS"
 
 # ---------------------------------------------------------------- 2. format + mount
 step 2 "Formatting and mounting"
@@ -191,106 +179,29 @@ if [[ -n $ARCH_DATE ]]; then
   echo "Arch packages from $ARCH_DATE"
 fi
 
-run_archinstall() {
-  local cfg=/tmp/kirk-ai-cfg.json creds=/tmp/kirk-creds.json
+# pacman's keys. The live system makes them as soon as it has set the clock over the internet, and some
+# networks don't allow that. So after half a minute, make them without waiting for it.
+echo "Getting Arch's keys, to check the packages with"
+timeout 30 systemctl start pacman-init.service ||
+  systemctl start --job-mode=ignore-dependencies pacman-init.service || true
 
-  echo "archinstall version: $(archinstall --version 2>/dev/null || echo unknown)"
-
-  # Only the two simplest disk keys are used, so this stays clear of archinstall's
-  # manual-partitioning schema, which changes shape between releases.
-  #
-  # "No bootloader" is requested because step 6 installs GRUB itself. archinstall 4.5 refuses that value
-  # without --skip-boot and stops at once, so pacstrap does the installing below.
-  python3 - "$cfg" "$creds" <<PYEOF
-import json, os, secrets, sys
-cfg_path, creds_path = sys.argv[1], sys.argv[2]
-extra = os.environ["KIRK_EXTRA_PKGS"].split()
-cfg = {
-    "archinstall-language": "English",
-    "script": "guided",
-    "silent": True,
-    "debug": False,
-    "offline": False,
-    "ntp": True,
-    "no_pkg_lookups": False,
-    "disk_config": {"config_type": "pre_mounted_config", "mountpoint": "/mnt"},
-    "bootloader_config": {"bootloader": "No bootloader", "uki": False, "removable": False},
-    "hostname": os.environ["KIRK_HOST"],
-    "kernels": ["linux"],
-    "timezone": os.environ["KIRK_TZ"],
-    "locale_config": {"kb_layout": os.environ["KIRK_KEYMAP"], "sys_enc": os.environ["SYS_ENC"],
-                      "sys_lang": os.environ["SYS_LANG"]},
-    "audio_config": {"audio": "pipewire"},
-    # zram is configured by our own zram-generator drop-in, so archinstall's swap stays off.
-    "swap": {"enabled": False},
-    "packages": extra,
-}
-# archinstall requires a root password or a user. We give it a throwaway root password and create the
-# real account ourselves in step 5, which avoids guessing whether its "enc_password" wants a hash.
-creds = {"root_enc_password": secrets.token_urlsafe(24)}
-with open(cfg_path, "w") as fh:
-    json.dump(cfg, fh, indent=2)
-with open(creds_path, "w") as fh:
-    json.dump(creds, fh, indent=2)
-os.chmod(creds_path, 0o600)
-PYEOF
-
-  archinstall --config "$cfg" --creds "$creds" --silent
-}
-
-# Is everything there? The desktop is among the last packages, and fstab gets its lines at the very end.
-installed_ok() {
-  [[ -x /mnt/usr/bin/bash ]] && grep -qE '^[^#[:space:]]+[[:space:]]+/[[:space:]]' /mnt/etc/fstab &&
-    pacman --root /mnt -T "${EXTRA_PKGS[@]}" >/dev/null
-}
-
-run_pacstrap() {
-  echo "Installing with pacstrap."
-  pacstrap -K /mnt base linux linux-firmware "${EXTRA_PKGS[@]}"
-  genfstab -U /mnt >> /mnt/etc/fstab
-  sed -i "s/^#\(${KIRK_LOCALE} UTF-8\)/\1/" /mnt/etc/locale.gen
-  echo "LANG=$KIRK_LOCALE" > /mnt/etc/locale.conf
-  echo "KEYMAP=$KIRK_KEYMAP" > /mnt/etc/vconsole.conf
-  echo "$KIRK_HOST" > /mnt/etc/hostname
-  ln -sf "/usr/share/zoneinfo/$KIRK_TZ" /mnt/etc/localtime
-  arch-chroot /mnt /bin/bash -e -c 'locale-gen; hwclock --systohc'
-  PACSTRAP_USED=1
-}
-
-PACSTRAP_USED=0
-if [[ $KIRK_ENGINE == archinstall ]]; then
-  export KIRK_EXTRA_PKGS="${EXTRA_PKGS[*]}" SYS_LANG="${KIRK_LOCALE%%.*}" SYS_ENC=UTF-8
-  export KIRK_HOST KIRK_TZ KIRK_KEYMAP
-  if run_archinstall; then
-    echo "archinstall finished."
-  elif installed_ok; then
-    # It got to the end, or close enough. The system itself is installed, and step 6 installs GRUB
-    # properly, so this is not fatal.
-    echo "WARNING: archinstall exited with an error, but the system is installed."
-    echo "         Continuing; the bootloader is installed by this script in step 6 regardless."
-  else
-    echo "archinstall stopped before everything was installed. Falling back to pacstrap."
-    umount -R /mnt 2>/dev/null || true
-    # remount exactly as step 2 left things
-    if [[ $KIRK_FS == btrfs ]]; then
-      mount -o "$BTRFS_OPTS,subvol=@" "$ROOT" /mnt
-      mkdir -p /mnt/home /mnt/var/log /mnt/var/cache/pacman/pkg
-      mount -o "$BTRFS_OPTS,subvol=@home"  "$ROOT" /mnt/home
-      mount -o "$BTRFS_OPTS,subvol=@log"   "$ROOT" /mnt/var/log
-      mount -o "$BTRFS_OPTS,subvol=@cache" "$ROOT" /mnt/var/cache/pacman/pkg
-    else
-      mount "$ROOT" /mnt
-    fi
-    mount --mkdir "$ESP" /mnt/efi
-    run_pacstrap
-  fi
-else
-  run_pacstrap
-fi
-rm -f /tmp/kirk-ai-cfg.json /tmp/kirk-creds.json
-installed_ok || die "No usable system was installed."
+# With this many downloads, one can fail. Trying again is quick: what's there already is kept.
+for try in 1 2 3; do
+  if pacstrap -K /mnt base linux linux-firmware "${EXTRA_PKGS[@]}" --needed; then break; fi
+  (( try < 3 )) || die "The packages couldn't all be downloaded and installed. Check the internet connection, then start again."
+  echo "That didn't work. Trying again in 10 seconds (attempt $((try + 1)) of 3)."
+  sleep 10
+done
+genfstab -U /mnt >> /mnt/etc/fstab
+sed -i "s/^#\(${KIRK_LOCALE} UTF-8\)/\1/" /mnt/etc/locale.gen
+echo "LANG=$KIRK_LOCALE" > /mnt/etc/locale.conf
+echo "KEYMAP=$KIRK_KEYMAP" > /mnt/etc/vconsole.conf
+echo "$KIRK_HOST" > /mnt/etc/hostname
+ln -sf "/usr/share/zoneinfo/$KIRK_TZ" /mnt/etc/localtime
+arch-chroot /mnt locale-gen
+arch-chroot /mnt hwclock --systohc || echo "(couldn't set the computer's own clock)"
 [[ $KIRK_BROADCOM_WL == yes ]] && { arch-chroot /mnt dkms status || true; }   # did the wl module build?
-# The new system stays on the same day (archinstall and pacstrap may have written their own list).
+# The new system stays on the same day.
 [[ -n $ARCH_DATE ]] && sh "$MIRRORLIST" "$ARCH_DATE" > /mnt/etc/pacman.d/mirrorlist
 
 # Timeshift restores replace the @ subvolume, so fstab must not pin a subvolume ID
@@ -307,7 +218,6 @@ ARCH_DATE=$ARCH_DATE
 INSTALL_DATE=$(date -I)
 INSTALL_MODE=$KIRK_MODE
 INSTALL_FS=$KIRK_FS
-INSTALL_ENGINE=$KIRK_ENGINE
 HW_MAC=$KIRK_IS_MAC
 HW_BROADCOM_WL=$KIRK_BROADCOM_WL
 KREL
@@ -498,7 +408,10 @@ fi
 # ---------------------------------------------------------------- 7. done
 step 7 "Finishing up"
 sync
-umount -R /mnt
+# (pacstrap leaves GnuPG's helper running, which can keep the new system's files open)
+gpgconf --homedir /mnt/etc/pacman.d/gnupg --kill all 2>/dev/null || true
+sleep 1
+umount -R /mnt || umount -Rl /mnt
 echo "Installation complete."
 if [[ $KIRK_IS_MAC == yes ]]; then
   echo "To start it: hold Option at the startup chime and pick \"EFI Boot\"."

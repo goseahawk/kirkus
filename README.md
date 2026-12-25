@@ -132,8 +132,7 @@ which its author has no part in, and [says which](https://github.com/goseahawk/K
 
 kirkus is also made of:
 
-- [Arch Linux](https://archlinux.org): the system and its software. The installer uses
-  [archinstall](https://github.com/archlinux/archinstall), and the USB stick is made with
+- [Arch Linux](https://archlinux.org): the system and its software. The USB stick is made with
   [archiso](https://gitlab.archlinux.org/archlinux/archiso).
 - [Kirkshell](https://github.com/goseahawk/Kirkshell): the desktop, built on
   [Hyprland](https://hypr.land) and [Quickshell](https://quickshell.org), with line icons from

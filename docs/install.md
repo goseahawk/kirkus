@@ -58,7 +58,8 @@ Decide which of these you want before you start, and **back up anything importan
    - a **name** for the computer, your **username** and a **password**
    - your **time zone** and **language**. It suggests both, so you can usually just press Enter. For the time
      zone you can also type a city, such as `London`.
-   - whether to change **advanced options**. Most people don't need to: just press Enter.
+   - whether to change the **filesystem**. Most people don't need to: just press Enter, and kirkus can take
+     [snapshots](using.md#snapshots).
 
    If an answer doesn't work, it says why and asks again. At the end it shows a summary. **Nothing changes on
    your disk until you type `yes`.** Then it takes 10 to 30 minutes, depending on your connection.

@@ -299,35 +299,31 @@ quitting), then hands everything to `kirk-install-backend` as `KIRK_*` environme
 - **Time zone:** suggested from `https://ipapi.co/timezone` (5-second timeout, UTC if it fails).
   Typing a city finds the matching zone.
 - **Language setting:** suggested from the keyboard, checked against `/usr/share/i18n/SUPPORTED`.
-- **Filesystem and install method** are behind "advanced options". `KIRK_FS` and `KIRK_ENGINE` set
-  beforehand become their defaults.
+- **Filesystem:** Btrfs, unless you say otherwise. `KIRK_FS` set beforehand becomes what it suggests.
 
-### How the install is split up
+### How the install works
 
-This project does as little of the installing itself as it can:
-
-| Stage | Who does it | Why |
-|---|---|---|
-| Partitioning, btrfs subvolumes, mounting | this project | archinstall can't carve a partition out of free space beside another system while reusing its EFI partition |
-| Base system, the packages, locale, mirrors, fstab | **archinstall**, or `pacstrap` when it can't | Arch's own maintained installers |
-| Bootloader | this project | archinstall's pre-mounted mode has an open bug where `grub-install` fails ([#2054](https://github.com/archlinux/archinstall/issues/2054)); the documented workaround is to run `grub-install` yourself |
-| The desktop's files, hardware support, Timeshift, branding, your user account | this project | |
+`kirk-install-backend` does all of it, in seven steps that it names as it goes: the partitions, formatting
+and mounting, the packages, kirkus's files and hardware support, your account and the services, GRUB, and
+finishing up.
 
 The packages are `EXTRA_PKGS` in `kirk-install-backend`, plus the ones Kirkshell needs
-(`/usr/share/kirkshell/packages`). archinstall gets them as a plain list, without one of its desktop
-profiles, so both engines install the same. The Kirkshell workflow checks that Arch has every one of them on
-the Arch date.
+(`/usr/share/kirkshell/packages`). `pacstrap`, Arch's own tool for it, installs them in one go. With this many
+downloads one can fail, so it gets three tries, and keeps what it already has. The Kirkshell workflow checks
+that Arch has every one of them on the Arch date.
 
-The config given to archinstall uses only `pre_mounted_config`, whose two keys have stayed stable
-across releases, rather than its manual-partitioning schema, which changes between versions. If
-archinstall fails, the installer falls back to plain `pacstrap` automatically; `KIRK_ENGINE=pacstrap`
-forces that. Both produce the same system. archinstall is given a throwaway root password because
-it insists on one; your account is created afterwards and root is locked.
+To check the packages, pacman needs Arch's keys. The live system makes them (`pacman-init.service`) once it has
+set the clock over the internet, which never happens on a network that blocks time servers. The installer waits
+half a minute for that, then has them made anyway.
 
-**In practice, `pacstrap` does every install now.** archinstall 4.5 only accepts "No bootloader" together
-with its `--skip-boot` option, so it stops at once and the installer moves on to `pacstrap`. Before adding
-the option, try it from a live USB: archinstall needs a running systemd (it waits for the clock to be set
-and uses `systemd-nspawn`), so it can't be tried in a container.
+**Why not archinstall?** Until December 2026, archinstall (Arch's own installer) had the first go at the
+packages, and `pacstrap` was there for when it failed. It couldn't do the partitions (it can't make one in the
+free space beside another system and use that system's EFI partition) nor GRUB
+([#2054](https://github.com/archlinux/archinstall/issues/2054)), so all it did was call `pacstrap` and write a
+few settings. How it wants to be told what to do changes between versions: 4.5 (September 2026) refused
+kirkus's settings and stopped at once, and from then on `pacstrap` did every install. It also waits, without a
+time limit, for the clock to be set over the internet. What only archinstall brought is in `EXTRA_PKGS` now:
+the sound firmware that `linux-firmware` leaves out, and PipeWire in place of JACK.
 
 ## Booting
 

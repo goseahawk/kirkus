@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installer for kirkus. Asks a few questions, checking each answer straight away, then runs
 # kirk-install-backend. Nothing on disk changes until the final "yes".
-# KIRK_FS / KIRK_ENGINE set beforehand become the defaults of the advanced options.
+# KIRK_FS set beforehand becomes the filesystem it suggests.
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Run as root."; exit 1; }
 
@@ -332,22 +332,18 @@ while true; do
   problem "\"$loc\" isn't available. It looks like en_US.UTF-8: language, country, then .UTF-8."
 done
 
-# ---------------------------------------------------------------- advanced
-KIRK_FS=${KIRK_FS:-btrfs}; KIRK_ENGINE=${KIRK_ENGINE:-archinstall}
+# ---------------------------------------------------------------- filesystem
+KIRK_FS=${KIRK_FS:-btrfs}
+fs_name() { [[ $KIRK_FS == btrfs ]] && echo "Btrfs, with snapshots" || echo "ext4, without snapshots"; }
 echo
-if yes_no "Change advanced options (filesystem, install method)? Most people don't need to. [y/N]" n; then
+if yes_no "Change the filesystem ($(fs_name))? Most people don't need to. [y/N]" n; then
   heading "Filesystem"
   echo "  1) Btrfs, with snapshots for undoing a bad update (recommended)"
   echo "  2) ext4, without snapshots"
   choose 2; [[ $CHOICE == 2 ]] && KIRK_FS=ext4 || KIRK_FS=btrfs
-  heading "Install method"
-  echo "  1) archinstall, Arch's own installer, falling back to pacstrap if it fails (recommended)"
-  echo "  2) pacstrap only"
-  choose 2; [[ $CHOICE == 2 ]] && KIRK_ENGINE=pacstrap || KIRK_ENGINE=archinstall
 fi
 
 # ---------------------------------------------------------------- confirm
-case $KIRK_FS in btrfs) fs_desc="Btrfs, with snapshots" ;; *) fs_desc="ext4, no snapshots" ;; esac
 heading "Ready to install"
 echo "  Install:     $TARGET"
 echo "  Keyboard:    $KB_NAME"
@@ -355,11 +351,10 @@ echo "  Computer:    $KIRK_HOST"
 echo "  Username:    $KIRK_USER"
 echo "  Time zone:   $KIRK_TZ"
 echo "  Language:    $KIRK_LOCALE"
-echo "  Filesystem:  $fs_desc"
-[[ $KIRK_ENGINE == archinstall ]] || echo "  Method:      $KIRK_ENGINE"
+echo "  Filesystem:  $(fs_name)"
 echo
 echo "${yel}${b}Nothing has been changed yet. Data on the target above will be lost.${off}"
 read -rp "Type 'yes' to install, or anything else to stop: " c
 [[ $c == yes ]] || { echo "Stopped. Nothing was changed."; exit 1; }
-export KIRK_FS KIRK_ENGINE KIRK_HOST KIRK_USER KIRK_PASSWORD KIRK_TZ KIRK_LOCALE KIRK_KEYMAP KIRK_XKB_LAYOUT
+export KIRK_FS KIRK_HOST KIRK_USER KIRK_PASSWORD KIRK_TZ KIRK_LOCALE KIRK_KEYMAP KIRK_XKB_LAYOUT
 exec "$BACKEND"
