@@ -322,10 +322,10 @@ half a minute for that, then has them made anyway.
 packages, and `pacstrap` was there for when it failed. It couldn't do the partitions (it can't make one in the
 free space beside another system and use that system's EFI partition) nor GRUB
 ([#2054](https://github.com/archlinux/archinstall/issues/2054)), so all it did was call `pacstrap` and write a
-few settings. How it wants to be told what to do changes between versions: 4.5 (September 2026) refused
-kirkus's settings and stopped at once, and from then on `pacstrap` did every install. It also waits, without a
-time limit, for the clock to be set over the internet. What only archinstall brought is in `EXTRA_PKGS` now:
-the sound firmware that `linux-firmware` leaves out, and PipeWire in place of JACK.
+few settings. The format of its configuration changes between versions: 4.5 (September 2026) refused kirkus's
+and stopped at once, and from then on `pacstrap` did every install. It also waits, without a time limit, for
+the clock to be set over the internet. What only archinstall brought is in `EXTRA_PKGS` now: the sound firmware
+that `linux-firmware` leaves out, and PipeWire in place of JACK.
 
 ## Booting
 
