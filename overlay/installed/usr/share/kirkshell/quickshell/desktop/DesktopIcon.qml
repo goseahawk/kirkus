@@ -36,6 +36,14 @@ Item {
     // (the name is longer than the two lines there is room for)
     readonly property bool expanded: name.lineCount > 2
 
+    // All that changes how it looks (but the colors and fonts, which
+    // wallpaper/Wallpaper.qml knows about): the desktop is drawn again then
+    readonly property var look: [cell, width, height, hovered, selected, dropTarget, lifted, focused, label,
+        themeIcon.source, themeIcon.status, picture.status]
+    onLookChanged: desktop.changed()
+    // (the keyboard is on it)
+    readonly property bool focused: isCurrent && desktop.keyNav && desktop.hasKeys
+
     visible: cell !== null
     x: cell ? desktop.cellX(cell.c) : 0
     y: cell ? desktop.cellY(cell.r) : 0
@@ -99,7 +107,7 @@ Item {
             : root.hovered || root.dropTarget ? (root.expanded ? Theme.mix(Theme.alpha(root.behind, 0.96), root.words, 0.1)
                                                                : Theme.alpha(root.words, root.desktop.bright ? 0.1 : 0.16))
             : "transparent"
-        border.width: root.isCurrent && root.desktop.keyNav && root.desktop.hasKeys ? 1 : 0
+        border.width: root.focused ? 1 : 0
         border.color: Theme.alpha(root.words, 0.5)
     }
 
@@ -111,6 +119,7 @@ Item {
         height: root.iconSize
 
         KIcon {
+            id: themeIcon
             anchors.fill: parent
             visible: !picture.visible
             name: root.iconName

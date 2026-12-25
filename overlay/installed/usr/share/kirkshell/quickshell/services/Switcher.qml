@@ -22,13 +22,8 @@ Singleton {
         const wsId = ws ? ws.id : -1;
         const list = Tasks.windows.filter(t =>
             (t.workspace && t.workspace.id === wsId) || Tasks.isMinimized(t));
-        list.sort((a, b) => rank(a) - rank(b));
+        list.sort((a, b) => Tasks.rank(a) - Tasks.rank(b));
         return list;
-    }
-
-    function rank(t) {
-        const o = t.lastIpcObject;
-        return o && o.focusHistoryID !== undefined ? o.focusHistoryID : 1000;
     }
 
     function start(step) {

@@ -132,11 +132,15 @@ PanelWindow {
         }
     }
 
-    // Pop-ups of this panel
-    Launcher {
-        targetScreen: panel.screen
-        panelWindow: panel
+    // Pop-ups of this panel. The launcher is made ahead, so that it opens at
+    // once, but only when the panel is there (or it is opened before that).
+    LazyLoader {
+        id: launcher
+        loading: true
+        Launcher { targetScreen: panel.screen; panelWindow: panel }
     }
+    readonly property bool launcherWanted: Ui.popupScreen === panel.screen && Ui.popup === "launcher"
+    onLauncherWantedChanged: if (launcherWanted) launcher.active = true
 
     LazyLoader {
         active: Ui.popupScreen === panel.screen && Ui.popup === "calendar"

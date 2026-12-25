@@ -57,11 +57,12 @@ local pending = {} -- address -> { token, timer }
 local tokens = 0
 local WAIT = { minimize = 800, restore = 1500 } -- ms
 
--- Is the panel there to draw the animation?
+-- Is the panel there (to draw the animation, say)?
 local function panel_running()
     local ok, layers = pcall(hl.get_layers, { namespace = "kirkshell-panel" })
     return ok and type(layers) == "table" and #layers > 0
 end
+K.panel_running = panel_running
 
 local function cancel(address)
     local p = pending[address]

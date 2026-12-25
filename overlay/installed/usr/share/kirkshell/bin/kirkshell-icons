@@ -212,6 +212,13 @@ EOF
 
 # ---------------------------------------------------------------- the icon themes
 
+# What is in a file (nothing if it isn't there), without starting a program
+text() {
+    local text=
+    [ -r "$1" ] && IFS= read -rd '' text <"$1"
+    printf '%s' "$text"
+}
+
 # "r,g,b" or "#rrggbb" as rrggbb
 hex() {
     if [[ $1 =~ ^#?([0-9a-fA-F]{6})$ ]]; then
@@ -247,7 +254,7 @@ paint() {
 breeze() {
     local from=$BREEZE/$1 to=.conflux-new$BREEZE/$1 made part parts=()
     made=$(stat -c %Y "$from/index.theme")
-    [ "$(cat "$BASE/$1/.kirkshell" 2>/dev/null)" != "$made" ] || return 0
+    [ "$(text "$BASE/$1/.kirkshell")" != "$made" ] || return 0
     rm -rf ./.conflux-new ./.conflux-old
     mkdir -p "$to" || return 1
     for part in "$from"/*/; do
@@ -394,7 +401,7 @@ make_theme() {
 }
 
 theme() {
-    local mode=$1 breeze color name made old
+    local mode=$1 breeze color name made all old
     if [ "$mode" != dark ] && [ "$mode" != light ]; then
         # (as the shell tells dark from light, in common/Theme.qml)
         color=$(hex "$mode") || return 2
@@ -408,17 +415,20 @@ theme() {
     name=$BASE-${mode^}-$color
     (breeze "$breeze") || return 1
     # what it was made from: Conflux, and Breeze (which may be updated)
-    made="$(cat $BASE/.kirkshell) $THEMES $(stat -c %Y "$BREEZE/$breeze/index.theme")"
-    if [ "$(cat "$name/.kirkshell" 2>/dev/null)" != "$made" ]; then
+    made="$(text $BASE/.kirkshell) $THEMES $(stat -c %Y "$BREEZE/$breeze/index.theme")"
+    if [ "$(text "$name/.kirkshell")" != "$made" ]; then
         (make_theme "$name" "$breeze" "$color" "$made") || return 1
     fi
     touch "$name/.kirkshell"
-    # The last few stay (apps may still be using them); the ones used longest
+    # The last six stay (apps may still be using them); the ones used longest
     # ago make room
-    # shellcheck disable=SC2012
-    ls -t $BASE-*/.kirkshell | tail -n +7 | while IFS=/ read -r old _; do
-        mv -T "$old" .conflux-old && rm -rf ./.conflux-old
-    done
+    all=("$BASE"-*/.kirkshell)
+    if ((${#all[@]} > 6)); then
+        # shellcheck disable=SC2012
+        ls -t "${all[@]}" | tail -n +7 | while IFS=/ read -r old _; do
+            mv -T "$old" .conflux-old && rm -rf ./.conflux-old
+        done
+    fi
     printf '%s\n' "$name"
 }
 

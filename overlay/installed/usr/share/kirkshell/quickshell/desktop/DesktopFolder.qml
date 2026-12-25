@@ -39,12 +39,13 @@ Item {
         onExited: code => root.exists = code === 0
     }
 
-    // (while it is missing)
-    Timer {
-        interval: 5000
-        repeat: true
-        running: User.dirsLoaded && !root.exists
-        onTriggered: root.refresh()
+    // (while it is missing: this tells when it is made)
+    FileView {
+        path: User.dirsLoaded && !root.exists ? DesktopFiles.dir : ""
+        preload: false
+        printErrors: false
+        watchChanges: true
+        onFileChanged: root.refresh()
     }
 
     function rebuild() {

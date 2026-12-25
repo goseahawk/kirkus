@@ -222,38 +222,88 @@ Singleton {
         if (active >= 0) {
             activate(list[(active + 1) % list.length]);
         } else {
-            let best = list[0];
-            let bestRank = 1e9;
-            for (const t of list) {
-                const o = t.lastIpcObject;
-                const rank = o && o.focusHistoryID !== undefined ? o.focusHistoryID : 1e8;
-                if (rank < bestRank) { bestRank = rank; best = t; }
-            }
+            const best = list.reduce((a, b) => rank(b) < rank(a) ? b : a);
             activate(best);
         }
     }
 
-    // Keep Hyprland's details (workspace, position, focus order) fresh
+    // The windows' addresses, the one used last first. (Like "seen", changed
+    // in place.)
+    readonly property var recent: ([])
+
+    function used(address) {
+        gone(address);
+        recent.unshift(address);
+    }
+
+    function gone(address) {
+        const i = recent.indexOf(address);
+        if (i >= 0) recent.splice(i, 1);
+    }
+
+    // How long ago a window was used: 0 is the last one. Those not used since
+    // the shell started come after, as Hyprland had them.
+    function rank(t) {
+        const i = recent.indexOf(t.address);
+        if (i >= 0) return i;
+        const o = t.lastIpcObject;
+        return 1000 + (o && o.focusHistoryID !== undefined ? o.focusHistoryID : 1000);
+    }
+
+    // What happens most (another window active, a new title) Quickshell
+    // follows by itself, and windows opening, closing and changing desktops
+    // too. The rest it knows of them (lastIpcObject: tags, X11 apps' class,
+    // where they are) has to be asked for again when it may have changed.
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            const n = event.name;
-            if (n === "activewindowv2") root.noneActive = event.data === "";
-            if (n.startsWith("openwindow") || n.startsWith("closewindow") || n.startsWith("movewindow")
-                || n.startsWith("changefloatingmode") || n.startsWith("fullscreen") || n.startsWith("activewindow")
-                || n.startsWith("windowtitle") || n === "workspace" || n === "workspacev2"
-                || n.startsWith("createworkspace") || n.startsWith("destroyworkspace") || n.startsWith("focusedmon")
-                || (n === "custom" && (event.data.startsWith("kirkshell-maximized,") || event.data.startsWith("kirkshell-title-bar,")))) {
-                refresh.restart();
+            switch (event.name) {
+            case "activewindowv2":
+                root.noneActive = event.data === "";
+                // (this comes with each new title of the active window too)
+                if (root.noneActive || event.data === root.recent[0]) break;
+                root.used(event.data);
+                if (pagerShown) windowsLater.restart();
+                break;
+            case "closewindow":
+                root.gone(event.data);
+                if (pagerShown) windowsLater.restart();
+                break;
+            case "openwindow":
+            case "movewindowv2":
+            case "changefloatingmode":
+            case "fullscreen":
+                windowsLater.restart();
+                break;
+            case "custom":
+                if (event.data.startsWith("kirkshell-maximized,") || event.data.startsWith("kirkshell-title-bar,"))
+                    windowsLater.restart();
+                break;
+            case "workspacev2":
+            case "createworkspacev2":
+            case "destroyworkspacev2":
+            case "moveworkspacev2":
+            case "focusedmonv2":
+            case "monitoraddedv2":
+            case "monitorremovedv2":
+                desktopsLater.restart();
+                break;
             }
         }
+        // (its little screens show where the windows are)
+        readonly property bool pagerShown: Settings.desktops > 1
     }
 
     Timer {
-        id: refresh
+        id: windowsLater
+        interval: 80
+        onTriggered: Hyprland.refreshToplevels()
+    }
+
+    Timer {
+        id: desktopsLater
         interval: 80
         onTriggered: {
-            Hyprland.refreshToplevels();
             Hyprland.refreshWorkspaces();
             Hyprland.refreshMonitors();
         }

@@ -46,6 +46,27 @@ Singleton {
         else Quickshell.execDetached(["xdg-open", url]);
     }
 
+    // What the usual folders are called (as xdg-user-dir reads them): lines
+    // such as XDG_DOWNLOAD_DIR="$HOME/Downloads"
+    function readDirs(text) {
+        const found = { DESKTOP: home + "/Desktop" };
+        for (const line of text.split("\n")) {
+            const m = line.match(/^\s*XDG_([A-Z]+)_DIR\s*=\s*"(\$HOME(?=["\/])\/?|\/)((?:[^"\\]|\\.)*)/);
+            if (!m) continue;
+            const path = (m[2] === "/" ? "/" : home + "/") + m[3].replace(/\\(.)/g, "$1");
+            found[m[1]] = path.replace(/(.)\/+$/, "$1");
+        }
+        dirs = found;
+        dirsLoaded = true;
+    }
+
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || root.home + "/.config") + "/user-dirs.dirs"
+        printErrors: false
+        onLoaded: root.readDirs(text())
+        onLoadFailed: root.readDirs("")
+    }
+
     // read the name and picture again (Settings > Users changed them)
     function reload() {
         reader.running = true;
@@ -60,24 +81,18 @@ Singleton {
             for f in "/var/lib/AccountsService/icons/$USER" "$HOME/.face.icon" "$HOME/.face"; do
                 if [ -r "$f" ] && [ -s "$f" ]; then printf 'avatar\\t%s\\n' "$f"; break; fi
             done
-            printf 'name\\t%s\\n' "$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"
-            for d in DESKTOP DOCUMENTS DOWNLOAD MUSIC PICTURES VIDEOS; do
-                printf 'dir\\t%s\\t%s\\n' "$d" "$(xdg-user-dir "$d" 2>/dev/null)"
-            done`]
+            printf 'account\\t%s\\n' "$(getent passwd "$USER")"`]
         stdout: StdioCollector {
             onStreamFinished: {
-                const dirs = {};
                 let avatar = "";
                 for (const line of text.split("\n")) {
                     const f = line.split("\t");
                     if (f[0] === "avatar") avatar = f[1];
-                    else if (f[0] === "name") root.fullName = (f[1] || "").trim();
-                    else if (f[0] === "dir" && f[2]) dirs[f[1]] = f[2];
+                    // (login:x:1000:1000:Full Name,room,...:home:shell)
+                    else if (f[0] === "account") root.fullName = ((f[1] || "").split(":")[4] || "").split(",")[0].trim();
                 }
                 root.avatar = avatar;
                 root.avatarVersion++;
-                root.dirs = dirs;
-                root.dirsLoaded = true;
             }
         }
     }

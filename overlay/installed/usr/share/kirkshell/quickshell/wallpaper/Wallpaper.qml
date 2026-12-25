@@ -41,6 +41,43 @@ PanelWindow {
         right: true
     }
 
+    // Drawn only when something on it changes. Qt draws every window of the
+    // shell again each time anything starts to move in one of them (a button
+    // under the pointer, a pop-up opening), and Hyprland then the whole
+    // screen, with all that is blurred over it. So what is drawn here waits
+    // until wake() is called, and then goes on for a moment (things fade in
+    // and move into place), counted from the first picture that made it to the
+    // screen: a screen that is off or covered takes none.
+    updatesEnabled: !drawn || awake.running || loginPicture.active
+    property bool drawn: false
+
+    function wake() {
+        drawn = false;
+        // (now, or it would wait for the next thing to move somewhere)
+        const window = image.Window.window;
+        if (window) window.update();
+    }
+
+    // (whatever changes how it looks; the files on it say so themselves. That
+    // it wants the keyboard also reaches Hyprland with a new picture only.)
+    readonly property var look: [file, bright, image.status, width, height, devicePixelRatio, backingWindowVisible,
+        Theme.scheme, Theme.iconRevision, WlrLayershell.keyboardFocus]
+    onLookChanged: wake()
+
+    Connections {
+        target: image.Window.window
+        function onAfterAnimating() {
+            if (root.drawn) return;
+            awake.restart();
+            root.drawn = true;
+        }
+    }
+
+    Timer {
+        id: awake
+        interval: 1000
+    }
+
     function resolve() {
         resolver.running = false;
         resolver.running = true;
@@ -69,7 +106,7 @@ PanelWindow {
                 const [shown, dark] = text.trim().split("\n");
                 root.file = shown;
                 // (others show it too)
-                if (root.screen) Overview.setWallpaper(root.screen.name, shown, dark || shown);
+                if (root.screen) Overview.setWallpaper(root.screen.name, shown, root.pixels, dark || shown);
             }
         }
     }
@@ -84,6 +121,7 @@ PanelWindow {
 
     // (under it: a picture for the login screen being drawn)
     Loader {
+        id: loginPicture
         active: LoginScreen.drawing !== "" && root.screen === LoginScreen.screen
         sourceComponent: LoginPicture {
             width: root.width
@@ -93,6 +131,8 @@ PanelWindow {
         }
     }
 
+    // (the window overview shows it too, and the two share it as long as they
+    // ask for the same source, sourceSize and fillMode)
     Image {
         id: image
         anchors.fill: parent
@@ -100,7 +140,6 @@ PanelWindow {
         fillMode: Image.PreserveAspectCrop
         sourceSize: root.pixels
         asynchronous: true
-        cache: false
         opacity: status === Image.Ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 400 } }
     }
@@ -110,5 +149,6 @@ PanelWindow {
         anchors.fill: parent
         screen: root.screen
         bright: root.bright
+        onChanged: root.wake()
     }
 }

@@ -17,7 +17,32 @@ export KDE_APPLICATIONS_AS_SCOPE=1
 # Kirkshell's app menu, for "Open with" in KDE apps
 export XDG_MENU_PREFIX=kirkshell-
 
-read_kde() { kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
+# Where settings are kept: the computer's first, your own last (they win)
+configs=("${XDG_CONFIG_HOME:-$HOME/.config}")
+IFS=: read -ra dirs <<<"${XDG_CONFIG_DIRS:-/etc/xdg}"
+for dir in "${dirs[@]}"; do
+    [ -z "$dir" ] || configs=("$dir" "${configs[@]}")
+done
+
+# The settings in one of KDE's files, as ${kde[group/key]}. (Read here, all at
+# once: KDE's own program for it takes longer to start than all the rest.)
+declare -A kde
+read_kde() {   # read_kde FILE
+    local dir group key value
+    kde=()
+    for dir in "${configs[@]}"; do
+        [ -r "$dir/$1" ] || continue
+        group=
+        while IFS=$' \t=' read -r key value || [ -n "$key" ]; do
+            case $key in
+                '' | \#*) ;;
+                \[*) group=${key#\[}${value:+ $value}; group=${group%\]} ;;
+                *'[$d]') kde[$group/${key%\[*}]= ;;   # (deleted)
+                *) kde[$group/${key%'[$'*}]=$value ;;   # (without marks such as [$e])
+            esac
+        done <"$dir/$1"
+    done
+}
 
 # The look of Qt apps: Plasma's part for them when it's installed, else
 # qt6ct, which Kirkshell sets up (Kirkshell Settings > Appearance)
@@ -29,10 +54,10 @@ else
     # for its own icons: name the icon theme before it starts
     qt6ct=${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct
     if [ ! -e "$qt6ct/qt6ct.conf" ]; then
-        icons=$(read_kde kdeglobals Icons Theme)
-        mkdir -p "$qt6ct" && printf '[Appearance]\nicon_theme=%s\n' "${icons:-breeze}" >"$qt6ct/qt6ct.conf"
+        read_kde kdeglobals
+        mkdir -p "$qt6ct" && printf '[Appearance]\nicon_theme=%s\n' "${kde[Icons/Theme]:-breeze}" >"$qt6ct/qt6ct.conf"
     fi
-    unset qt6ct icons
+    unset qt6ct
 fi
 export QT_QPA_PLATFORM="wayland;xcb"
 export QT_AUTO_SCREEN_SCALE_FACTOR=0
@@ -43,37 +68,39 @@ export _JAVA_AWT_WM_NONREPARENTING=1
 
 # Mouse pointer from Kirkshell Settings > Appearance (kept in kcminputrc,
 # where Plasma keeps it too)
-XCURSOR_THEME=$(read_kde kcminputrc Mouse cursorTheme)
-XCURSOR_SIZE=$(read_kde kcminputrc Mouse cursorSize)
-export XCURSOR_THEME=${XCURSOR_THEME:-breeze_cursors}
-export XCURSOR_SIZE=${XCURSOR_SIZE:-24}
+read_kde kcminputrc
+export XCURSOR_THEME=${kde[Mouse/cursorTheme]:-breeze_cursors}
+export XCURSOR_SIZE=${kde[Mouse/cursorSize]:-24}
 
 # Language and formats from Kirkshell Settings > Region & Language (kept in
 # plasma-localerc, where Plasma keeps them too). Formats only if the computer
 # has them: without, apps would fall back to plain ASCII.
-made=$(locale -a 2>/dev/null | tr '[:upper:]' '[:lower:]')
+read_kde plasma-localerc
+made=
 have_locale() {
     local name=${1/.UTF-8/.utf8}
     name=${name/.utf-8/.utf8}
-    grep -qxF -- "${name,,}" <<<"$made"
+    [ -n "$made" ] || made=$'\n'$(locale -a 2>/dev/null)$'\n'
+    [[ ${made,,} == *$'\n'"${name,,}"$'\n'* ]]
 }
 for var in LANG LC_NUMERIC LC_TIME LC_MONETARY LC_MEASUREMENT LC_COLLATE LC_CTYPE LC_ADDRESS LC_NAME \
     LC_PAPER LC_TELEPHONE; do
-    value=$(read_kde plasma-localerc Formats "$var")
+    value=${kde[Formats/$var]:-}
     if [ -n "$value" ] && have_locale "$value"; then export "$var=$value"; fi
 done
-value=$(read_kde plasma-localerc Translations LANGUAGE)
+value=${kde[Translations/LANGUAGE]:-}
 if [ -n "$value" ]; then export LANGUAGE="$value"; fi
-unset made value var
+unset made value var kde
 
 # Environment scripts that installed packages leave for Plasma to run at
 # login (Plasma's own when it's installed)
-for dir in ${XDG_CONFIG_DIRS:-/etc/xdg} "${XDG_CONFIG_HOME:-$HOME/.config}"; do
+for dir in "${configs[@]}"; do
     for script in "$dir"/plasma-workspace/env/*.sh; do
         # shellcheck disable=SC1090
         [ -r "$script" ] && . "$script"
     done
 done
+unset configs dirs dir script
 
 # Window title bars: never load a build made for another Hyprland version
 "$KIRKSHELL_DIR/bin/kirkshell-titlebars" check >/dev/null 2>&1

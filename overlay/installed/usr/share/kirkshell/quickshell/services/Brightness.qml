@@ -29,6 +29,63 @@ Singleton {
         Quickshell.execDetached(["brightnessctl", "-q", "-d", "*::kbd_backlight", "set", Math.round(v * 100) + "%"]);
     }
 
+    // The brightness keys (hypr/kirkshell/binds.lua): a step up (1) or down
+    // (-1). The steps look even: they are small ones where it is dark.
+    function key(way) {
+        screenStep.ask(way);
+    }
+
+    function keyboardKey(way) {
+        keyboardStep.ask(way);
+    }
+
+    Steps {
+        id: screenStep
+        device: ["-c", "backlight"]
+        onDone: v => {
+            root.value = v;
+            Osd.show("brightness", v, false);
+        }
+    }
+
+    Steps {
+        id: keyboardStep
+        device: ["-d", "*::kbd_backlight"]
+        onDone: v => {
+            root.keyboard = v;
+            Osd.show("keyboard", v, false);
+        }
+    }
+
+    // (one program at a time: a key held down asks for steps faster than
+    // that, and the next one takes all of them together)
+    component Steps: Process {
+        property var device
+        property int left: 0
+        signal done(real value)
+
+        function ask(way) {
+            left += way;
+            next();
+        }
+
+        function next() {
+            if (running || left === 0) return;
+            command = ["brightnessctl", "-m", "-e4", "-n2"].concat(device)
+                .concat(["set", Math.abs(left) * 5 + "%" + (left > 0 ? "+" : "-")]);
+            left = 0;
+            running = true;
+        }
+
+        stdout: StdioCollector { id: result }
+        onExited: {
+            // device,class,current,percent,max
+            const percent = parseInt(result.text.split("\n")[0].split(",")[3]);
+            if (!isNaN(percent)) done(percent / 100);
+            next();
+        }
+    }
+
     Process {
         id: reader
         running: true

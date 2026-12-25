@@ -125,6 +125,7 @@ PanelWindow {
         visible: wallpaper.status !== Image.Ready && opacity > 0
     }
 
+    // (asked for just as Wallpaper.qml does, so that the two share it)
     Image {
         id: wallpaper
         anchors.fill: parent
@@ -132,8 +133,8 @@ PanelWindow {
             const f = root.screen ? Overview.wallpapers[root.screen.name] : "";
             return f ? "file://" + f : "";
         }
+        sourceSize: root.screen && Overview.wallpaperSizes[root.screen.name] || Qt.size(0, 0)
         fillMode: Image.PreserveAspectCrop
-        sourceSize: Qt.size(Math.round(root.screenWidth * root.devicePixelRatio), Math.round(root.screenHeight * root.devicePixelRatio))
         asynchronous: true
         opacity: root.cover * (1 - (Theme.dark ? 0.4 : 0.2) * root.p)
         visible: opacity > 0

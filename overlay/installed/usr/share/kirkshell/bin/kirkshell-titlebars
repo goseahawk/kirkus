@@ -50,6 +50,7 @@ PLUGINS=(minimize hyprbars)
 OUT=$DIR      # where builds go (see slot)
 PATIENT=0     # in the background: wait for the network, don't repeat a failed build
 RELOAD=0      # have Hyprland load each build as soon as it is done
+INSTALLED=    # what installed() says, once it has been asked for all of check
 
 say() { [ "${QUIET:-0}" = 1 ] || printf '%s\n' "$*"; }
 
@@ -65,6 +66,8 @@ label() {
 # again, which it often does without a new version).
 installed() {
     local version commit hyprland
+    # (at login it is asked for more than once, and all waits for it)
+    [ -z "${INSTALLED:-}" ] || { printf '%s\n' "$INSTALLED"; return; }
     [ -r "$PC" ] && [ -r "$VERSION_H" ] || return 1
     version=$(sed -n 's/^Version: *//p' "$PC")
     commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\(.*\)"/\1/p' "$VERSION_H")
@@ -113,7 +116,7 @@ up_to_date() {   # up_to_date NAME [DIR]
 for_this_hyprland() {
     local want built so
     want=$(installed) || return 1
-    built=$(cat "$DIR/$1.version" 2>/dev/null) || return 1
+    [ -r "$DIR/$1.version" ] && built=$(<"$DIR/$1.version") || return 1
     # (or a build from before the files were named after their source)
     so=$(so_file "$1" "$built") && [ -s "$so" ] || so=$DIR/$1.so
     [ -s "$so" ] && [ "$(head -n 2 <<<"$built")" = "$want" ]
@@ -204,7 +207,7 @@ promote() {
     local want name built so moved=1
     want=$(installed) || return 1
     for name in "${PLUGINS[@]}"; do
-        built=$(cat "$NEXT/$name.version" 2>/dev/null) || continue
+        [ -r "$NEXT/$name.version" ] && built=$(<"$NEXT/$name.version") || continue
         so=$(so_file "$name" "$built" "$NEXT") && [ -s "$so" ] || continue
         [ "$(head -n 2 <<<"$built")" = "$want" ] || continue
         up_to_date "$name" && continue
@@ -443,6 +446,7 @@ case $cmd in
         # Hyprland (without its .version file it isn't; it is built again in
         # the session).
         [ -d "$DIR" ] || exit 0
+        INSTALLED=$(installed)
         exec 9>"$DIR/.lock"
         flock -n 9 && promote
         rc=0

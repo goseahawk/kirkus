@@ -58,12 +58,10 @@ Singleton {
     // dark (your own, or the system's, where a Kirkus computer has them)
     Process {
         id: reader
-        command: ["sh", "-c",
-            'c="${XDG_CONFIG_HOME:-$HOME/.config}"; d="${XDG_DATA_HOME:-$HOME/.local/share}"; ' +
+        command: ["bash", "-c", KConfig.READ +
             'for f in /etc/xdg/kdeglobals "$c/kdeglobals" "$c/qt6ct/qt6ct.conf" "$c/qt6ct/colors/Kirkshell.conf" ' +
-            '"$d/color-schemes/Kirkshell.colors" "$c/konsolerc"; do cat "$f" 2>/dev/null; printf "\\036"; done; ' +
-            'icons() { printf "%s:%s\\n" "$d" "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" | tr ":" "\\n" | ' +
-            '{ while IFS= read -r p; do [ -d "$p/icons/$1" ] && exit 0; done; exit 1; }; }; ' +
+            '"$d/color-schemes/Kirkshell.colors" "$c/konsolerc"; do show "$f"; printf "\\036"; done; ' +
+            'icons() { local dir; for dir in "${dirs[@]}"; do [ -d "$dir/icons/$1" ] && return; done; return 1; }; ' +
             'icons kirkus && icons kirkus-light && printf pair']
         stdout: StdioCollector {
             onStreamFinished: root.compare(text)

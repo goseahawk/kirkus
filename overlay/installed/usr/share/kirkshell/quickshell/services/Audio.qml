@@ -46,6 +46,51 @@ Singleton {
         if (source && source.audio) source.audio.muted = !source.audio.muted;
     }
 
+    // The volume keys (hypr/kirkshell/binds.lua), up (1) or down (-1) by 5%.
+    // One held down asks for the next step before PipeWire has told of the
+    // last, so each goes on from what the one before it asked for.
+    property real asked: -1
+
+    function volumeKey(way) {
+        if (!sink || !sink.audio) {
+            // (the shell hasn't found it (yet))
+            Quickshell.execDetached(["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", way > 0 ? "5%+" : "5%-"]);
+            return;
+        }
+        const from = asked >= 0 ? asked : volume;
+        const to = way > 0 ? Math.min(1, from + 0.05) : Math.max(0, from - 0.05);
+        if (way > 0) sink.audio.muted = false;
+        sink.audio.volume = to;
+        asked = to;
+        forget.restart();
+        Osd.show("volume", to, muted);
+    }
+
+    Timer {
+        id: forget
+        interval: 500
+        onTriggered: root.asked = -1
+    }
+
+    // ... and the mute keys
+    function muteKey() {
+        if (sink && sink.audio) {
+            toggleMute();
+            Osd.show("volume", volume, muted);
+        } else {
+            Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
+        }
+    }
+
+    function micMuteKey() {
+        if (source && source.audio) {
+            toggleMicMute();
+            Osd.show("mic", micVolume, micMuted);
+        } else {
+            Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]);
+        }
+    }
+
     function nameOf(node) {
         if (!node) return "";
         return node.description || node.nickname || node.name;

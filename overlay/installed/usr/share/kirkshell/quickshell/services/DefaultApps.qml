@@ -475,43 +475,27 @@ Singleton {
         return list.length > 0 ? bare(list[0].id) : "";
     }
 
-    Process {
-        id: terminalReader
-        running: true
-        command: ["sh", "-c", "printf '%s\\n' \"$(kreadconfig6 --file kdeglobals --group General --key TerminalService)\" "
-                              + "\"$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication)\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.split("\n");
-                root.terminalService = (lines[0] || "").trim();
-                root.terminalApplication = (lines[1] || "").trim();
-            }
-        }
+    function readTerminal() {
+        terminalService = Theme.value("General", "TerminalService", "");
+        terminalApplication = Theme.value("General", "TerminalApplication", "");
     }
 
-    Timer {
-        id: readTerminalLater
-        interval: 100
-        onTriggered: {
-            if (terminalReader.running) restart();
-            else terminalReader.running = true;
-        }
-    }
+    Component.onCompleted: readTerminal()
 
-    // (System Settings may change it too)
-    FileView {
-        path: root.configHome + "/kdeglobals"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: readTerminalLater.restart()
+    // (System Settings may change it too. While it is being saved here, the
+    // new one is shown already.)
+    Connections {
+        target: Theme
+        function onSchemeChanged() { if (!terminalWriter.running) root.readTerminal(); }
     }
 
     Process {
         id: terminalWriter
         stderr: StdioCollector { id: terminalWriterErr }
         onExited: code => {
-            if (code !== 0) root.error = "The terminal could not be saved: " + terminalWriterErr.text.trim();
-            readTerminalLater.restart();
+            if (code === 0) return;
+            root.error = "The terminal could not be saved: " + terminalWriterErr.text.trim();
+            root.readTerminal();
         }
     }
 
@@ -533,7 +517,6 @@ Singleton {
     // Read everything again (Kirkshell Settings does, when it shows them)
     function refresh() {
         for (const f of listFiles.instances) f.reload();
-        readTerminalLater.restart();
         Apps.rescan();
     }
 }

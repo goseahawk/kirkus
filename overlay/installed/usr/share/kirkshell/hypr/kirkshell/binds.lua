@@ -56,32 +56,57 @@ hl.bind("SUPER + J", hl.dsp.layout("togglesplit"), { description = "Split the ot
 
 -- Alt+Tab window switcher. While it is open, Alt+Tab moves on and letting
 -- go of Alt picks the window.
-hl.bind("ALT + Tab", function()
-    hl.dispatch(global("switcher-next"))
-    hl.dispatch(hl.dsp.submap("kirkshell-switcher"))
-end, { description = "Switch windows" })
-hl.bind("ALT + SHIFT + Tab", function()
-    hl.dispatch(global("switcher-prev"))
-    hl.dispatch(hl.dsp.submap("kirkshell-switcher"))
-end, { description = "Switch windows (backwards)" })
+--
+-- (What calls the panel with global() runs once more as its key is let go,
+-- so that the panel hears that too: only the panel may be called there.
+-- The rest is in a bind of its own.)
+local switching = false
+
+local function switcher(keys, action, description)
+    hl.bind(keys, global(action), { description = description })
+    hl.bind(keys, function()
+        switching = true
+        hl.dispatch(hl.dsp.submap("kirkshell-switcher"))
+    end)
+end
+switcher("ALT + Tab", "switcher-next", "Switch windows")
+switcher("ALT + SHIFT + Tab", "switcher-prev", "Switch windows (backwards)")
+
+local function finish(action)
+    return function()
+        if not switching then return end
+        switching = false
+        hl.dispatch(global(action))
+        hl.dispatch(hl.dsp.submap("reset"))
+    end
+end
 
 hl.define_submap("kirkshell-switcher", function()
-    local function finish(action)
-        return function()
-            hl.dispatch(global(action))
-            hl.dispatch(hl.dsp.submap("reset"))
-        end
-    end
     hl.bind("ALT + Tab", global("switcher-next"))
     hl.bind("ALT + SHIFT + Tab", global("switcher-prev"))
     hl.bind("ALT + Right", global("switcher-next"))
     hl.bind("ALT + Left", global("switcher-prev"))
-    hl.bind("Alt_L", finish("switcher-accept"), { release = true, ignore_mods = true })
-    hl.bind("Alt_R", finish("switcher-accept"), { release = true, ignore_mods = true })
     hl.bind("ALT + Return", finish("switcher-accept"))
     hl.bind("ALT + Escape", finish("switcher-cancel"))
     hl.bind("Escape", finish("switcher-cancel"))
 end)
+
+-- (Hyprland looks up a key that is let go among the binds there were when it
+-- was pressed. Alt goes down before the switcher opens, so this can't be one
+-- of the switcher's own. Shortcuts used since don't stop it, and apps hear of
+-- these keys as always.)
+local function let_go(key, action)
+    hl.bind(key, action,
+        { release = true, ignore_mods = true, transparent = true, non_consuming = true, submap_universal = true })
+end
+let_go("Alt_L", finish("switcher-accept"))
+let_go("Alt_R", finish("switcher-accept"))
+-- (with Alt let go first, Hyprland only calls as the other key is)
+for _, key in ipairs({ "Tab", "Left", "Right" }) do
+    let_go(key, function()
+        if switching and not hl.is_key_down("Alt_L") and not hl.is_key_down("Alt_R") then finish("switcher-accept")() end
+    end)
+end
 
 -- Snap windows to half or a quarter of the screen (Meta+arrows, Plasma's
 -- quick tiling) and move the focus with Meta+Alt+arrows (Plasma's "Switch
@@ -128,26 +153,23 @@ hl.bind("SUPER + SHIFT + Print", run("screenshot region"), { description = "Scre
 hl.bind("SUPER + SHIFT + S", run("screenshot region"), { description = "Screenshot of an area" })
 
 -- Volume, brightness and media keys (work on the lock screen too) -------
-hl.bind("XF86AudioRaiseVolume", function()
-    hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+")
-    hl.dispatch(global("osd-volume"))
-end, repeating)
-hl.bind("XF86AudioLowerVolume", function()
-    hl.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
-    hl.dispatch(global("osd-volume"))
-end, repeating)
-hl.bind("XF86AudioMute", function()
-    hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
-    hl.dispatch(global("osd-volume"))
-end, locked)
-hl.bind("XF86AudioMicMute", function()
-    hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
-    hl.dispatch(global("osd-mic"))
-end, locked)
-hl.bind("XF86MonBrightnessUp", run("brightness up"), repeating)
-hl.bind("XF86MonBrightnessDown", run("brightness down"), repeating)
-hl.bind("XF86KbdBrightnessUp", run("kbd-brightness up"), repeating)
-hl.bind("XF86KbdBrightnessDown", run("kbd-brightness down"), repeating)
+-- The panel does what they ask, at once: a key held down repeats 25 times a
+-- second, and starting programs for each would keep the computer busy.
+-- Without the panel, the programs do it.
+local function key(name, action, command, flags)
+    hl.bind(name, function()
+        if K.panel_running() then hl.dispatch(global(action)) else hl.exec_cmd(command) end
+    end, flags)
+end
+key("XF86AudioRaiseVolume", "volume-up",
+    "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+", repeating)
+key("XF86AudioLowerVolume", "volume-down", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-", repeating)
+key("XF86AudioMute", "volume-mute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", locked)
+key("XF86AudioMicMute", "mic-mute", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", locked)
+key("XF86MonBrightnessUp", "brightness-up", "brightnessctl -q -e4 -n2 set 5%+", repeating)
+key("XF86MonBrightnessDown", "brightness-down", "brightnessctl -q -e4 -n2 set 5%-", repeating)
+key("XF86KbdBrightnessUp", "keyboard-light-up", "brightnessctl -q -e4 -n2 -d '*::kbd_backlight' set 5%+", repeating)
+key("XF86KbdBrightnessDown", "keyboard-light-down", "brightnessctl -q -e4 -n2 -d '*::kbd_backlight' set 5%-", repeating)
 hl.bind("XF86AudioPlay", global("media-play-pause"), locked)
 hl.bind("XF86AudioPause", global("media-play-pause"), locked)
 hl.bind("XF86AudioNext", global("media-next"), locked)

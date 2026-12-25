@@ -59,23 +59,19 @@ Singleton {
 
     // The files written here, in the order of write()
     readonly property string files:
-        'c="${XDG_CONFIG_HOME:-$HOME/.config}"; d="${XDG_DATA_HOME:-$HOME/.local/share}"; ' +
-        't="$d/org.kde.syntax-highlighting/themes"; ' +
-        'list() { printf "%s\\n" "$c/gtk-3.0/kirkshell.css" "$c/gtk-4.0/kirkshell.css" ' +
-        '"$t/kirkshell-light.theme" "$t/kirkshell-dark.theme"; }; '
+        't=$d/org.kde.syntax-highlighting/themes; ' +
+        'files=("$c/gtk-3.0/kirkshell.css" "$c/gtk-4.0/kirkshell.css" "$t/kirkshell-light.theme" "$t/kirkshell-dark.theme"); '
 
     // kdeglobals (the system's, then yours), what was written last time, and
     // the color schemes of light and dark mode, with their names
     Process {
         id: reader
-        command: ["sh", "-c", root.files +
-            'for f in /etc/xdg/kdeglobals "$c/kdeglobals"; do cat "$f" 2>/dev/null; printf "\\036"; done; ' +
-            'list | while IFS= read -r f; do cat "$f" 2>/dev/null; printf "\\036"; done; ' +
-            'scheme() { for id in $1; do printf "%s:%s\\n" "$d" "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" | tr ":" "\\n" | ' +
-            '{ while IFS= read -r dir; do f="$dir/color-schemes/$id.colors"; ' +
-            '[ -f "$f" ] && { printf "%s\\n" "$id"; cat "$f"; exit 0; }; done; exit 1; } && return; done; }; ' +
+        command: ["bash", "-c", KConfig.READ + root.files +
+            'for f in /etc/xdg/kdeglobals "$c/kdeglobals" "${files[@]}"; do show "$f"; printf "\\036"; done; ' +
+            'scheme() { for id in $1; do for dir in "${dirs[@]}"; do f=$dir/color-schemes/$id.colors; ' +
+            'if [ -f "$f" ]; then printf "%s\\n" "$id"; show "$f"; return; fi; done; done; }; ' +
             'scheme "$1"; printf "\\036"; scheme "$2"',
-            "sh", Appearance.lightSchemes.join(" "), Appearance.darkSchemes.join(" ")]
+            "bash", Appearance.lightSchemes.join(" "), Appearance.darkSchemes.join(" ")]
         stdout: StdioCollector {
             onStreamFinished: root.compare(text)
         }
@@ -99,11 +95,23 @@ Singleton {
         }
         const theme = dark => modes.filter(c => c.dark === dark).map(Styles.editorTheme)[0] || "";
         const wanted = [Styles.gtk3(home + "/share/gtk"), Styles.gtk4(modes, home + "/share/gtk"), theme(false), theme(true)];
-        writer.command = ["sh", "-c", root.files +
-            'list | { for text in "$@"; do IFS= read -r f; if [ -n "$text" ]; then ' +
-            'mkdir -p "${f%/*}" && printf "%s" "$text" > "$f.kirkshell" && mv -f "$f.kirkshell" "$f" || exit 1; fi; done; }',
-            "sh"].concat(wanted.map((w, i) => w === parts[2 + i] ? "" : w));
+        const changed = wanted.map((w, i) => w === parts[2 + i] ? "" : w);
+        if (changed.every(w => w === "")) {
+            done();
+            return;
+        }
+        writer.command = ["bash", "-c", KConfig.READ + root.files +
+            'for f in "${files[@]}"; do if [ -n "$1" ]; then ' +
+            'mkdir -p "${f%/*}" && printf "%s" "$1" > "$f.kirkshell" && mv -f "$f.kirkshell" "$f" || exit 1; fi; shift; done',
+            "bash"].concat(changed);
         writer.running = true;
+    }
+
+    // The files are as they should be
+    function done() {
+        written = true;
+        settle.restart();
+        finish();
     }
 
     Process {
@@ -111,11 +119,7 @@ Singleton {
         stderr: StdioCollector {
             onStreamFinished: if (text.trim() !== "") console.warn("AppStyles:", text.trim())
         }
-        onExited: {
-            root.written = true;
-            settle.restart();
-            root.finish();
-        }
+        onExited: root.done()
     }
 
     // KDE's helper for GTK apps writes its own window buttons, and on which

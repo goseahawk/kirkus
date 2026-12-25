@@ -19,6 +19,13 @@ function parse(text) {
     return blocks;
 }
 
+// For bash scripts that read several files: "show FILE" prints one, without
+// starting a program for each ("cat"), and "dirs" is where shared files are,
+// yours first. $c and $d are the folders for settings and for your own data.
+var READ = 'c=${XDG_CONFIG_HOME:-$HOME/.config} d=${XDG_DATA_HOME:-$HOME/.local/share}; ' +
+    'IFS=: read -ra dirs <<<"$d:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"; ' +
+    'show() { local text=; [ -r "$1" ] && IFS= read -rd "" text <"$1"; printf "%s" "$text"; }; ';
+
 function keyOf(line) {
     if (/^\s*[#;]/.test(line)) return null;
     const eq = line.indexOf("=");

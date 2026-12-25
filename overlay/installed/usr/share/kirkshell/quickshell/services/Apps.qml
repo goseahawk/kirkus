@@ -145,37 +145,62 @@ Singleton {
         if (q === "") return [];
         const words = q.split(/\s+/);
         const scored = [];
-        for (const e of all) {
-            const name = (e.name || "").toLowerCase();
-            const generic = (e.genericName || "").toLowerCase();
-            const keys = (e.keywords || []).join(" ").toLowerCase();
-            const comment = (e.comment || "").toLowerCase();
-            const exec = (e.execString || "").toLowerCase().split(" ")[0].split("/").pop();
+        for (const a of searchable()) {
             let score = 0;
             let ok = true;
             for (const w of words) {
                 let s = 0;
-                if (name.startsWith(w)) s = 100;
-                else if (name.split(/[\s\-_.]+/).some(p => p.startsWith(w))) s = 80;
-                else if (name.includes(w)) s = 60;
-                else if (exec.startsWith(w)) s = 50;
-                else if (generic.includes(w)) s = 40;
-                else if (keys.includes(w)) s = 30;
-                else if (comment.includes(w)) s = 10;
+                if (a.name.startsWith(w)) s = 100;
+                else if (a.nameWords.some(p => p.startsWith(w))) s = 80;
+                else if (a.name.includes(w)) s = 60;
+                else if (a.exec.startsWith(w)) s = 50;
+                else if (a.generic.includes(w)) s = 40;
+                else if (a.keys.includes(w)) s = 30;
+                else if (a.comment.includes(w)) s = 10;
                 if (s === 0) { ok = false; break; }
                 score += s;
             }
             if (!ok) continue;
-            score += Math.min(40, (Settings.launchCounts[e.id] || 0) * 4);
-            scored.push({ entry: e, score: score });
+            score += Math.min(40, (Settings.launchCounts[a.id] || 0) * 4);
+            scored.push({ app: a, score: score });
         }
-        scored.sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name));
-        return scored.slice(0, 40).map(s => s.entry);
+        // (apps are in the order of their names)
+        scored.sort((a, b) => b.score - a.score || a.app.place - b.app.place);
+        return scored.slice(0, 40).map(s => s.app.entry);
     }
+
+    // What apps are found by. Reading it takes longer than searching it, so
+    // it is only read again when there are other apps.
+    readonly property var found: ({ apps: null, words: [] })
+
+    function searchable() {
+        if (found.apps !== all) {
+            found.apps = all;
+            found.words = all.map((e, i) => {
+                const name = (e.name || "").toLowerCase();
+                return {
+                    entry: e, id: e.id, place: i,
+                    name: name,
+                    nameWords: name.split(/[\s\-_.]+/),
+                    generic: (e.genericName || "").toLowerCase(),
+                    keys: (e.keywords || []).join(" ").toLowerCase(),
+                    comment: (e.comment || "").toLowerCase(),
+                    exec: (e.execString || "").toLowerCase().split(" ")[0].split("/").pop()
+                };
+            });
+        }
+        return found.words;
+    }
+
+    // (what the last scan found, as a checksum)
+    property string scanned: ""
 
     // The scan's lines: a folder of desktop files ("\x1d" and its path),
     // then grep's "path:Key=value" lines for the files in it
     function parseScan(text) {
+        const sum = Qt.md5(text);
+        if (sum === scanned) return;
+        scanned = sum;
         const map = {};
         const more = {};
         const owner = {};
@@ -218,7 +243,6 @@ Singleton {
 
     Process {
         id: scan
-        running: true
         command: ["sh", "-c", `
             IFS=:
             for d in "\${XDG_DATA_HOME:-$HOME/.local/share}" \${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
@@ -238,11 +262,14 @@ Singleton {
         if (!scan.running) scan.running = true;
     }
 
-    // Look again when apps are installed or removed
+    // As the shell starts, once Quickshell has found the apps, and again when
+    // apps are installed or removed
+    Component.onCompleted: if (DesktopEntries.applications.values.length > 0) rescan()
     Connections {
         target: DesktopEntries
         function onApplicationsChanged() {
-            scanLater.restart();
+            if (root.scanned === "") root.rescan();
+            else scanLater.restart();
         }
     }
 

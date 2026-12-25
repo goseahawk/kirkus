@@ -37,9 +37,11 @@ Singleton {
     property int waiting: 0
     // The window that was clicked (drawn over the others on the way back)
     property string picked: ""
-    // Each screen's desktop picture (from the wallpaper), by screen name, and
-    // the dark version of it, if there is one, for the lock and login screens
+    // Each screen's desktop picture (from the wallpaper), by screen name, with
+    // the size it was loaded in, and the dark version of it, if there is one,
+    // for the lock and login screens
     property var wallpapers: ({})
+    property var wallpaperSizes: ({})
     property var darkWallpapers: ({})
 
     // The swipe going on
@@ -50,12 +52,12 @@ Singleton {
     property real moved: 0
     property var samples: []
 
-    function setWallpaper(name, file, dark) {
-        const all = Object.assign({}, wallpapers), alsoDark = Object.assign({}, darkWallpapers);
-        all[name] = file;
-        alsoDark[name] = dark;
-        wallpapers = all;
-        darkWallpapers = alsoDark;
+    function setWallpaper(name, file, size, dark) {
+        const add = (all, value) => Object.assign({}, all, { [name]: value });
+        // (the size first, or the picture would be loaded in the old one)
+        wallpaperSizes = add(wallpaperSizes, Qt.size(size.width, size.height));
+        wallpapers = add(wallpapers, file);
+        darkWallpapers = add(darkWallpapers, dark);
     }
 
     // address:screen:x:y:width:height;... (from overview.lua)

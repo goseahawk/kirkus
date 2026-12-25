@@ -212,6 +212,7 @@ Singleton {
         property int round: 0
         onTriggered: {
             root.refresh();
+            Hyprland.refreshMonitors();
             if (++round < 3) restart();
             else round = 0;
         }

@@ -263,9 +263,36 @@ PanelPopup {
         }
     }
 
+    // The results as the list has them, by what a row shows. As more is typed,
+    // the rows that are the same stay, and only the others are made: no row's
+    // words change, and the first, which has less room for them (it is
+    // selected), is another one than further down. Qt 6.12 draws words that
+    // change less sharp than new ones. (Changed in place, so that a row on its
+    // way out keeps what it shows.)
+    readonly property var shown: ({ rows: {} })
+    // What was typed for them
+    property string shownFor: ""
+
+    onResultsChanged: {
+        const rows = {};
+        results.forEach((r, i) => {
+            let key = [i > 0, r.kind, r.entry ? r.entry.id : r.icon, r.name, r.sub].join("\n");
+            while (rows[key]) key += "\n";
+            rows[key] = r;
+        });
+        shown.rows = rows;
+        // The first one is selected, unless you went to another one since the
+        // last letter (files are found a little later)
+        const typed = shownFor !== query;
+        const first = typed || resultsView.currentIndex <= 0;
+        shownFor = query;
+        resultRows.values = Object.keys(rows);
+        if (first) resultsView.currentIndex = 0;
+        if (typed) resultsView.positionViewAtBeginning();
+    }
+
     onQueryChanged: {
         fileResults = [];
-        resultsView.currentIndex = 0;
         if (query.trim().length >= 3) fileSearchTimer.restart();
         else fileSearchTimer.stop();
     }
@@ -580,27 +607,28 @@ PanelPopup {
                 anchors.fill: parent
                 visible: root.query !== ""
                 clip: true
-                model: root.results
+                model: ScriptModel { id: resultRows }
                 currentIndex: 0
                 boundsBehavior: Flickable.StopAtBounds
                 acceptedButtons: Qt.NoButton
                 keyNavigationEnabled: false
 
                 delegate: ResultRow {
-                    required property var modelData
+                    required property string modelData
                     required property int index
+                    readonly property var result: root.shown.rows[modelData]
                     width: resultsView.width
-                    entry: modelData.entry || null
-                    name: modelData.name
-                    sub: modelData.sub
-                    kind: modelData.kind
-                    icon: modelData.icon
-                    tile: modelData.tile === true
-                    fallbackIcon: modelData.fallbackIcon || ""
+                    entry: result.entry || null
+                    name: result.name
+                    sub: result.sub
+                    kind: result.kind
+                    icon: result.icon
+                    tile: result.tile === true
+                    fallbackIcon: result.fallbackIcon || ""
                     selected: resultsView.currentIndex === index
                     onHoveredChanged: if (hovered) resultsView.currentIndex = index
-                    onActivated: { Ui.close(); modelData.run(); }
-                    onMenuRequested: (item, x, y) => { if (modelData.entry) root.showAppMenu(modelData.entry, item, x, y); }
+                    onActivated: { const r = result; Ui.close(); r.run(); }
+                    onMenuRequested: (item, x, y) => { if (result.entry) root.showAppMenu(result.entry, item, x, y); }
                 }
             }
         }

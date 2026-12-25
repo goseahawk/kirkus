@@ -18,6 +18,9 @@ Item {
     required property var screen
     // Whether the picture behind it is a bright one
     property bool bright: false
+    // Something on it looks different now, and has to be drawn again (the
+    // window is drawn only then: see wallpaper/Wallpaper.qml)
+    signal changed()
     readonly property bool showIcons: Settings.desktopIcons && DesktopFiles.screen === screen
     readonly property bool singleClick: Theme.value("KDE", "SingleClick", "false") === "true"
 
@@ -66,10 +69,13 @@ Item {
 
     // Lay the icons out again when the files, the grid or the saved places
     // change
-    onItemsChanged: layoutLater.restart()
+    onItemsChanged: { layoutLater.restart(); changed(); }
     onColsChanged: layoutLater.restart()
     onRowsChanged: layoutLater.restart()
-    onShowIconsChanged: if (!showIcons) { selected = {}; cells = {}; }
+    onShowIconsChanged: {
+        if (!showIcons) { selected = {}; cells = {}; }
+        changed();
+    }
 
     Connections {
         target: DesktopFiles
@@ -754,6 +760,8 @@ Item {
 
     Rectangle {
         id: band
+        readonly property var look: [visible, x, y, width, height]
+        onLookChanged: root.changed()
         visible: background.banding && width > 2 && height > 2
         color: Theme.alpha(Theme.accent, 0.18)
         border.width: 1

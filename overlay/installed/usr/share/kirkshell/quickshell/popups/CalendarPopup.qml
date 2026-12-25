@@ -98,6 +98,9 @@ PanelPopup {
             id: grid
             Layout.fillWidth: true
             Layout.topMargin: 6
+            // (a grid only knows its height once drawn, and the pop-up would
+            // open without it, then grow)
+            Layout.preferredHeight: 22 + 6 * 34
             columns: 7
 
             Repeater {

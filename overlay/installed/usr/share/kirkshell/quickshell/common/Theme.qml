@@ -177,11 +177,19 @@ Singleton {
         return into;
     }
 
+    // (KDE's apps keep other things there as well, such as the sizes of their
+    // dialogs: only the groups that say how things look or work count)
+    property string schemeText: ""
     function rebuild() {
-        const merged = {};
+        const merged = {}, used = {};
         parseIni(systemFile.ok ? systemFile.text() : "", merged);
         parseIni(userFile.ok ? userFile.text() : "", merged);
-        scheme = merged;
+        for (const group in merged)
+            if (/^(General|KDE|Icons|WM|UiSettings|Color.*)$/.test(group)) used[group] = merged[group];
+        const text = JSON.stringify(used);
+        if (text === schemeText) return;
+        schemeText = text;
+        scheme = used;
     }
 
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
