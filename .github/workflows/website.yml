@@ -1,11 +1,12 @@
-# Publishes the download website (the site/ folder) to GitHub Pages whenever it changes on main.
+# Publishes the download website (the site/ folder) to GitHub Pages whenever it changes on main, or the pictures
+# it shows do (site/pictures is a link to docs/pictures).
 # One-time setup: repository Settings → Pages → Source: "GitHub Actions".
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/website.yml"]
+    paths: ["site/**", "docs/pictures/**", ".github/workflows/website.yml"]
   workflow_dispatch:
 
 permissions:

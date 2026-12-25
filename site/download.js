@@ -20,7 +20,7 @@
                    { day: "numeric", month: "long", year: "numeric" });
     button.href = iso.browser_download_url;
     label.textContent = `Download kirkus ${version}`;
-    meta.textContent = `${size} GB · released ${date} · for PCs and Intel Macs`;
+    meta.textContent = `${size} GB · from ${date} · for 64-bit Intel and AMD PCs, and Intel Macs`;
     if (sum) checksum.href = sum.browser_download_url;
   } catch (e) {
     // offline or rate-limited: the fallback link still works
