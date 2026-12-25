@@ -3,6 +3,12 @@
 # A plain window manager (Openbox) so the terminal windows can be moved, focused and closed, and the
 # start screen behind them. Closing it ("Text Console") ends the session.
 xsetroot -solid black -cursor_name left_ptr
-openbox --config-file /usr/share/kirkus/live/openbox.xml &
-sleep 0.5
+# The start screen waits until Openbox is ready (30 seconds at most). A window that opens while Openbox is
+# still starting can stay hidden, behind a black screen, until a key is pressed.
+rm -f /tmp/kirk-openbox-ready
+openbox --config-file /usr/share/kirkus/live/openbox.xml --startup "touch /tmp/kirk-openbox-ready" &
+for _ in $(seq 300); do
+  if [ -e /tmp/kirk-openbox-ready ] || ! kill -0 $! 2>/dev/null; then break; fi
+  sleep 0.1
+done
 exec python3 /usr/share/kirkus/live/launcher.py

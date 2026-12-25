@@ -259,9 +259,13 @@ kirkus theme (title bars like KDE's Breeze, `usr/share/themes/kirkus`), and the 
 `/usr/share/kirkus/live/launcher.py`. It's a PyQt6 app in KDE's style: two Breeze
 buttons (Connect to Wi-Fi, Install kirkus), each opening an xterm, the network status from `nmcli`,
 and Restart / Shut Down / Text Console. While the installer's window is open, those three ask first.
-"Text Console" ends the X session and shows the text instructions (`welcome`; `gui` restarts it). The screen
-stays on (`xorg.conf.d/10-kirkus-stay-on.conf`): by itself, X turns it off after ten minutes, in the middle of
-an install.
+"Text Console" ends the X session and shows the text instructions (`welcome`; `gui` restarts it). Everything
+works from the keyboard too (Tab and Enter), for computers whose touchpad doesn't work yet.
+
+`kirk-live-gui` starts the start screen when Openbox says it's ready. A window that opens while Openbox is still
+starting can stay hidden, behind a black screen, until a key is pressed. The screen stays on
+(`xorg.conf.d/10-kirkus-stay-on.conf`): by itself, X turns it off after ten minutes, in the middle of an
+install.
 
 The live USB has no desktop, so the start screen sets what KDE's platform theme would: the Breeze
 style, the palette from `/etc/xdg/kdeglobals` (`build.sh` copies the installed system's), Breeze Dark

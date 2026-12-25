@@ -389,6 +389,7 @@ class StartScreen(QWidget):
                           "-xrm", f"*color3: {self.TERM_YELLOW}", "-xrm", f"*color11: {self.TERM_BOLD_YELLOW}",
                           "-e", "bash", "-c", command])
         self.procs[key] = p
+        self.setFocus()         # or greying the button out would select the next one, without showing it
         self.update_actions()
 
     def installer_ok_to_stop(self, title, button, consequence):
@@ -442,7 +443,9 @@ def main():
     # windows and leaves it out of Alt+Tab
     w.windowHandle().setProperty("_q_xcb_wm_window_type", 0x2)
     w.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnBottomHint)
+    w.setFocus()                # no button is selected until Tab is pressed
     w.show()
+    w.activateWindow()          # the keyboard: Openbox doesn't give it to a "desktop" window by itself
     return app.exec()
 
 
