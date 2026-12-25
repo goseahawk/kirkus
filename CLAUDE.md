@@ -170,11 +170,10 @@ There's no way to try kirkus on real hardware from here, so:
 - One window or scene on the real Hyprland, title bars included: Kirkshell's project has a test session with a
   pretend graphics card, `tests/session/run.sh SCRIPT` (not as root; `tools/pictures` uses it).
 - The whole way from the login screen on real Hyprland: QEMU as for boot changes below, with
-  `-device virtio-vga` and 4 CPUs (software graphics; a minute or so from the login to the panel, and
-  windows take 20 seconds). Where an app's window stays empty, start the app with
-  `LP_NATIVE_VECTOR_WIDTH=128`: QEMU gets the wider vector instructions wrong. Not Hyprland itself, which
-  crashes with it. Turn blur and animations off in `~/.config/kirkshell/hyprland.lua` before an account's first
-  login: with them Hyprland crashes too, or crawls. A touchpad can be made with uinput.
+  `-device virtio-vga`, 4 CPUs and `-cpu Nehalem` (software graphics; a minute or so from the login to the
+  panel, and windows take 20 seconds). QEMU gets newer processors' vector instructions wrong: with `-cpu max`,
+  Hyprland and windows crash or stay empty, which has nothing to do with kirkus. Blur and animations off in
+  `~/.config/kirkshell/hyprland.lua` make it quicker. A touchpad can be made with uinput.
 - System Update: `tools/pretend-updates.sh FOLDER STATE` makes a pretend computer and GitHub in that state,
   which `KIRK_TEST_*` variables point the window at. `backend.py` runs by itself too: it reads and writes lines
   of JSON. `kirk-update` and `kirk-auto-update` take `KIRK_TEST_ROOT` and `KIRK_TEST_BIN` the same way.

@@ -499,8 +499,8 @@ look at them. If everything passes, it commits that version to main.
   `arch-date` or `kirkshell/` change on main, with the version kirkus has; and by hand (Actions → Kirkshell
   → Run workflow), to have a new Kirkshell in main right away. Publishing a release is a step of its own.
 - What Hyprland does itself (moving windows, title bars, gestures) isn't covered. Try that on a real
-  computer, or, slowly, on an installed disk image in QEMU (`-device virtio-vga`; software graphics are
-  enough for Hyprland).
+  computer, or, slowly, on an installed disk image in QEMU (`-device virtio-vga -cpu Nehalem`; software
+  graphics are enough for Hyprland, but not with QEMU's newer processors, on which windows crash).
 
 **Ready-made parts.** Window title bars, apps' own title bar buttons and older apps' tray icons need small
 programs that only work with the exact Hyprland they were built for. Kirkshell builds them on each
