@@ -43,7 +43,10 @@ yes_no() {   # yes_no PROMPT DEFAULT(y|n)
 }
 
 # ---------------------------------------------------------------- internet
-online() { ping -c1 -W3 archlinux.org >/dev/null 2>&1; }
+online() {   # says so first: on a network without internet, this can take half a minute
+  echo "Checking your internet connection..."
+  ping -c1 -W3 archlinux.org >/dev/null 2>&1
+}
 while ! online; do
   echo "You're not connected to the internet yet, and the installer needs it."
   yes_no "Open Wi-Fi setup now? [Y/n]" y || { echo "Connect with 'nmtui', then run ./install.sh again."; exit 1; }
