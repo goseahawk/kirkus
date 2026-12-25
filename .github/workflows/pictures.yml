@@ -1,0 +1,41 @@
+# Takes the pictures on the GitHub page and the website, with kirkus and Kirkshell as they are now: the desktop,
+# light mode, the launcher, System Update, the live USB's start screen, the boot menu... (tools/pictures).
+# Run it after the look changes: Actions > Pictures > Run workflow. It also runs when tools/pictures changes.
+#
+# It changes nothing by itself. Download "pictures" from the run's page, look at them, and put the .webp files in
+# docs/pictures (the website shows the same ones).
+name: Pictures
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["tools/pictures/**", .github/workflows/pictures.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up the desktop as the Kirkshell workflow does, and take the pictures
+        run: |
+          mkdir -p "$RUNNER_TEMP/pictures"
+          docker run --rm --shm-size=1g -v "$PWD:/src" -v "$RUNNER_TEMP/pictures:/out" docker.io/library/archlinux:latest \
+            bash -c 'cd /src && kirkshell/ci.sh newest /tmp/check && tools/pictures/take.sh check /home/check/kirkshell /out'
+
+      - name: Keep them with this run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 30
