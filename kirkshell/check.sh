@@ -3,14 +3,15 @@
 #   - Hyprland accepts its configuration;
 #   - the desktop opens the way an account gets it from the login screen (kirk-session, then
 #     kirk-session-theme), shows Dolphin and Konsole, the launcher, every page of Kirkshell Settings, the
-#     lock and the log out screen, and nothing in it failed to load.
+#     lock and the log out screen, and nothing in it failed to load;
+#   - the login screens open: Kirkshell's, which looks like the lock screen, and kirkus's own.
 # Hyprland itself needs a graphics card, which test machines don't have. sway and mock-hyprland.py stand in
 # for it, so what Hyprland does (moving windows, title bars, gestures) isn't covered.
 #
 #     kirkshell/check.sh ACCOUNT [PICTURES]
 #
-# Run as root on a throwaway Arch Linux that has kirkus's files, the packages in kirkshell/packages and sway
-# (ci.sh makes one). ACCOUNT is an account to try it in; PICTURES is a folder for screenshots. Without the
+# Run as root on a throwaway Arch Linux that has kirkus's files, the packages in kirkshell/packages, SDDM and
+# sway (ci.sh makes one). ACCOUNT is an account to try it in; PICTURES is a folder for screenshots. Without the
 # internet, KIRKSHELL_CONFLUX_REPO and KIRKSHELL_CONFLUX_COMMIT can name a stand-in for the icons it downloads.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -171,7 +172,29 @@ sleep 2
 picture log-out
 kill -0 "$session" 2>/dev/null || fail "the desktop closed by itself"
 
-if grep -E 'is not a type|is not installed|Cannot assign|(Reference|Type|Syntax|Range)Error|Error loading|Failed to load' "$t/shell.log"; then
+errors='is not a type|is not installed|Cannot assign|(Reference|Type|Syntax|Range)Error|Error loading|Failed to load'
+if grep -E "$errors" "$t/shell.log"; then
   fail "parts of the desktop failed to load (see the lines above)"
 fi
 echo "The desktop opens, with Dolphin and Konsole, the launcher, ${#pages[@]} Settings pages, the lock and the log out screen."
+
+# ---------------------------------------------------------------------------------- the login screens
+# SDDM's program for them, as its --test-mode shows them: in a window, and logging in does nothing. (It has one
+# built in, for when a login screen doesn't load.)
+for look in /usr/share/sddm/themes/{kirkshell,kirkus}; do
+  name=login-${look##*/}
+  [[ -d $look ]] || continue
+  in_session setsid sddm-greeter-qt6 --test-mode --theme "$look" > "$t/$name.log" 2>&1 &
+  for _ in $(seq 60); do
+    if grep -qs '^Adding view' "$t/$name.log"; then break; fi
+    sleep 0.5
+  done
+  sleep 2
+  picture "$name"
+  pkill -u "$uid" -f "sddm-greeter-qt6 --test-mode --theme $look" || { cat "$t/$name.log" >&2; fail "the login screen $look closed by itself"; }
+  if grep -E "$errors|embedded theme" "$t/$name.log" || ! grep -q '^Adding view' "$t/$name.log"; then
+    cat "$t/$name.log" >&2
+    fail "the login screen $look didn't load"
+  fi
+  echo "The login screen ${look##*/} opens."
+done

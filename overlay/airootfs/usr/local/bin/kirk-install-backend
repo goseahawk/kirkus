@@ -367,7 +367,6 @@ arch-chroot /mnt /bin/bash -e <<CHROOT
 id -u "$KIRK_USER" >/dev/null 2>&1 || useradd -m -G wheel -s /bin/bash "$KIRK_USER"
 /usr/local/bin/kirk-branding
 /usr/local/bin/kirk-install-fonts
-/usr/local/bin/kirk-login-theme kirkus
 /usr/local/bin/kirk-keyboard-default
 # Kirkshell's look, so the first login has all of it. Its icons are a small download; if that doesn't work
 # now, the first login does it. (/dev/null: the rest of these lines come in on standard input.)

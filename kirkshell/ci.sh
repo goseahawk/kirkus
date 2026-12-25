@@ -38,8 +38,8 @@ if [[ $which == newest ]]; then ref=HEAD; else ref=$(sed -n 's/^commit=//p' "$sh
 KIRKSHELL_SOURCE=$home/kirkshell kirkshell/update.sh "$ref"
 chown -R check: "$home/kirkshell"
 mapfile -t packages < <(sed 's/[<>=].*//' "$share/packages")
-# (lua, qt6-declarative: for its tests; sway, xorg-xwayland, python: for check.sh)
-pacman -S --needed --noconfirm --noprogressbar "${packages[@]}" lua qt6-declarative sway xorg-xwayland python
+# (lua, qt6-declarative: for its tests; sway, xorg-xwayland, python, sddm: for check.sh)
+pacman -S --needed --noconfirm --noprogressbar "${packages[@]}" lua qt6-declarative sway xorg-xwayland python sddm
 
 echo "== Everything the installer installs"
 # Does Arch have all of it on that day, and does it go together?

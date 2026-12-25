@@ -28,8 +28,9 @@ HW=$HERE/overlay/hardware
 
 # Copy a tree onto /, file by file, owned by root. Programs get 755, everything else 644. Directories
 # that already exist keep their permissions. Files listed in KEEP are only installed if missing, so your
-# own settings in them survive updates. Kirkshell's folder isn't copied here: see place_kirkshell.
-KEEP=(etc/kirk-update.conf)
+# own settings in them survive updates (the last two: which login screen there is). Kirkshell's folder isn't
+# copied here: see place_kirkshell.
+KEEP=(etc/kirk-update.conf etc/sddm.conf.d/00-kirkus.conf etc/sddm.conf.d/zz-kirkshell-theme.conf)
 copy_tree() {
   local from=$1 rel mode k skip
   while IFS= read -r -d '' rel; do
@@ -310,6 +311,10 @@ echo "== kirkus files =="
 rm -rf /usr/share/plymouth/themes/kirkus /boot/grub/themes/kirkus /usr/share/sddm/themes/kirkus \
        /usr/share/icons/kirkus /usr/share/icons/kirkus-light /usr/share/wallpapers/kirkus \
        /usr/share/kirkus /usr/lib/kirkus/kirkshell /usr/lib/systemd/user/kirkshell-*
+if [[ -d $SRC/usr/share/sddm/themes/kirkshell && -d /usr/share/sddm/themes/kirkshell ]]; then
+  # (all but your own changes to it)
+  find /usr/share/sddm/themes/kirkshell -mindepth 1 ! -name theme.conf.user -delete || true
+fi
 copy_tree "$SRC"
 place_kirkshell
 [[ $KIRK_BROADCOM_WL == yes ]] && copy_tree "$HW"/broadcom-wl
@@ -343,7 +348,6 @@ echo "== desktop =="
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
   || echo "Could not add Flathub (offline?). Run this again later to add it."
 /usr/local/bin/kirk-install-fonts || true
-/usr/local/bin/kirk-login-theme kirkus
 /usr/local/bin/kirk-keyboard-default || true
 for d in hicolor kirkus kirkus-light; do gtk-update-icon-cache -q -t -f /usr/share/icons/$d 2>/dev/null || true; done
 

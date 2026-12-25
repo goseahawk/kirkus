@@ -20,6 +20,8 @@ REF=${1:-HEAD}
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../overlay/installed" && pwd)
 SHARE=$TREE/usr/share/kirkshell
+LOGIN=$TREE/usr/share/sddm/themes/kirkshell
+LOGIN_ON=$TREE/etc/sddm.conf.d/zz-kirkshell-theme.conf
 fail() { echo "kirkshell/update.sh: $*" >&2; exit 1; }
 
 # What Kirkshell's installer takes from its share folder, and what it puts outside the home folder. Something
@@ -36,7 +38,8 @@ KNOWN_SYSTEM="/usr/lib/systemd/system-sleep/kirkshell-keyboard-wake /usr/local/b
 # does what an account in kirkus needs of them: a new one that belongs before the desktop starts can go in its
 # line with installer_step. New ones in "theme", the account's look, come along by themselves:
 # kirk-session-theme runs it as it is.
-KNOWN_STEPS="check_config die finished forget_maximized in_kirkshell info step system_file theme titlebars tray"
+KNOWN_STEPS="check_config die finished forget_maximized in_kirkshell info login_screen step system_file theme
+titlebars tray"
 # And for the fonts it downloads (get_font, get_clock_font): kirkus has them for every account, in
 # /usr/share/fonts/kirkus.
 KNOWN_FONTS="DMSans[opsz,wght].ttf GoogleSans[GRAD,opsz,wght].ttf GoogleSans-Italic[GRAD,opsz,wght].ttf"
@@ -124,6 +127,20 @@ put kirkshell-admin             usr/local/lib/kirkshell/kirkshell-admin 755
 put org.kirkshell.admin.policy  usr/share/polkit-1/actions/org.kirkshell.admin.policy 644
 put kirkshell-settings.desktop  usr/share/applications/kirkshell-settings.desktop 644
 sed -i 's|@KIRKSHELL@|/usr/share/kirkshell|g' "$TREE/usr/share/applications/kirkshell-settings.desktop"
+
+# Its login screen, which looks like the lock screen. Kirkshell's installer puts it together on each computer
+# and turns it on once (login_screen); kirkus brings it ready made, turned on, with its own bird. Its fonts are
+# in /usr/share/fonts already. The second file is the switch: updates leave the one a computer has alone.
+rm -rf "$LOGIN" "$LOGIN_ON"
+if [[ -e $SRC/bin/kirkshell-login-theme ]]; then
+  grep -qF "/${LOGIN_ON##*/}" "$SRC/share/kirkshell-admin" \
+    || fail "Kirkshell turns its login screen on some other way now. See LOGIN_ON in this script, and kirk-login-theme."
+  XDG_DATA_HOME=$TREE/usr/share "$SRC/bin/kirkshell-login-theme" "$LOGIN" || fail "couldn't make the login screen"
+  grep -q '^bird=' "$LOGIN/theme.conf" || fail "the login screen has no bird. See kirkshell-login-theme."
+  rm -rf "$LOGIN/fonts"
+  printf '%s\n' "# Kirkshell Settings > Appearance > Login screen, or kirk-login-theme, turns this on and off." \
+    "[Theme]" "Current=kirkshell" > "$LOGIN_ON"
+fi
 
 echo "$packages" > "$SHARE/packages"         # needed: installed if they're missing
 echo "$keep" > "$SHARE/packages-kept"        # used if they're there: never removed along with others
