@@ -104,6 +104,20 @@ SettingsPage {
             }
         }
     }
+    // (a snapshot restored on Snapshots comes back as the computer restarts; kirk-update waits for that)
+    Card {
+        visible: Kirkus.restored !== "" && !(page.ready && page.now.restart)
+
+        SettingRow {
+            title: "Restart to finish restoring a snapshot"
+            note: "kirkus doesn't update until then."
+
+            KButton {
+                text: "Restart Now"
+                onClicked: page.computer.ask("restart")
+            }
+        }
+    }
     Card {
         id: archNews
         readonly property var news: page.ready ? page.now.news : null

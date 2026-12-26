@@ -3,7 +3,7 @@
 // kirkus's own pages in Kirkshell Settings. (kirkus/ is what kirkus adds to its Kirkshell; Kirkshell's own files
 // only have a line here and there, marked "kirkus:", that brings it in.)
 //
-// Ui.settingsPages takes the sidebar's entries in, each after the page named in `after`; SettingsWindow shows the
+// KirkusShell.qml hands Ui.settingsPages the sidebar's entries, each after the page named in `after`; SettingsWindow shows the
 // pages after Kirkshell's own, in the order of `stack` (SettingsPages.qml). Versions and History aren't in the
 // sidebar: they're part of Updates, which opens them. kirk-system-update and the About page open them by these
 // names (and the other names in `names`).

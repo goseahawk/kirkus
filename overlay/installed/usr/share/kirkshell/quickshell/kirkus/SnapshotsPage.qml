@@ -118,8 +118,11 @@ SettingsPage {
     function restore(s) {
         question.ask({
             title: `Restore the snapshot from ${at(s.when)}?`,
-            text: "When your computer restarts, its system goes back to how it was then: the software and settings for the whole computer. Your files stay as they are."
-                + "\n\nThe system as it is now is kept as a snapshot too, so you can come back to it.",
+            text: s.name === booted
+                ? "From the next restart, your computer starts from this snapshot every time: its software and settings for the whole computer. Your files stay as they are."
+                  + "\n\nThe system it started before is kept as a snapshot too, so you can come back to it."
+                : "When your computer restarts, its system goes back to how it was then: the software and settings for the whole computer. Your files stay as they are."
+                  + "\n\nThe system as it is now is kept as a snapshot too, so you can come back to it.",
             yes: "Restore",
             run: () => page.run("restore", s.name)
         });
