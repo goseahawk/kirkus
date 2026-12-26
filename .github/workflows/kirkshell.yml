@@ -1,15 +1,17 @@
-# Brings Kirkshell, kirkus's desktop (github.com/goseahawk/Kirkshell), into kirkus: takes its newest
-# version, tries it on the Arch packages arch-date names (Kirkshell's own tests, then the desktop itself),
-# builds the parts that fit one version of Hyprland only, and commits the result to overlay/installed.
+# Keeps kirkus's own Kirkshell (kirkshell/source: Kirkshell, github.com/goseahawk/Kirkshell, with kirkus's
+# changes) up to date and working. It takes in Kirkshell's new changes (kirkshell/merge.sh), tries the result on
+# the Arch packages arch-date names (Kirkshell's own tests, then the desktop itself), builds the parts that fit one
+# version of Hyprland only, and commits it all to main, with the copy in overlay/installed (kirkshell/update.sh).
 # See kirkshell/ and DEVELOPMENT.md, "Kirkshell".
 #
-# It looks for a newer Kirkshell every hour, so main (a release published by hand, kirk-update --main) is never
-# far behind it; by hand is quicker: Actions > Kirkshell > Run workflow. The Weekly release
-# workflow runs it with the new Arch date, before releasing. And it runs when arch-date, kirkshell/ or
-# System Update (made of Kirkshell's parts) change on main, then with the Kirkshell that kirkus has.
+# It looks for new changes in Kirkshell every hour, so main (a release published by hand, kirk-update --main) is
+# never far behind it; by hand is quicker: Actions > Kirkshell > Run workflow. The Weekly release workflow runs it
+# with the new Arch date, before releasing. And it runs when arch-date, kirkshell/ (kirkus's own changes to its
+# Kirkshell too) or System Update change on main, then with kirkus's Kirkshell as it is.
 #
-# If Kirkshell's newest version doesn't pass, kirkus keeps the one it has, and an issue says why (closed again
-# when a later one passes). That version is tried again once a day; a newer one right away. If that one doesn't work on the Arch date either, this fails, and the weekly
+# If Kirkshell's new changes clash with kirkus's, or kirkus's Kirkshell doesn't pass with them, kirkus keeps what it
+# has, and an issue says why (closed again when kirkus has Kirkshell's newest changes). They're tried again once a
+# day; newer ones right away. If what kirkus has doesn't work on the Arch date either, this fails, and the weekly
 # release waits.
 name: Kirkshell
 
@@ -26,13 +28,13 @@ on:
   workflow_dispatch:
     inputs:
       newest:
-        description: "Take Kirkshell's newest version (otherwise: try the one kirkus has again)"
+        description: "Take in Kirkshell's newest changes (otherwise: try kirkus's Kirkshell as it is)"
         type: boolean
         default: true
   workflow_call:               # from the Weekly release workflow
     inputs:
       day:
-        description: "The new Arch date. If Kirkshell works on it, arch-date is moved to it"
+        description: "The new Arch date. If kirkus's Kirkshell works on it, arch-date is moved to it"
         type: string
         required: true
     outputs:
@@ -40,7 +42,7 @@ on:
         description: "The commit to build the release from"
         value: ${{ jobs.kirkshell.outputs.ref }}
       notes:
-        description: "A sentence for the release notes, if Kirkshell is newer than in the last release"
+        description: "A sentence for the release notes, if Kirkshell's changes are newer than in the last release"
         value: ${{ jobs.kirkshell.outputs.notes }}
 
 permissions:
@@ -52,8 +54,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The hourly run: is there a newer Kirkshell than the one in kirkus? (If GitHub doesn't say: next time then.)
-  # The event is "schedule" for the weekly release as well, which names a day.
+  # The hourly run: has Kirkshell changed since the version kirkus's has merged in? (If GitHub doesn't say: next
+  # time then.) The event is "schedule" for the weekly release as well, which names a day.
   look:
     if: github.event_name == 'schedule' && inputs.day == ''
     runs-on: ubuntu-latest
@@ -68,15 +70,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          has=$(sed -n 's/^commit=//p' overlay/installed/usr/share/kirkshell/version)
+          has=$(sed -n 's/^commit=//p' kirkshell/upstream)
           newest=$(git ls-remote https://github.com/goseahawk/Kirkshell HEAD | awk '$2 == "HEAD" { print $1 }')
-          echo "In kirkus: $has. Newest: ${newest:-no answer}."
+          echo "In kirkus: Kirkshell's changes up to $has. Newest: ${newest:-no answer}."
           if [[ -z $newest || $newest == "$has" ]]; then exit 0; fi
-          # One that didn't pass (the issue names it) is tried again once a day: a download may have failed.
+          # Changes that didn't go in (the issue names them) are tried again once a day: a download may have failed.
           if [[ $(date -u +%H) != 05 ]]; then
             tried=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --json title,body,comments \
-              --search "\"Kirkshell's newest version isn't in kirkus: it didn't pass\" in:title" || true)
-            if [[ $tried == *"$newest"* ]]; then echo "It didn't pass earlier."; exit 0; fi
+              --search "\"Kirkshell's newest changes aren't in kirkus\" in:title" || true)
+            if [[ $tried == *"$newest"* ]]; then echo "They didn't go in earlier."; exit 0; fi
           fi
           echo "newer=yes" >> "$GITHUB_OUTPUT"
 
@@ -88,7 +90,7 @@ jobs:
     timeout-minutes: 60
     env:
       DAY: ${{ inputs.day }}
-      # a push tries the Kirkshell that's there; everything else takes the newest
+      # a push tries kirkus's Kirkshell as it is; everything else takes in Kirkshell's newest changes
       NEWEST: ${{ inputs.day != '' || inputs.newest || github.event_name == 'schedule' }}
     outputs:
       ref: ${{ steps.commit.outputs.ref }}
@@ -97,6 +99,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0          # (merge.sh finds the version of Kirkshell that went in last in the history)
+
+      - name: Commit as the workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Move to the new Arch date
         if: inputs.day != ''
@@ -104,23 +112,36 @@ jobs:
           sed -i -E "s/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/$DAY/" arch-date
           grep -qx "$DAY" arch-date
           grep -qx "$DAY" arch-date-history || echo "$DAY" >> arch-date-history
+          git add arch-date arch-date-history
+          git diff --cached --quiet || git commit -qm "Move to Arch packages from $DAY"
 
-      - name: Try Kirkshell on Arch Linux as of arch-date, and build its parts
+      - name: Take in Kirkshell's newest changes, try kirkus's Kirkshell on Arch Linux as of arch-date, and build its parts
         run: |
           set -o pipefail
           OUT=$RUNNER_TEMP/kirkshell
           echo "OUT=$OUT" >> "$GITHUB_ENV"
-          try() {   # try newest|keep: in a container of its own
+          mkdir -p "$OUT"
+          try() {   # try NAME: in a container of its own
             mkdir -p "$OUT/$1"
             docker run --rm --shm-size=1g -v "$PWD:/src" -v "$OUT/$1:/out" docker.io/library/archlinux:latest \
-              bash /src/kirkshell/ci.sh "$1" /out 2>&1 | tee "$OUT/$1.log"
+              bash /src/kirkshell/ci.sh /out 2>&1 | tee "$OUT/$1.log"
           }
-          if [[ $NEWEST == true ]]; then
-            newest=$(git ls-remote https://github.com/goseahawk/Kirkshell HEAD | awk '$2 == "HEAD" { print $1 }' || true)
-            if try newest; then exit 0; fi
-            echo "::warning::Kirkshell's newest version didn't pass. Trying the one kirkus has."
-            echo "$newest" > "$OUT/newest-failed"
-            git checkout -q -- overlay && git clean -qfd overlay
+          has=$(sed -n 's/^commit=//p' kirkshell/upstream)
+          newest=$(git ls-remote https://github.com/goseahawk/Kirkshell HEAD | awk '$2 == "HEAD" { print $1 }' || true)
+          if [[ $NEWEST == true && -n $newest && $newest != "$has" ]]; then
+            before=$(git rev-parse HEAD)
+            if kirkshell/merge.sh --abort-on-clash "$newest" 2>&1 | tee "$OUT/merge.log"; then
+              if try newest; then touch "$OUT/merged"; exit 0; fi
+              why=failed
+              echo "::warning::kirkus's Kirkshell didn't pass with Kirkshell's newest changes. Trying it without them."
+            else
+              # (3: they clash with kirkus's own changes)
+              if [[ ${PIPESTATUS[0]} == 3 ]]; then why=clash; else why=error; fi
+              echo "::warning::Kirkshell's newest changes couldn't be merged ($why). Trying kirkus's Kirkshell without them."
+            fi
+            echo "$newest $why" > "$OUT/newest-failed"
+            git reset -q --hard "$before"
+            git clean -qfd overlay kirkshell
           fi
           try keep
 
@@ -140,20 +161,17 @@ jobs:
         run: |
           version=overlay/installed/usr/share/kirkshell/version
           get() { sed -n "s/^$1=//p"; }
-          was=$(git show "HEAD:$version" | get commit)
-          now=$(get commit < "$version")
-          date=$(date -d "$(get date < "$version")" '+%-d %B %Y')
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [[ -n $DAY ]]; then
-            git add arch-date arch-date-history
-            git diff --cached --quiet || git commit -qm "Move to Arch packages from $DAY"
-          fi
+          now=$(get commit < kirkshell/upstream)
+          date=$(date -d "$(get date < kirkshell/upstream)" '+%-d %B %Y')
           git add overlay/installed
-          if [[ $was != "$now" ]]; then
-            git commit -qm "Update Kirkshell to its version from $date" -m "github.com/goseahawk/Kirkshell $now"
-          elif ! git diff --cached --quiet; then
-            git commit -qm "Build Kirkshell's parts for Hyprland $(head -1 overlay/installed/usr/lib/kirkus/kirkshell/plugins/hyprbars.version)"
+          if ! git diff --cached --quiet; then
+            if [[ -f $OUT/merged ]]; then
+              git commit -q --amend --no-edit       # (the installed copy goes in the merge's commit)
+            elif [[ $(git show "HEAD:$version" | get kirkus) != "$(get kirkus < "$version")" ]]; then
+              git commit -qm "Put kirkus's Kirkshell changes in overlay/installed" -m "kirkshell/update.sh"
+            else
+              git commit -qm "Build Kirkshell's parts for Hyprland $(head -1 overlay/installed/usr/lib/kirkus/kirkshell/plugins/hyprbars.version)"
+            fi
           fi
           if [[ $(git rev-parse HEAD) == "$(git rev-parse origin/main)" ]]; then
             echo "Kirkshell in overlay/installed is up to date."
@@ -161,17 +179,18 @@ jobs:
             pushed=no
             for _ in 1 2 3; do
               if git push -q origin HEAD:main; then pushed=yes; break; fi
-              git pull -q --rebase origin main
+              # (=merges: a merge of Kirkshell's changes has to stay one, or the next merge goes wrong)
+              git pull -q --rebase=merges origin main
             done
             [[ $pushed == yes ]] || { echo "::error::Couldn't push to main"; exit 1; }
           fi
           echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          # The release notes mention it if it's another one than in the last release
+          # The release notes mention it if kirkus's Kirkshell has newer changes of Kirkshell's than in the last release
           last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name || true)
           released=$(gh api -H "Accept: application/vnd.github.raw+json" \
             "repos/$GITHUB_REPOSITORY/contents/$version?ref=${last:-main}" | get commit || true)
           if [[ $released != "$now" ]]; then
-            echo "notes=The desktop, Kirkshell, is the version from $date." >> "$GITHUB_OUTPUT"
+            echo "notes=The desktop, Kirkshell, has its changes up to $date." >> "$GITHUB_OUTPUT"
           fi
 
       - name: Say what didn't work
@@ -182,28 +201,43 @@ jobs:
           OUTCOME: ${{ job.status }}
         run: |
           day=$(grep -Ex '[0-9]{4}-[0-9]{2}-[0-9]{2}' arch-date | head -1 || true)
-          not_in="Kirkshell's newest version isn't in kirkus: it didn't pass"
+          not_in="Kirkshell's newest changes aren't in kirkus"
           open_issues() {   # open_issues TITLE: their numbers
             gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$1\" in:title" --json number --jq '.[].number'
           }
+          newest=
+          if [[ -f $OUT/newest-failed ]]; then read -r newest why < "$OUT/newest-failed"; fi
           if [[ $OUTCOME != success ]]; then
             title="Kirkshell doesn't work with Arch packages from ${day:-arch-date}"
             log=$OUT/keep.log
-            what="The Kirkshell workflow failed: the Kirkshell in kirkus didn't pass on the Arch packages from ${day:-arch-date}, and there's no newer one that did.
+            what="The Kirkshell workflow failed: kirkus's Kirkshell didn't pass on the Arch packages from ${day:-arch-date}, and there are no newer changes of Kirkshell's that did.
 
           **Don't publish a release with this Arch date until it's fixed.** The weekly release waits by itself: kirkus computers stay where they are."
-          elif [[ -f $OUT/newest-failed ]]; then
+          elif [[ -n $newest ]]; then
             title=$not_in
-            log=$OUT/newest.log
-            what="The Kirkshell workflow tried Kirkshell's newest version on the Arch packages from ${day:-arch-date}, and it didn't pass. kirkus keeps the version it has, which works."
-            newest=$(cat "$OUT/newest-failed")
+            case $why in
+              clash)
+                log=$OUT/merge.log
+                what="Kirkshell's newest changes clash with kirkus's own changes to its Kirkshell: both change the same lines, in the files the log names. kirkus keeps what it has, which works.
+
+          To take them in: run \`kirkshell/merge.sh\` on a copy of kirkus, keep both changes in each of those files, then \`git add\` them, \`git commit\`, run \`kirkshell/update.sh\`, commit and push to main (DEVELOPMENT.md, \"Kirkshell\")." ;;
+              failed)
+                log=$OUT/newest.log
+                what="kirkus's Kirkshell, with Kirkshell's newest changes, didn't pass on the Arch packages from ${day:-arch-date}. kirkus keeps what it has, which works." ;;
+              *)
+                log=$OUT/merge.log
+                what="Kirkshell's newest changes couldn't be taken in (kirkshell/merge.sh). kirkus keeps what it has, which works." ;;
+            esac
             what+="
 
           Kirkshell's commit: $newest"
           else
-            if [[ $NEWEST == true ]]; then
+            # Has kirkus every change of Kirkshell's now (also when someone merged them by hand)?
+            has=$(sed -n 's/^commit=//p' kirkshell/upstream)
+            newest=$(git ls-remote https://github.com/goseahawk/Kirkshell HEAD | awk '$2 == "HEAD" { print $1 }' || true)
+            if [[ -n $newest && $newest == "$has" ]]; then
               for n in $(open_issues "$not_in"); do
-                gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Kirkshell's newest version passed, and it's in kirkus now: $RUN"
+                gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "kirkus's Kirkshell has Kirkshell's newest changes now: $RUN"
               done
             fi
             exit 0
@@ -212,7 +246,7 @@ jobs:
 
           The run, with pictures of the desktop: $RUN
 
-          The log says what failed. If it's in Kirkshell, fix it there; if kirkshell/update.sh doesn't know something new in Kirkshell, change that script (DEVELOPMENT.md, \"Kirkshell\"). Then run Actions → Kirkshell → Run workflow, or Actions → Weekly release if that was waiting.
+          The log says what failed. If it's in kirkus's Kirkshell, fix it in \`kirkshell/source\` (or, if it's in Kirkshell itself, there, and it comes with its next changes); if kirkshell/update.sh doesn't know something new in Kirkshell, change that script (DEVELOPMENT.md, \"Kirkshell\"). Then run Actions → Kirkshell → Run workflow, or Actions → Weekly release if that was waiting.
 
           The end of the log:
           \`\`\`
@@ -223,7 +257,7 @@ jobs:
           n=$(open_issues "$title" | head -1)
           if [[ -z $n ]]; then
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
-          elif [[ -n ${newest-} && $(gh issue view "$n" --repo "$GITHUB_REPOSITORY" --json body,comments) != *"$newest"* ]]; then
-            # (the hourly run reads this, to leave that version alone)
-            gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "Kirkshell's commit $newest didn't pass either: $RUN"
+          elif [[ -n $newest && $(gh issue view "$n" --repo "$GITHUB_REPOSITORY" --json body,comments) != *"$newest"* ]]; then
+            # (the hourly run reads this, to leave those changes alone)
+            gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "Kirkshell's commit $newest didn't go in either ($why): $RUN"
           fi

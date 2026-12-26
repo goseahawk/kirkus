@@ -58,18 +58,18 @@ touchpad, choose it first.) It takes effect the next time you log in.
 **Something doesn't look or work right.** Log out and in again. If that doesn't help, run `kirkshell check` in
 Konsole and read what it says. Kirkshell's [help page](https://github.com/goseahawk/Kirkshell/blob/HEAD/docs/help.md)
 has answers for the panel, windows, icons, sleep, printers and more. (Where it says `kirkshell update`, use
-**System Update**: on kirkus they come together.)
+**Updates** in Kirkshell Settings: on kirkus they come together.)
 
 ## Updates
 
 **Something stopped working after an update.**
 [Go back to the version before](../UPDATING.md#go-back-to-an-earlier-version).
 
-**An update didn't finish.** Check your connection, then click **Try Again** in System Update. Otherwise kirkus
+**An update didn't finish.** Check your connection, then click **Try Again** on **Updates**. Otherwise kirkus
 tries again by itself. **Show Details** has the update's output.
 
 **kirkus doesn't update by itself.** It waits until the computer is plugged in and not on a metered connection,
-such as a phone's hotspot. **Update Now** in System Update doesn't wait.
+such as a phone's hotspot. **Update Now** on **Updates** doesn't wait.
 
 **`sudo pacman -Syu` finds nothing new.** That's how it should be:
 [each version of kirkus chooses its system software](../UPDATING.md#update-right-now).

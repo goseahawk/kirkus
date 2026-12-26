@@ -8,33 +8,28 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.common
 import qs.settings
+import qs.kirkus as K
 
-// System Update, kirkus's update window: whether there's a newer version, installing it, automatic updates,
-// going back to an earlier version, and past updates. (kirk-system-update opens it.)
-//
-// It's made of Kirkshell's own parts, so it looks and works like Kirkshell Settings, light or dark, and stays
-// that way as Kirkshell changes: "common" and "settings" here are links to them. kirkshell/check.sh opens it
-// with every new Kirkshell. What it shows comes from backend.py (Computer.qml).
+// System Update, kirkus's update window, for where Kirkshell Settings can't show its Updates page: in Plasma, or
+// while an account uses its own newer copy of Kirkshell (kirk-system-update chooses). The pages are the same ones,
+// kirkus's Kirkshell's: "common", "settings" and "kirkus" here are links to its folders, and kirkshell/check.sh opens
+// this window. What they show comes from backend.py.
 ShellRoot {
     id: root
 
-    // The page shown (kirk-system-update PAGE opens it at another), and the version opened on Versions
-    property string page: "updates"
-    property string openVersion: ""
-
-    readonly property var pages: [
-        { id: "updates", name: "Updates", icon: "refresh-cw" },
-        { id: "versions", name: "Versions", icon: "history" },
-        { id: "history", name: "History", icon: "clipboard-list" }
-    ]
-
-    // (an update puts new files in this folder: a window that's open keeps the ones it started with)
+    // (an update puts new files in these folders: a window that's open keeps the ones it started with)
     settings.watchFiles: false
 
+    // Its pages (kirk-system-update PAGE opens it at another): Versions and History are part of Updates
+    readonly property var pages: ["updates", "versions", "history"]
+
     function showPage(name) {
-        if (pages.some(p => p.id === name)) page = name;
+        if (pages.indexOf(name) >= 0) Ui.settingsPage = name;
     }
-    Component.onCompleted: showPage(Quickshell.env("KIRK_PAGE"))
+    Component.onCompleted: {
+        Ui.settingsPage = "updates";
+        showPage(Quickshell.env("KIRK_PAGE"));
+    }
 
     // Opened again while it's open: to the front
     readonly property var own: Hyprland.toplevels.values.find(t => t.title === win.title) ?? null
@@ -55,10 +50,6 @@ ShellRoot {
         }
     }
 
-    Computer {
-        id: computer
-    }
-
     FloatingWindow {
         id: win
 
@@ -74,7 +65,7 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
 
-            // The list of pages, under kirkus's name and version
+            // kirkus's name and version, over its pages
             ColumnLayout {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 190
@@ -104,23 +95,18 @@ ShellRoot {
                         }
                         KText {
                             visible: text !== ""
-                            text: computer.now ? computer.now.version : ""
+                            text: K.Kirkus.version
                             color: Theme.textMuted
                             font.pointSize: Theme.smallFontSize
                         }
                     }
                 }
 
-                Repeater {
-                    model: root.pages
-
-                    SidebarEntry {
-                        required property var modelData
-                        name: modelData.name
-                        icon: modelData.icon
-                        selected: root.page === modelData.id
-                        onClicked: root.page = modelData.id
-                    }
+                SidebarEntry {
+                    name: "Updates"
+                    icon: "refresh-cw"
+                    selected: true
+                    onClicked: Ui.settingsPage = "updates"
                 }
 
                 Item { Layout.fillHeight: true }
@@ -128,7 +114,8 @@ ShellRoot {
                 SidebarEntry {
                     name: "Help"
                     icon: "external-link"
-                    onClicked: if (computer.now) Quickshell.execDetached(["xdg-open", computer.now.guide])
+                    onClicked: Quickshell.execDetached(["xdg-open", K.Kirkus.computer.now ? K.Kirkus.computer.now.guide
+                                                        : "https://github.com/goseahawk/kirkus/blob/main/UPDATING.md"])
                 }
             }
 
@@ -144,33 +131,19 @@ ShellRoot {
 
                 StackLayout {
                     anchors.fill: parent
-                    currentIndex: root.pages.findIndex(p => p.id === root.page)
+                    currentIndex: Math.max(0, root.pages.indexOf(Ui.settingsPage))
 
-                    UpdatesPage {
-                        computer: computer
-                        question: question
+                    K.UpdatesPage {
                         popupLayer: dropLayer
-                        onShowVersion: v => {
-                            root.openVersion = v;
-                            root.page = "versions";
-                        }
                     }
-                    VersionsPage {
-                        computer: computer
-                        question: question
-                        open: root.openVersion
-                        onOpened: v => root.openVersion = v
-                        onStarted: root.page = "updates"
+                    K.VersionsPage {
+                        popupLayer: dropLayer
                     }
-                    HistoryPage {
-                        computer: computer
+                    K.HistoryPage {
+                        popupLayer: dropLayer
                     }
                 }
             }
-        }
-
-        Question {
-            id: question
         }
 
         DropDownLayer {

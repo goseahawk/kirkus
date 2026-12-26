@@ -18,6 +18,8 @@ import qs.settings
 import qs.effects
 import qs.overview
 import qs.auth
+// kirkus: what it adds to the shell
+import qs.kirkus
 
 // Kirkshell: a desktop shell for Hyprland, in the Kirkus style
 ShellRoot {
@@ -225,6 +227,9 @@ ShellRoot {
         function open(): void { Ui.openSettings("displays"); }
         function close(): void { Ui.settingsOpen = false; }
     }
+
+    // kirkus: what it adds to the shell (kirkus/KirkusShell.qml)
+    KirkusShell {}
 
     IpcHandler {
         target: "osd"

@@ -24,7 +24,7 @@ Singleton {
     readonly property var desktops: ["KDE", "Hyprland"]
     // Hidden too: what Kirkshell needs installed, but does the work of itself
     // (qt6ct's window: Kirkshell Settings > Appearance, CUPS's web page: Printers)
-    readonly property var replaced: ["qt6ct", "cups"]
+    readonly property var replaced: ["qt6ct", "cups", "timeshift-gtk"]   // kirkus: and Timeshift (its Snapshots page)
 
     readonly property var all: {
         revision;

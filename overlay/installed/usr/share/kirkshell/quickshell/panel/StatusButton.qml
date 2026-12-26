@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell.Bluetooth
 import qs.common
 import qs.services
+// kirkus: its updates
+import qs.kirkus
 
 // The status button: network, Bluetooth (while a device is connected),
 // sound and the battery in one pill. Click for quick settings; scroll to
@@ -32,6 +34,12 @@ Item {
             id: icons
             anchors.centerIn: parent
             spacing: 9
+
+            // kirkus: its updates (kirkus/UpdateIcon.qml)
+            UpdateIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                size: root.panel.lineIconSize
+            }
 
             LineIcon {
                 anchors.verticalCenter: parent.verticalCenter
@@ -109,6 +117,7 @@ Item {
         show: mouse.containsMouse && !root.open
         text: "Quick Settings"
         subtext: [
+            Kirkus.text,    // kirkus: its updates
             Net.available ? Net.status : "",
             Audio.ready ? (Audio.muted ? "Sound muted" : "Volume at " + Math.round(Audio.volume * 100) + "%") : "",
             Power.hasBattery ? "Battery at " + Power.percent + "%, " + Power.status.charAt(0).toLowerCase() + Power.status.slice(1) : ""

@@ -27,7 +27,9 @@
 #
 # While it runs: progress in /run/kirkus/status (KEY=value lines: STATE starting|running|done|failed,
 # ACTION, TARGET version, TITLE, STEP, STEP_NO of STEPS, RESULT, STARTED, FINISHED, PID), the output in
-# /run/kirkus/update.log, and /run/kirkus/restart-needed once a restart is due. Each run adds a line to
+# /run/kirkus/update.log, and /run/kirkus/restart-needed once a restart is due. While a snapshot restored
+# with kirk-snapshots waits for the restart that brings it back (/run/kirkus/restored), nothing is updated:
+# it would be lost. Each run adds a line to
 # /var/log/kirkus/history:
 #     EPOCH <tab> ACTION <tab> FROM <tab> TO <tab> ARCH_DATE <tab> RESULT
 # ACTION is install, update, goto or main, or arch-on / arch-off for switching Arch mode (not updates);
@@ -54,6 +56,7 @@ LOG=$RUN/update.log
 LOCK=$RUN/lock
 HIST=$R/var/log/kirkus/history
 TOLD=$R/var/lib/kirkus/failure-told   # the failed automatic update last notified about
+NEWEST=$R/var/lib/kirkus/newest       # a new version that's ready, for the panel (kirk-auto-update)
 CACHE=$R/var/cache/kirkus
 ver_re='^[0-9]{2}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$'
 
@@ -208,6 +211,7 @@ begin() {
   write_status
   trap on_exit EXIT
   trap 'exit 1' INT TERM HUP
+  [[ ! -e $RUN/restored ]] || fail "A snapshot was restored, and comes back when your computer restarts. Restart it first, then update."
 }
 
 on_exit() {
@@ -237,6 +241,8 @@ finish() {
   write_status
   DONE=yes
   rm -f "$TOLD"
+  # a new version that was ready (kirk-auto-update) is installed now, or this computer went back from it
+  [[ $FROM == "$TO" ]] || rm -f "$NEWEST"
   [[ -n ${2:-} ]] && "$BIN/kirk-notify" "$2" "$3" 9>&-
   return 0
 }

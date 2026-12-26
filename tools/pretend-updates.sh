@@ -1,5 +1,10 @@
 #!/bin/bash
-# A pretend computer to try System Update (kirk-system-update) on, in the state you name:
+# A pretend computer to try kirkus's updates on, in the state you name: System Update's window
+# (kirk-system-update), or a whole desktop (Updates in Kirkshell Settings, and the panel) started with the same
+# settings. Run it again for another state: the window and the panel follow. It has snapshots and a firewall
+# too, for those pages of Settings: kirkus's own helpers (kirk-snapshots, kirk-firewall) run, with stand-ins for
+# Timeshift (its list is FOLDER/snapshots), ufw (FOLDER/etc/ufw/ufw.conf) and findmnt (FOLDER/fs, the file
+# system: btrfs, or ext4 for none).
 #
 #     tools/pretend-updates.sh FOLDER [STATE]
 #     env $(cat FOLDER/env) kirk-system-update
@@ -13,7 +18,7 @@
 # fail, and with FOLDER/cancel nobody gives the password.
 set -eu
 d=${1:?a folder to make it in} state=${2:-ready}
-mkdir -p "$d"/{bin,run/kirkus,var/log/kirkus,github}
+mkdir -p "$d"/{bin,etc,run/kirkus,var/lib/kirkus,var/log/kirkus,github}
 d=$(cd "$d" && pwd)
 ago() { date -d "$1 days ago" "${2:-+%y.%m.%d}"; }
 day() { date -d "$1 days ago" +%F; }
@@ -33,6 +38,12 @@ case $state in
   *) echo "There is no state $state." >&2; exit 2 ;;
 esac
 for key in "${!set[@]}"; do echo "$key=${set[$key]}"; done > "$d/status"
+# what the panel reads itself: the version, the settings, a new version, a restart to finish one
+printf '%s\n' "VERSION=${set[VERSION]}" "ARCH_DATE=${set[ARCH_DATE]}" "SOURCE=${set[VERSION]}" > "$d/etc/kirk-release"
+printf '%s\n' "AUTO_SYSTEM_UPDATE=${set[AUTO]}" "ARCH_MODE=${set[ARCH_MODE]}" > "$d/etc/kirk-update.conf"
+rm -f "$d/var/lib/kirkus/newest" "$d/run/kirkus/restart-needed"
+case $state in ready | starting | running | failed) echo "$v0" > "$d/var/lib/kirkus/newest" ;; esac
+if [[ ${set[RESTART]} == yes ]]; then touch "$d/run/kirkus/restart-needed"; fi
 
 # What kirk-update says while it works
 progress() { printf '%s\n' "TARGET=$v0" "STARTED=$((now - 100))" "$@" > "$d/run/kirkus/status"; }
@@ -102,6 +113,90 @@ cat > "$d/bin/pkexec" <<END
 [ ! -e $d/cancel ] || exit 126
 exec "\$@"
 END
+# ------------------------------------------------------------------------------- snapshots and the firewall
+here=$(cd "$(dirname "$0")/.." && pwd)
+cp "$here"/overlay/installed/usr/local/bin/{kirk-snapshots,kirk-firewall} "$d/bin/"
+echo "${set[FS]}" > "$d/fs"
+mkdir -p "$d/etc/timeshift" "$d/etc/ufw"
+printf '%s\n' '{' '  "btrfs_mode" : "true",' '  "schedule_weekly" : "true",' '  "schedule_daily" : "true",' \
+  '  "count_weekly" : "3",' '  "count_daily" : "5"' '}' > "$d/etc/timeshift/timeshift.json"
+snap() { printf '%s\t%s\t%s\n' "$(date -d "$1 days ago $2" +%Y-%m-%d_%H-%M-%S)" "$3" "${4:-}"; }
+{
+  snap 23 14:02:11 O "Fresh install"
+  snap 21 05:38:01 D "Before kirkus $v3"
+  snap 14 05:38:02 "D W" "Before kirkus $v2"
+  snap 9 19:47:30 D "pacman: before package changes"
+  snap 7 05:38:01 "D W" "Before kirkus $v1"
+  snap 2 09:15:44 O "Taken by you"
+  snap 1 08:00:05 D
+} > "$d/snapshots"
+rm -f "$d/run/kirkus/restored"
+mkdir -p "$d/proc"
+echo "BOOT_IMAGE=/@/boot/vmlinuz-linux root=UUID=0b2f rw rootflags=subvol=@ quiet splash" > "$d/proc/cmdline"
+printf '%s\n' "ENABLED=yes" "LOGLEVEL=low" > "$d/etc/ufw/ufw.conf"
+touch "$d/var/lib/kirk-firewall-setup"
+cat > "$d/bin/timeshift" <<'TIMESHIFT'
+#!/bin/bash
+# A stand-in for Timeshift's command line, on FOLDER/snapshots (NAME <tab> TAGS <tab> COMMENT, oldest first)
+d=$(cd "${0%/*}/.." && pwd)
+list=$d/snapshots
+[[ ! -e $d/fail ]] || { echo "E: It didn't work."; exit 1; }
+what="" comments="" snapshot="" tags=O
+while (( $# )); do
+  case $1 in
+    --list | --create | --delete | --restore) what=${1#--} ;;
+    --comments) comments=$2; shift ;;
+    --snapshot) snapshot=$2; shift ;;
+    --tags) tags=$2; shift ;;
+  esac
+  shift
+done
+has() { cut -f1 "$list" | grep -qxF -- "$1" || { echo "E: Could not find snapshot: $1"; exit 1; }; }
+add() { printf '%s\t%s\t%s\n' "$(date +%Y-%m-%d_%H-%M-%S)" "$1" "$2" >> "$list"; }
+case $what in
+  list)
+    echo "Mounted '/dev/vda2' at '/run/timeshift/4242/backup'"
+    printf '%s\n' "Device : /dev/vda2" "Mode   : BTRFS" "Status : OK"
+    if ! grep -q . "$list"; then echo "No snapshots found"; exit 1; fi    # (as Timeshift does)
+    printf '%s snapshots, 40.2 GB free\n\n' "$(grep -c . "$list")"
+    # as Timeshift prints it: each column as wide as its widest, then two spaces
+    awk -F '\t' '
+      { n++; r[n, 1] = n - 1; r[n, 2] = ">"; r[n, 3] = $1; r[n, 4] = $2; r[n, 5] = $3 }
+      END {
+        split("Num||Name|Tags|Description", h, "|")
+        for (c = 1; c <= 5; c++) { w[c] = length(h[c]); for (i = 1; i <= n; i++) if (length(r[i, c]) > w[c]) w[c] = length(r[i, c]) }
+        for (c = 1; c <= 5; c++) printf("%-" w[c] "s  ", h[c]); print ""
+        line = ""; for (i = 0; i < 78; i++) line = line "-"; print line
+        for (i = 1; i <= n; i++) { for (c = 1; c <= 5; c++) printf("%-" w[c] "s  ", r[i, c]); print "" }
+      }' "$list" ;;
+  create) sleep 1; add "$tags" "$comments"; echo "Snapshot saved successfully" ;;
+  delete) has "$snapshot"; sleep 1; grep -vF -- "$snapshot"$'\t' "$list" > "$list.new"; mv -f "$list.new" "$list" ;;
+  restore)
+    has "$snapshot"; sleep 1
+    add O "Before restoring '${snapshot%_*} $(tr - : <<< "${snapshot#*_}")'"
+    echo "Snapshot will become active after system is rebooted." ;;
+esac
+TIMESHIFT
+cat > "$d/bin/findmnt" <<'END'
+#!/bin/sh
+# (only "findmnt -no FSTYPE /": FOLDER/fs)
+exec cat "$(cd "${0%/*}/.." && pwd)/fs"
+END
+cat > "$d/bin/ufw" <<'END'
+#!/bin/bash
+# A stand-in for ufw: on and off, in FOLDER/etc/ufw/ufw.conf
+d=$(cd "${0%/*}/.." && pwd)
+[[ ! -e $d/fail ]] || { echo "ERROR: It didn't work."; exit 1; }
+case "$*" in disable) v=no ;; "--force enable") v=yes ;; *) exit 0 ;; esac
+sleep 1
+sed -i "s/^ENABLED=.*/ENABLED=$v/" "$d/etc/ufw/ufw.conf"
+END
+cat > "$d/bin/kirk-firewall-setup" <<'END'
+#!/bin/sh
+d=$(cd "${0%/*}/.." && pwd)
+sed -i 's/^ENABLED=.*/ENABLED=yes/' "$d/etc/ufw/ufw.conf" && touch "$d/var/lib/kirk-firewall-setup"
+END
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$d/bin/systemctl"
 chmod 755 "$d"/bin/*
 printf '%s\n' "KIRK_TEST_ROOT=$d" "KIRK_TEST_BIN=$d/bin" "KIRK_TEST_GITHUB=$d/github" "KIRK_TEST_ARCHNEWS=$d/news.xml" \
   "KIRK_TEST_PKEXEC=$d/bin/pkexec" > "$d/env"

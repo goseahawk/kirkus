@@ -339,6 +339,9 @@ place_kirkshell
 [[ $KIRK_BROADCOM_WL == yes ]] && copy_tree "$HW"/broadcom-wl
 [[ $KIRK_IS_MAC == yes ]] && copy_tree "$HW"/mac
 systemctl daemon-reload
+# kirkus's folders that the desktop watches (usr/lib/tmpfiles.d/kirkus.conf), there from now on and not only
+# after a restart: what appears in a folder that wasn't there as the desktop started goes unseen
+systemd-tmpfiles --create kirkus.conf >/dev/null 2>&1 || true
 
 # version and hardware, read by kirk-branding and kirk-update
 set_release_key VERSION "$VERSION"

@@ -278,6 +278,7 @@ SettingsPage {
             anchors.right: percent.left
             anchors.rightMargin: 10
             anchors.verticalCenter: muteButton.verticalCenter
+            wheelMoves: false
             value: row.volume
             muted: row.muted
             to: 1.0

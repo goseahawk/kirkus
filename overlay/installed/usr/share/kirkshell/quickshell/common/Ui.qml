@@ -37,7 +37,10 @@ Singleton {
     // Kirkshell Settings' pages, in the order and groups of its sidebar, each
     // with a line icon, and the words "Find a setting" (and the launcher's
     // search) look for
-    readonly property var settingsPages: [
+    // (kirkus: with its own, which kirkus/KirkusShell.qml hands over)
+    property var withKirkus: null
+    readonly property var settingsPages: withKirkus ? withKirkus.pages : kirkshellPages
+    readonly property var kirkshellPages: [
         { id: "displays", group: "devices", name: "Displays", icon: "monitor",
           words: "screens monitors resolution scale refresh rate arrange lid laptop screen turn off mirror rotate" },
         { id: "sound", group: "devices", name: "Sound", icon: "volume",
@@ -89,7 +92,8 @@ Singleton {
     }
 
     // Other names people use for the pages
-    readonly property var settingsPageNames: ({
+    readonly property var settingsPageNames: withKirkus ? withKirkus.names : kirkshellPageNames   // kirkus
+    readonly property var kirkshellPageNames: ({
         "display": "displays", "screen": "displays", "screens": "displays",
         "monitor": "displays", "monitors": "displays",
         "trackpad": "touchpad", "keyboards": "keyboard", "layout": "keyboard", "layouts": "keyboard",

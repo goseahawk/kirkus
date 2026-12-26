@@ -5,6 +5,8 @@ import Quickshell.Bluetooth
 import Quickshell.Networking
 import qs.common
 import qs.services
+// kirkus: its updates
+import qs.kirkus
 
 // Quick settings, from the status button on the panel: the battery,
 // buttons for Kirkshell Settings, locking and leaving, tiles to turn Wi-Fi,
@@ -270,6 +272,11 @@ PanelPopup {
             icon: "monitor"
             text: root.screensText
             onClicked: { Ui.close(); Ui.openSettings("displays"); }
+        }
+
+        // kirkus: its updates (kirkus/UpdateRow.qml)
+        UpdateRow {
+            Layout.fillWidth: true
         }
     }
 

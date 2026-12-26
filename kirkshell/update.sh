@@ -1,23 +1,22 @@
 #!/bin/bash
-# Brings Kirkshell, kirkus's desktop (github.com/goseahawk/Kirkshell), into kirkus: its newest version,
-# or REF (a branch, or a commit's full ID).
+# Puts kirkus's own Kirkshell (kirkshell/source: Kirkshell, github.com/goseahawk/Kirkshell, with kirkus's
+# changes) where every account finds it, in overlay/installed.
 #
-#     kirkshell/update.sh [REF]
-#     KIRKSHELL_REPO=~/Kirkshell kirkshell/update.sh      from a copy on this computer
+#     kirkshell/update.sh
 #
-# Kirkshell's own installer sets it up for one account, in the home folder. kirkus has it for every
-# account, so this puts the same files where all of them find it: Kirkshell itself in
-# /usr/share/kirkshell, and what the installer links into an account or adds to the system in the folders
-# below. Only the path in them is changed. It also notes which packages Kirkshell uses, for the installer
-# and the updates, and which version it is.
+# Run it after changing anything in kirkshell/source, and after kirkshell/merge.sh has taken in a new version of
+# Kirkshell. Kirkshell's own installer sets it up for one account, in the home folder. kirkus has it for every
+# account, so this puts the same files where all of them find it: Kirkshell itself in /usr/share/kirkshell, and
+# what the installer links into an account or adds to the system in the folders below. Only the path in them is
+# changed. It also notes which packages Kirkshell uses, for the installer and the updates, and which version it is.
 #
 # Look at the result (git status, git diff), then commit it. The Kirkshell workflow
-# (.github/workflows/kirkshell.yml) runs this, tries the result on Arch's packages and builds the parts
+# (.github/workflows/kirkshell.yml) runs this too, tries the result on Arch's packages and builds the parts
 # that are made for one Hyprland version. DEVELOPMENT.md, "Kirkshell".
 set -euo pipefail
-REPO=${KIRKSHELL_REPO:-https://github.com/goseahawk/Kirkshell}
-REF=${1:-HEAD}
 HERE=$(cd "$(dirname "$0")" && pwd)
+SRC=$HERE/source
+UPSTREAM=$HERE/upstream      # the version of Kirkshell it has merged in last (merge.sh writes it)
 TREE=$(cd "$HERE/../overlay/installed" && pwd)
 SHARE=$TREE/usr/share/kirkshell
 LOGIN=$TREE/usr/share/sddm/themes/kirkshell
@@ -44,16 +43,11 @@ titlebars tray"
 # /usr/share/fonts/kirkus.
 KNOWN_FONTS="DMSans[opsz,wght].ttf GoogleSans[GRAD,opsz,wght].ttf GoogleSans-Italic[GRAD,opsz,wght].ttf"
 
-# ------------------------------------------------------------------------------------- the download
-SRC=${KIRKSHELL_SOURCE:-}      # where to leave the download, for the workflow's tests
-if [[ -z $SRC ]]; then
-  SRC=$(mktemp -d)
-  trap 'rm -rf "$SRC"' EXIT
-fi
-git init -q "$SRC"
-git -C "$SRC" fetch -q --depth 1 "$REPO" "$REF" || fail "couldn't download $REF from $REPO"
-git -C "$SRC" checkout -q --detach FETCH_HEAD
-COMMIT=$(git -C "$SRC" rev-parse HEAD)
+(( $# == 0 )) || fail "this takes no arguments any more: kirkus has Kirkshell's source in kirkshell/source. To take in Kirkshell's newest version, run kirkshell/merge.sh first."
+upstream() { sed -n "s/^$1=//p" "$UPSTREAM"; }
+COMMIT=$(upstream commit)
+[[ $COMMIT =~ ^[0-9a-f]{40}$ && $(upstream date) =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && $(upstream time) =~ ^[0-9]+$ ]] \
+  || fail "$UPSTREAM doesn't say which version of Kirkshell kirkshell/source has merged in"
 
 # ----------------------------------------------------------------------------- is it as this expects?
 for f in bin/kirkshell bin/kirkshell-start bin/kirkshell-titlebars bin/kirkshell-xembed-tray hypr/hyprland.lua \
@@ -144,10 +138,13 @@ fi
 
 echo "$packages" > "$SHARE/packages"         # needed: installed if they're missing
 echo "$keep" > "$SHARE/packages-kept"        # used if they're there: never removed along with others
+# What kirk-session-theme and check.sh tell kirkus's Kirkshell by: it changes whenever anything in it does
+kirkus=$(cd "$SHARE" && find . -type f ! -path ./version -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12)
 {
-  echo "commit=$COMMIT"
-  echo "date=$(git -C "$SRC" log -1 --format=%cs)"
-  echo "time=$(git -C "$SRC" log -1 --format=%ct)"
+  echo "commit=$COMMIT"                       # Kirkshell's own version that it has every change of
+  echo "date=$(upstream date)"                # (and that one's day and time)
+  echo "time=$(upstream time)"
   echo "accent=$accent"
+  echo "kirkus=$kirkus"                       # kirkus's version of it
 } > "$SHARE/version"
-echo "Kirkshell ${COMMIT:0:7} ($(sed -n 's/^date=//p' "$SHARE/version")) is in kirkus now."
+echo "kirkus's Kirkshell ($kirkus, with Kirkshell's changes up to ${COMMIT:0:7} of $(upstream date)) is in overlay/installed now."

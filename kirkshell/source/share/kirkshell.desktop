@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Kirkshell
+Comment=Hyprland with a Plasma-like desktop, in the Kirkus style
+Exec=/usr/local/bin/kirkshell-session
+Type=Application
+DesktopNames=Hyprland
+Keywords=tiling;wayland;compositor;
