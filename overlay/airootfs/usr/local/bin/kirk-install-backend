@@ -29,7 +29,10 @@ OVERLAY=/root/kirk-overlay                                    # what every kirku
 MIRRORLIST=$OVERLAY/usr/local/bin/kirk-mirrorlist
 TOTAL=7
 ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
-MIN_FREE_MIB=15360   # 15 GiB
+# 15 GB, as macOS counts them (15 x 1000^3 bytes, 14305 MiB), less a little that partitioning tools leave between
+# partitions. Windows, and this installer's lists, count more to a GB. So what someone made free as "15 GB" is enough
+# wherever they did it.
+MIN_FREE_MIB=14000
 
 step() { echo "##STEP $1/$TOTAL $2"; }
 die()  { echo "ERROR: $*"; exit 2; }
@@ -115,9 +118,8 @@ case $KIRK_MODE in
   freespace)
     DISK=${KIRK_DISK-}; [[ -b $DISK ]] || die "Bad disk '$DISK'"
     ESP=$(find_esp "$DISK" || true)
-    NEED=$MIN_FREE_MIB; [[ -n $ESP ]] || NEED=$((NEED + 512))
     FREE=$(largest_free_mib "$DISK")
-    (( FREE >= NEED )) || die "Only ${FREE} MiB free on $DISK; need at least ${NEED} MiB. Shrink the other system first."
+    (( FREE >= MIN_FREE_MIB )) || die "Only ${FREE} MiB free on $DISK; need at least ${MIN_FREE_MIB} MiB. Shrink the other system first."
     NUM=$(next_partnum "$DISK")
     if [[ -z $ESP ]]; then
       sgdisk -n "$NUM:0:+512M" -t "$NUM:ef00" -c "$NUM:EFI" "$DISK"
@@ -414,8 +416,8 @@ sleep 1
 umount -R /mnt || umount -Rl /mnt
 echo "Installation complete."
 if [[ $KIRK_IS_MAC == yes ]]; then
-  echo "To start it: hold Option at the startup chime and pick \"EFI Boot\"."
+  echo "Restart, and take the USB stick out. Hold Option at the startup chime and pick \"EFI Boot\"."
 else
-  echo "Remove the USB and restart. If another system starts instead, pick kirkus"
+  echo "Restart, and take the USB stick out. If another system starts instead, pick kirkus"
   echo "in your computer's boot menu (often F12, F11 or Esc at power-on)."
 fi

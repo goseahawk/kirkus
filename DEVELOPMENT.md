@@ -297,18 +297,21 @@ On the live USB, logging in on the first console starts X with `kirk-live-gui`: 
 kirkus theme (title bars like KDE's Breeze, `usr/share/themes/kirkus`), and the start screen,
 `/usr/share/kirkus/live/launcher.py`. It's a PyQt6 app in KDE's style: two Breeze
 buttons (Connect to Wi-Fi, Install kirkus), each opening an xterm, the network status from `nmcli`,
-and Restart / Shut Down / Text Console. While the installer's window is open, those three ask first.
+and Restart / Shut Down / Text Console. While the installer is running, those three ask first, and so do
+the close button and Alt+F4 on its window: Openbox (`openbox.xml`) sends the start screen a signal instead of
+closing it.
 "Text Console" ends the X session and shows the text instructions (`welcome`; `gui` restarts it). Everything
 works from the keyboard too (Tab and Enter), for computers whose touchpad doesn't work yet.
 
 `kirk-live-gui` starts the start screen when Openbox says it's ready. A window that opens while Openbox is still
 starting can stay hidden, behind a black screen, until a key is pressed. The screen stays on
 (`xorg.conf.d/10-kirkus-stay-on.conf`): by itself, X turns it off after ten minutes, in the middle of an
-install.
+install. With more than one monitor, everything is on the main one, which `kirk-live-gui` picks if X hasn't: the
+first, but not a laptop's own with its lid closed.
 
 The live USB has no desktop, so the start screen sets what KDE's platform theme would: the Breeze
 style, the palette from `/etc/xdg/kdeglobals` (`build.sh` copies the installed system's), Breeze Dark
-icons recoloured to the scheme as KDE does, Noto Sans, and a display scale from the screen height
+icons recoloured to the scheme as KDE does, Noto Sans, and a display scale from the main monitor's height
 (100% at 900 pixels, up to 200%). In a test beside Plasma 6 it rendered pixel-identical to KDE's own
 theming. Its window is an X "desktop" window, so Openbox keeps it under the terminal windows. It needs
 `python-pyqt6`, `qt6-svg`, `breeze` and `breeze-icons` (about 85 MiB of ISO); `build.sh` leaves out

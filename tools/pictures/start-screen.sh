@@ -18,7 +18,10 @@ printf '#!/bin/sh\necho wifi:connected:Nest\n' > "$t/bin/nmcli"
 chmod 755 "$t/bin/nmcli"
 
 export DISPLAY=:97 PATH="$t/bin:$PATH" XDG_RUNTIME_DIR="$t" LANG=C.UTF-8
-Xvfb "$DISPLAY" -screen 0 2880x1800x24 -nolisten tcp > "$t/x.log" 2>&1 & jobs+=($!)
+# (Xvfb 26.1 has a monitor of 1280x1024 pixels on any screen, unless told; earlier ones can't be told)
+screen=(-screen 0 2880x1800x24)
+if Xvfb -help 2>&1 | grep -q -- ^-crtcs; then screen+=(-crtcs 1@2880x1800); fi
+Xvfb "$DISPLAY" "${screen[@]}" -nolisten tcp > "$t/x.log" 2>&1 & jobs+=($!)
 for _ in $(seq 50); do if [[ -S /tmp/.X11-unix/X97 ]]; then break; fi; sleep 0.1; done
 sh "$project/overlay/airootfs/usr/local/bin/kirk-live-gui" > "$t/start.log" 2>&1 & jobs+=($!)
 sleep 8

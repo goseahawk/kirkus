@@ -201,5 +201,6 @@ Not yet confirmed on real hardware: Kirkshell as kirkus ships it (`kirk-session`
 ready-made parts, its login screen, moving over from Plasma), kirkus's pages in its settings (with Timeshift,
 ufw and polkit as they really are), tap to click and the first-login touchpad question, "Physical clicks:
 Ignore", `kirk-wifi-band` and its switch in Network (with the Mac's `wl` above all), the update system (the
-Arch date, `kirk-update`, System Update, going back, catching up in steps), and the self-contained GRUB from
-`kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).
+Arch date, `kirk-update`, System Update, going back, catching up in steps), the self-contained GRUB from
+`kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac), and the live USB's start screen on more than one
+monitor.

@@ -4,7 +4,7 @@
 version=$(cat /etc/kirk-version 2>/dev/null || true)
 b=$'\e[1m'; dim=$'\e[2m'; grn=$'\e[32m'; yel=$'\e[33m'; off=$'\e[0m'
 
-net=$(nmcli -t -f TYPE,STATE,CONNECTION device 2>/dev/null | awk -F: '$2=="connected" && ($1=="wifi" || $1=="ethernet") {print $1 ":" $3; exit}')
+net=$(nmcli -t -e no -f TYPE,STATE,CONNECTION device 2>/dev/null | sed -nE 's/^(wifi|ethernet):connected:/\1:/p' | head -n 1)
 if [[ -n $net ]]; then
   case ${net%%:*} in
     wifi) status="${grn}Connected to Wi-Fi \"${net#*:}\"${off}" ;;

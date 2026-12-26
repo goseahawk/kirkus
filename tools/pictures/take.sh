@@ -22,7 +22,7 @@ home=$(getent passwd "$account" | cut -d: -f6)
 pacman -S --needed --noconfirm --noprogressbar gcc pkgconf python-dbusmock imagemagick libwebp cliphist \
   pipewire-pulse wireplumber \
   firefox konsole dolphin kdegraphics-thumbnailers kate gwenview okular discover fastfetch kdialog timeshift \
-  openbox xorg-server-xvfb xorg-xsetroot python-pyqt6 breeze breeze-icons noto-fonts \
+  openbox xorg-server-xvfb xorg-xrandr xorg-xsetroot python-pyqt6 breeze breeze-icons noto-fonts \
   grub mtools dosfstools qemu-system-x86 edk2-ovmf > /tmp/pictures-packages.log 2>&1 \
   || { cat /tmp/pictures-packages.log; exit 1; }
 # (dates the American way, as most people's first look at kirkus will have them)
