@@ -71,7 +71,7 @@ from the same day, so it can't cause a partial upgrade.
   when going back); `--main` installs the main branch; `--check`, `--newest` and `--status` only
   report. It takes a Timeshift snapshot first on Btrfs, blocks shutdown and sleep while pacman runs
   (`systemd-inhibit`), and runs one at a time (a lock in `/run/kirkus`). It writes:
-  - `/run/kirkus/status`: progress as KEY=value lines, which System Update shows
+  - `/run/kirkus/status`: progress as KEY=value lines, which Updates and the panel show
   - `/run/kirkus/update.log`: the output (also in the journal)
   - `/run/kirkus/restart-needed`, gone at the next start
   - `/var/log/kirkus/history`: a line per update (format in `kirk-update`). It's in `/var/log` so
@@ -108,8 +108,8 @@ from the same day, so it can't cause a partial upgrade.
   points pacman back at the current version's day and keeps the newer packages until a kirkus
   version passes them; `kirk-update --goto <that version>` matches its packages exactly. History
   lines in Arch mode have `arch` as their day.
-- **System Update** is the window for all of it (see below). Notifications come from `kirk-notify`,
-  which sends to everyone who is logged in.
+- **Updates**, in Kirkshell Settings, is where all of it is (see "kirkus in Kirkshell Settings"). Notifications
+  come from `kirk-notify`, which sends to everyone who is logged in.
 - Going back can bring an earlier Firefox, which would then refuse the profile ("You've launched an
   older version of Firefox"). `/etc/xdg/plasma-workspace/env/kirkus-firefox.sh` sets
   `MOZ_ALLOW_DOWNGRADE=1` at login, as Fedora does for its rollbacks. (That folder is Plasma's, but
@@ -127,7 +127,7 @@ computers to it.
 The **Weekly release** workflow moves the date by itself. Every Thursday it sets `arch-date` to a week
 ago, takes Kirkshell's newest version, commits both to main, builds the ISO and publishes a release
 (through Build ISO), so kirkus computers stay a week or two behind Arch: Arch's own users find a bad
-update first. The release notes (What's New in System Update) list the notable version changes: Linux,
+update first. The release notes (What's New on Updates) list the notable version changes: Linux,
 Hyprland, Firefox and so on.
 
 - It never moves the date backwards, so a week after a manual release with a newer date, it skips.
@@ -457,7 +457,7 @@ welcome message, Kirkshell Settings → About, fastfetch, the login banner and t
   in front), and publish it on GitHub (the Build ISO workflow does both). Installed systems with
   automatic updates install the newest published release within a few hours, Arch date included.
   Drafts and pre-releases aren't picked up, so you can test one first.
-- **Release notes** are what people see under What's New in System Update, so write them for users.
+- **Release notes** are what people see under What's New on Updates, so write them for users.
   The workflow adds the Arch date and the install instructions below them.
 - os-release gets `NAME="kirkus"`, `PRETTY_NAME="kirkus 26.11.18"`, `VERSION` and
   `VERSION_ID`. pacman resets os-release whenever the `filesystem` package updates, so a hook
