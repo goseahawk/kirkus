@@ -2,7 +2,8 @@
 """Helpers for the Weekly release workflow (.github/workflows/weekly-release.yml).
 
     weekly-release.py news OLD NEW    Arch news posted after OLD and up to NEW that may need a manual
-                                       step: printed as a Markdown list, exit 3. Exit 0 if there's none.
+                                       step, or about packages Arch replaces or removes: printed as a
+                                       Markdown list, exit 3. Exit 0 if there's none.
     weekly-release.py notes OLD NEW   release notes for moving from Arch on OLD to Arch on NEW: the
                                        notable version changes (Linux, Hyprland, Firefox...)
 
@@ -21,8 +22,12 @@ import xml.etree.ElementTree as ET
 
 FEED = os.environ.get("KIRK_TEST_FEED", "https://archlinux.org/feeds/news/")
 ARCHIVE = os.environ.get("KIRK_TEST_ARCHIVE", "https://archive.archlinux.org/repos")
-# News that may need someone to act: Arch's "manual intervention" posts, and security emergencies.
-ATTENTION = re.compile(r"intervention|manual|backdoor|compromise|vulnerab|security|action required", re.I)
+# News that may need someone to act: Arch's "manual intervention" posts, security emergencies, and packages
+# that are replaced, removed, renamed or split. (Tried on Arch's news since 2019: about 8 posts a year match.
+# Every one holds the release until someone has read it, so words like "moved" or "migration", which are mostly
+# about mailing lists and servers, aren't here.)
+ATTENTION = re.compile(r"intervention|manual|backdoor|compromise|vulnerab|security|action required"
+                       r"|replac|remov|renam|\bsplit|\bdrop|deprecat|reorgani[sz]", re.I)
 # What's worth naming in the notes, in this order
 HIGHLIGHTS = [("linux", "Linux"), ("hyprland", "Hyprland"), ("quickshell", "Quickshell"),
               ("kcoreaddons", "KDE Frameworks"), ("qt6-base", "Qt"), ("firefox", "Firefox"), ("mesa", "Mesa"),

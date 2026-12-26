@@ -6,9 +6,10 @@
 #
 # It moves on by itself unless:
 #   - arch-date is already that recent (it never moves backwards), or
-#   - Arch has posted news since the last date that may need a manual step, or about security. Then it
-#     opens an issue and waits: read the news, make any change kirkus needs, then run this workflow by
-#     hand (Actions > Weekly release > Run workflow) with "Release despite Arch news" ticked.
+#   - Arch has posted news since the last date that may need a manual step, or is about security or about
+#     packages it replaces or removes. Then it opens an issue and waits: read the news, make any change
+#     kirkus needs, then run this workflow by hand (Actions > Weekly release > Run workflow) with "Release
+#     despite Arch news" ticked.
 #   - the long jump test fails. Then it opens an issue and waits: fix what broke (apply-to-installed.sh),
 #     then run this workflow by hand again.
 #   - Kirkshell doesn't work on the new day's packages (a new Hyprland, say). Then too: fix it in
@@ -95,7 +96,7 @@ jobs:
             echo "Releasing despite that news, as asked."; echo "go=yes" >> "$GITHUB_OUTPUT"; exit 0
           fi
           title="Weekly release waiting: Arch news since $OLD"
-          body="The weekly release (Arch packages from $NEW) is waiting, because Arch posted news that may need a manual step:
+          body="The weekly release (Arch packages from $NEW) is waiting, because Arch posted news that may need a manual step, or is about security or packages it replaces or removes:
 
           $found
 
@@ -105,7 +106,7 @@ jobs:
           if [[ -z $(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number') ]]; then
             gh issue create --title "$title" --body "$body"
           fi
-          echo "::warning::Waiting: Arch posted news that may need a manual step (see the issue)."
+          echo "::warning::Waiting: Arch posted news to read first (see the issue)."
           echo "go=no" >> "$GITHUB_OUTPUT"
 
       - name: Write the release notes

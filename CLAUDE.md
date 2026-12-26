@@ -42,11 +42,11 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
 - **The Arch date** (`arch-date`) is the day of Arch packages a kirkus version uses; the ISO, the
   installer and every update follow it, and pacman on installed systems only sees that day. The
   **Weekly release** workflow moves it to a week ago every Thursday and publishes a release, unless
-  Arch's news since the last date mentions a manual step or security, or the long jump test fails
-  (then it opens an issue and waits). Moving it by hand: read Arch's news first (kirkus computers no
-  longer see it; manual steps go in `apply-to-installed.sh`), use yesterday or earlier, keep it within
-  a week or two of Arch, and add it to `arch-date-history`. A bad date is taken back by publishing a
-  newer version with an earlier date, with the weekly workflow disabled meanwhile, and deleted from
+  Arch's news since the last date mentions a manual step, security, or packages being replaced or
+  removed, or the long jump test fails (then it opens an issue and waits). Moving it by hand: read
+  Arch's news first (kirkus computers no longer see it; manual steps go in `apply-to-installed.sh`), use
+  yesterday or earlier, keep it within a week or two of Arch, and add it to `arch-date-history`.
+  A bad date is taken back by publishing a newer version with an earlier date, with the weekly workflow disabled meanwhile, and deleted from
   `arch-date-history`. Package lists come only from the archive's copy of the day; packages come from
   Arch's mirrors first (a pacman `CacheServer`). Both addresses are only in `kirk-mirrorlist`.
 - **Computers that haven't updated for months** must still update cleanly. `apply-to-installed.sh`

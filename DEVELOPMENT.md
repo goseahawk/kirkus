@@ -140,9 +140,9 @@ Hyprland, Firefox and so on.
   release waits. Fix it in Kirkshell, then run the workflow by hand.
 - Each date it releases is added to `arch-date-history`.
 - It waits, and opens an issue, when Arch has posted news since the last date that mentions a manual
-  step or security. Read the news, make any change kirkus computers need in `apply-to-installed.sh`,
-  then run the workflow by hand (Actions → Weekly release → Run workflow) with **Release despite Arch
-  news** ticked.
+  step, security, or packages being replaced, removed, renamed or split (`ATTENTION` in the helper). Read
+  the news, make any change kirkus computers need in `apply-to-installed.sh`, then run the workflow by hand
+  (Actions → Weekly release → Run workflow) with **Release despite Arch news** ticked.
 - To hold back a bad week, disable it: Actions → Weekly release → ⋯ → Disable workflow. Enable it again
   later. The helper (`.github/scripts/weekly-release.py`) reads Arch's news feed and the archive's
   package lists.
