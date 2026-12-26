@@ -1,5 +1,5 @@
 # The version of Kirkshell (github.com/goseahawk/Kirkshell) that kirkus's own, in source/, has merged in last.
 # kirkshell/merge.sh writes this.
-commit=419219089e357a754b0f3ada76e0fcee976517c2
-date=2026-12-25
-time=1798249812
+commit=75004287efd79acf5d0f5a622c9bac1585aa5a9b
+date=2026-12-26
+time=1798313902
