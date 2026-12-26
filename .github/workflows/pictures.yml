@@ -29,7 +29,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           docker run --rm --shm-size=1g -v "$PWD:/src" -v "$RUNNER_TEMP/pictures:/out" docker.io/library/archlinux:latest \
-            bash -c 'cd /src && kirkshell/ci.sh newest /tmp/check && tools/pictures/take.sh check /home/check/kirkshell /out'
+            bash -c 'cd /src && kirkshell/ci.sh /tmp/check && tools/pictures/take.sh check /home/check/kirkshell /out'
 
       - name: Keep them with this run
         if: always()

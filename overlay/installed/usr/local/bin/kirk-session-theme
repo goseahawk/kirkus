@@ -2,13 +2,14 @@
 # The rest of what Kirkshell's installer does for an account: the parts of its look that need the internet
 # or a while. For now those are its icons, Conflux, from their author's page on GitHub.
 #
-# This runs the installer's own steps, once for each version of Kirkshell that comes with kirkus. So what
+# This runs the installer's own steps, once for each version of kirkus's Kirkshell. So what
 # "kirkshell update" changes elsewhere, an update of kirkus changes here, and that goes for steps Kirkshell
 # adds later too. What you picked yourself stays as it is. It starts with the desktop
 # (/etc/xdg/autostart); what doesn't work, offline say, is tried again at the next login.
 OURS=${KIRK_TEST_KIRKSHELL:-/usr/share/kirkshell}
 [[ ${KIRKSHELL_DIR:-$OURS} == "$OURS" ]] || exit 0        # a copy of your own: its installer sees to it
-version=$(sed -n 's/^commit=//p' "$OURS/version")
+version=$(sed -n 's/^kirkus=//p' "$OURS/version")       # (kirkshell/update.sh in the project writes it)
+[[ -n $version ]] || version=$(sed -n 's/^commit=//p' "$OURS/version")
 mark=${XDG_STATE_HOME:-$HOME/.local/state}/kirkshell/kirkus-theme
 [[ $(cat "$mark" 2>/dev/null) != "$version" ]] || exit 0
 steps=$OURS/installer-steps.sh    # (kirkshell/update.sh in the project makes it)

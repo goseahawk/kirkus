@@ -2,19 +2,18 @@
 # The Kirkshell workflow (.github/workflows/kirkshell.yml) runs this as root in a fresh Arch Linux
 # container, from the project folder. It
 #   1. brings the container to Arch as it was on the day arch-date names;
-#   2. brings Kirkshell into kirkus (update.sh): its newest version, or with "keep" the one kirkus has,
-#      once more;
+#   2. puts kirkus's Kirkshell (kirkshell/source) in overlay/installed (update.sh);
 #   3. runs Kirkshell's own tests, then opens the desktop as kirkus sets it up (check.sh);
 #   4. makes the parts that fit one version of Hyprland only, window title bars and older apps' tray icons,
 #      so that people's computers don't have to: overlay/installed/usr/lib/kirkus/kirkshell.
 #
-#     kirkshell/ci.sh newest|keep OUT
+#     kirkshell/ci.sh OUT
 #
-# OUT is a folder for pictures of the desktop. If this fails, that version of Kirkshell doesn't work on that
-# day's packages. DEVELOPMENT.md, "Kirkshell".
+# OUT is a folder for pictures of the desktop. If this fails, kirkus's Kirkshell doesn't work on that day's
+# packages. To try it with Kirkshell's newest changes, run kirkshell/merge.sh first. DEVELOPMENT.md, "Kirkshell".
 set -euo pipefail
 cd "$(dirname "$0")/.."
-which=${1:?newest or keep} out=${2:?a folder}
+out=${1:?a folder for the pictures}
 [[ -e /.dockerenv || ${KIRK_TEST_CONTAINER:-} == yes ]] \
   || { echo "This changes the whole system it runs on: run it in a container." >&2; exit 1; }
 share=overlay/installed/usr/share/kirkshell
@@ -30,12 +29,13 @@ sh "$mirrorlist" "$day" > /etc/pacman.d/mirrorlist
 pacman -Syuu --noconfirm --noprogressbar
 pacman -S --needed --noconfirm --noprogressbar git
 
-echo "== Kirkshell: $which"
+echo "== kirkus's Kirkshell"
 useradd -m check
 home=/home/check
 check() { runuser -u check -- env -C "$home" HOME="$home" LANG=C.UTF-8 "$@"; }
-if [[ $which == newest ]]; then ref=HEAD; else ref=$(sed -n 's/^commit=//p' "$share/version"); fi
-KIRKSHELL_SOURCE=$home/kirkshell kirkshell/update.sh "$ref"
+kirkshell/update.sh
+# (a copy of its project for the account that tries it: its tests, and tools/pictures' test session)
+cp -r kirkshell/source "$home/kirkshell"
 chown -R check: "$home/kirkshell"
 mapfile -t packages < <(sed 's/[<>=].*//' "$share/packages")
 # (lua, qt6-declarative: for its tests; sway, xorg-xwayland, python, sddm: for check.sh)
@@ -83,4 +83,4 @@ install -m755 "$state/xembed-tray/kirkshell-xembed-tray" "$built/xembed-tray/"
 license=$home/.cache/kirkshell/hyprland-plugins/LICENSE
 if [[ -f $license ]]; then install -Dm644 "$license" overlay/installed/usr/share/licenses/hyprland-plugins/LICENSE; fi
 
-echo "== Kirkshell $(sed -n 's/^commit=\(.......\).*/\1/p' "$share/version") works with Arch's packages from $day (Hyprland $(head -1 "$built/plugins/hyprbars.version"))"
+echo "== kirkus's Kirkshell $(sed -n 's/^kirkus=//p' "$share/version") (Kirkshell's changes up to $(sed -n 's/^commit=\(.......\).*/\1/p' "$share/version")) works with Arch's packages from $day (Hyprland $(head -1 "$built/plugins/hyprbars.version"))"

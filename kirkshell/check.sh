@@ -124,7 +124,8 @@ picture() {
 }
 
 # What starts with the desktop (/etc/xdg/autostart): the rest of what Kirkshell's installer does for an account
-version=$(sed -n 's/^commit=//p' "$kirkshell/version")
+version=$(sed -n 's/^kirkus=//p' "$kirkshell/version")
+[[ -n $version ]] || version=$(sed -n 's/^commit=//p' "$kirkshell/version")
 for _ in 1 2; do
   in_session /usr/local/bin/kirk-session-theme > "$t/theme.log" 2>&1 || true
   has=$(in_session cat .local/state/kirkshell/kirkus-theme 2>/dev/null || true)
