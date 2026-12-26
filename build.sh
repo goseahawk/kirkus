@@ -42,7 +42,7 @@ sed -i -E '/^(broadcom-wl|archinstall)$/d' "$P/packages.x86_64"
 # linux-headers + dkms are needed so broadcom-wl-dkms can build the 'wl' module into the ISO.
 for pkg in networkmanager wpa_supplicant broadcom-wl-dkms dkms linux-headers gptfdisk dosfstools \
            e2fsprogs btrfs-progs arch-install-scripts parted \
-           xorg-server xorg-xinit xorg-xsetroot xorg-setxkbmap xf86-input-libinput mesa openbox xterm noto-fonts \
+           xorg-server xorg-xinit xorg-xsetroot xorg-setxkbmap xorg-xrandr xf86-input-libinput mesa openbox xterm noto-fonts \
            python-pyqt6 qt6-svg breeze breeze-icons; do
   # the last two lines are the graphical start screen (kirk-live-gui): Openbox, and a Qt app in KDE's
   # Breeze style and icons

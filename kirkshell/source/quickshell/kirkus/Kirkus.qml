@@ -51,6 +51,10 @@ Singleton {
 
     // A snapshot restored, by its name ("2026-12-24_05-38-01"), until the restart that brings it back
     property string restored: ""
+    // Whether it was started from a snapshot in the boot menu: a restart brings the usual system back
+    property bool booted: false
+    // Nothing can be updated then: it would be lost (kirk-update says no too)
+    readonly property bool fleeting: restored !== "" || booted
 
     // The Updates pages' backend.py: it runs while one of them is in use
     readonly property Computer computer: Computer {}
@@ -163,6 +167,14 @@ Singleton {
             root.restored = /^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(name) ? name : "";
         }
         onLoadFailed: root.restored = ""
+    }
+
+    FileView {
+        path: root.top + "/proc/cmdline"
+        watchChanges: true      // (only a pretend computer's changes: tools/pretend-updates.sh)
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.booted = text().includes("timeshift-btrfs/snapshots/")
     }
 
     FileView {

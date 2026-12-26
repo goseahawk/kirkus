@@ -9,6 +9,9 @@ import configparser
 import ctypes
 import os
 import re
+import signal
+import socket
+import subprocess
 import sys
 import tempfile
 
@@ -16,9 +19,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KDEGLOBALS = "/etc/xdg/kdeglobals"      # the kirkus colours, the same file the installed system has
 
 
-def screen_scale():
-    """A display scale: 100% on a screen 900 pixels high, up to 200% on big ones, in steps of 25%.
-    Qt needs it before it starts, so this asks the X server directly."""
+def screen_height():
+    """How high the screen is in pixels: the primary monitor (kirk-live-gui chose it), if there are more.
+    Qt isn't running yet, so this asks xrandr, or else the X server itself (0 if neither says)."""
+    try:
+        said = subprocess.run(["xrandr", "--listactivemonitors"], capture_output=True, text=True, timeout=5).stdout
+        monitors = re.findall(r"^ *\d+: \+?(\*?)\S+ \d+/\d+x(\d+)/", said, flags=re.M)   # "0: +*eDP-1 1440/286x900/179+0+0"
+        if monitors:
+            return int(next((height for primary, height in monitors if primary), monitors[0][1]))
+    except (OSError, subprocess.SubprocessError):
+        pass
     try:
         x11 = ctypes.CDLL("libX11.so.6")
         x11.XOpenDisplay.restype = ctypes.c_void_p
@@ -27,17 +37,19 @@ def screen_scale():
         x11.XCloseDisplay.argtypes = (ctypes.c_void_p,)
         display = x11.XOpenDisplay(None)
         if not display:
-            return 1
+            return 0
         height = x11.XDisplayHeight(display, 0)
         x11.XCloseDisplay(display)
+        return height
     except (OSError, AttributeError):
-        return 1
-    return round(max(1, min(height / 900, 2)) * 4) / 4
+        return 0
 
 
-os.environ.setdefault("QT_SCALE_FACTOR", f"{screen_scale():g}")
+# A display scale: 100% on a screen 900 pixels high, up to 200% on big ones, in steps of 25%. Qt needs it
+# before it starts.
+os.environ.setdefault("QT_SCALE_FACTOR", f"{round(max(1, min(screen_height() / 900, 2)) * 4) / 4:g}")
 
-from PyQt6.QtCore import QProcess, QSize, Qt, QTimer                                # noqa: E402
+from PyQt6.QtCore import QProcess, QSize, QSocketNotifier, Qt, QTimer               # noqa: E402
 from PyQt6.QtGui import QColor, QFont, QIcon, QPalette                              # noqa: E402
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QHBoxLayout, QLabel,    # noqa: E402
                              QMessageBox, QPushButton, QStyleFactory, QToolButton, QVBoxLayout, QWidget)
@@ -213,6 +225,7 @@ class StatusLine(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         self.icon, self.text = QLabel(), QLabel()
+        self.room = 0           # how wide it can be: longer text ends in "…" (0: any width)
         row.addWidget(self.icon)
         row.addWidget(self.text)
         for w in (self, self.icon, self.text):
@@ -220,6 +233,9 @@ class StatusLine(QWidget):
 
     def set(self, text, icon=None, colour_key="ForegroundInactive"):
         """colour_key: ForegroundInactive (dim), ForegroundPositive, ForegroundNeutral, ..."""
+        if self.room:
+            text = self.text.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight,
+                                                      self.room - (16 + self.layout().spacing() if icon else 0))
         self.text.setText(text)
         self.icon.setVisible(icon is not None)
         if icon:
@@ -235,6 +251,7 @@ class StatusLine(QWidget):
 
 class ActionButton(QPushButton):
     """A big Breeze button with an icon, a title and a status line. Its labels let clicks through."""
+    WIDTH, MARGIN = 272, 24
 
     def __init__(self, icons, scheme, icon, title):
         super().__init__()
@@ -245,12 +262,14 @@ class ActionButton(QPushButton):
         for w in (self.icon_label, self.title):
             w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(24, 24, 24, 20)
+        lay.setContentsMargins(self.MARGIN, 24, self.MARGIN, 20)
         lay.setSpacing(6)
         for w in (self.icon_label, self.title):
             lay.addWidget(w, alignment=Qt.AlignmentFlag.AlignHCenter)
         lay.addSpacing(2)
         lay.addWidget(self.status, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.setFixedWidth(self.WIDTH)
+        self.status.room = self.WIDTH - 2 * self.MARGIN      # (a network's name can be long)
 
     def sizeHint(self):                 # room for its labels (QPushButton only counts its own text)
         return self.layout().sizeHint()
@@ -269,6 +288,8 @@ class StartScreen(QWidget):
         self.setWindowTitle("kirkus")
         self.setBackgroundRole(Role.Base)           # Ink, like every kirkus screen
         self.setAutoFillBackground(True)
+        # there once the installer has ended, while its window is still open to read what it said
+        self.installer_ended = os.path.join(icons.dir.name, "installer-ended")
 
         page = QVBoxLayout(self)
         page.setContentsMargins(0, 0, 0, 0)
@@ -293,9 +314,9 @@ class StartScreen(QWidget):
         for key, icon, title, command in (
                 ("wifi", "network-wireless", "Connect to Wi-Fi", "/usr/bin/nmtui"),
                 ("install", "install", "Install kirkus",
-                 "/root/install.sh; echo; read -rp 'Press Enter to close this window. '")):
+                 f"/root/install.sh; : > '{self.installer_ended}'; echo; "
+                 "read -rp 'Press Enter to close this window. '")):
             card = ActionButton(icons, scheme, icon, title)
-            card.setFixedWidth(272)
             card.clicked.connect(lambda _=False, k=key, t=title, c=command: self.open(k, t, c))
             cards.addWidget(card)
             self.actions[key] = card
@@ -339,7 +360,7 @@ class StartScreen(QWidget):
         p = QProcess(self)
         p.finished.connect(lambda *_: self.network_checked(p))
         p.errorOccurred.connect(lambda *_: self.network_checked(p))
-        p.start("nmcli", ["-t", "-f", "TYPE,STATE,CONNECTION", "device"])
+        p.start("nmcli", ["-t", "-e", "no", "-f", "TYPE,STATE,CONNECTION", "device"])
 
     def network_checked(self, p):
         if p.property("done"):
@@ -351,7 +372,7 @@ class StartScreen(QWidget):
         for line in out.splitlines():
             parts = line.split(":", 2)
             if len(parts) == 3 and parts[1] == "connected" and parts[0] in ("wifi", "ethernet"):
-                self.net = (parts[0], parts[2].replace("\\:", ":"))
+                self.net = (parts[0], parts[2])
                 break
         self.update_actions()
 
@@ -382,6 +403,8 @@ class StartScreen(QWidget):
     def open(self, key, title, command):
         if self.running(key):
             return
+        if key == "install" and os.path.exists(self.installer_ended):
+            os.remove(self.installer_ended)
         p = QProcess(self)
         p.finished.connect(self.update_actions)
         p.start("xterm", ["-title", title, "-geometry", "100x32", "-fa", "Noto Sans Mono", "-fs", "12",
@@ -393,16 +416,22 @@ class StartScreen(QWidget):
         self.update_actions()
 
     def installer_ok_to_stop(self, title, button, consequence):
-        """If the installer's window is open, asks first: this would stop it halfway."""
-        if not self.running("install"):
+        """If the installer is running, asks first: this would stop it halfway."""
+        if not self.running("install") or os.path.exists(self.installer_ended):
             return True
-        box = QMessageBox(QMessageBox.Icon.Warning, title, "The installer is still open.",
+        box = QMessageBox(QMessageBox.Icon.Warning, title, "The installer is still running.",
                           QMessageBox.StandardButton.Cancel, self)
         box.setInformativeText(consequence)
         go = box.addButton(button, QMessageBox.ButtonRole.DestructiveRole)
         box.setDefaultButton(QMessageBox.StandardButton.Cancel)
         box.exec()
         return box.clickedButton() is go
+
+    def close_installer(self):
+        """The installer's window is being closed (openbox.xml)"""
+        if self.running("install") and self.installer_ok_to_stop(
+                "Close", "Close", "Closing its window now would stop an installation halfway."):
+            self.procs["install"].terminate()
 
     def restart(self):
         if self.installer_ok_to_stop("Restart", "Restart",
@@ -413,6 +442,11 @@ class StartScreen(QWidget):
         if self.installer_ok_to_stop("Shut Down", "Shut Down",
                                      "Shutting down now would stop an installation halfway."):
             QProcess.startDetached("systemctl", ["poweroff"])
+
+    def closeEvent(self, event):
+        """Closing the start screen (Alt+F4) ends the graphical session, the installer's window with it."""
+        event.ignore()
+        self.text_console()
 
     def text_console(self):
         if self.installer_ok_to_stop("Text Console", "Go to Text Console",
@@ -436,8 +470,21 @@ def main():
     icons = Icons(scheme, app.palette())
 
     w = StartScreen(scheme, icons)
+    # Openbox says with a signal that the installer's window is being closed. (Python only acts on one once it
+    # runs again: the socket has Qt see to that.)
+    signals = socket.socketpair()
+    for s in signals:
+        s.setblocking(False)
+    signal.set_wakeup_fd(signals[1].fileno())
+    signal.signal(signal.SIGUSR1, lambda *_: None)
+    notifier = QSocketNotifier(signals[0].fileno(), QSocketNotifier.Type.Read)
+    notifier.activated.connect(lambda *_: (signals[0].recv(64), w.close_installer()))
     w.setWindowFlags(Qt.WindowType.FramelessWindowHint)
-    w.setGeometry(app.primaryScreen().virtualGeometry())
+    # over every monitor, with everything on the primary one
+    primary, whole = app.primaryScreen().geometry(), app.primaryScreen().virtualGeometry()
+    w.setGeometry(whole)
+    w.layout().setContentsMargins(primary.left() - whole.left(), primary.top() - whole.top(),
+                                  whole.right() - primary.right(), whole.bottom() - primary.bottom())
     w.winId()
     # an X "desktop" window, like Tk's "-type desktop": Openbox keeps it under the terminal
     # windows and leaves it out of Alt+Tab

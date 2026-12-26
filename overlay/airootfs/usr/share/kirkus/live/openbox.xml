@@ -4,23 +4,30 @@
      mouse and keyboard controls (move by the title bar, close button, Alt+Tab, Alt+F4). -->
 <openbox_config xmlns="http://openbox.org/3.4/rc">
   <focus><focusNew>yes</focusNew><followMouse>no</followMouse></focus>
-  <placement><policy>Smart</policy><center>yes</center></placement>
+  <placement><policy>Smart</policy><center>yes</center><monitor>Mouse</monitor></placement>
   <theme>
     <name>kirkus</name>
-    <titleLayout>NLC</titleLayout>
+    <titleLayout>LC</titleLayout>       <!-- (no icon: xterm's is a red X) -->
     <font place="ActiveWindow"><name>Noto Sans</name><size>10</size><weight>Normal</weight></font>
     <font place="InactiveWindow"><name>Noto Sans</name><size>10</size><weight>Normal</weight></font>
   </theme>
   <desktops><number>1</number></desktops>
   <keyboard>
     <keybind key="A-Tab"><action name="NextWindow"/></keybind>
-    <keybind key="A-F4"><action name="Close"/></keybind>
+    <!-- the installer's window asks first, here and with its close button below (launcher.py, close_installer) -->
+    <keybind key="A-F4">
+      <action name="If">
+        <query target="default"><title type="exact">Install kirkus</title></query>
+        <then><action name="Execute">
+          <command>pkill -USR1 -f ^python3.*/live/launcher.py$</command>
+        </action></then>
+        <else><action name="Close"/></else>
+      </action>
+    </keybind>
   </keyboard>
   <mouse>
     <dragThreshold>1</dragThreshold>
-    <context name="Frame">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-    </context>
+    <!-- (nothing for "Frame": it would take every press on the title bar and its close button for itself) -->
     <context name="Client">
       <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
     </context>
@@ -30,7 +37,15 @@
     </context>
     <context name="Close">
       <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Click"><action name="Close"/></mousebind>
+      <mousebind button="Left" action="Click">
+        <action name="If">
+          <query target="default"><title type="exact">Install kirkus</title></query>
+          <then><action name="Execute">
+            <command>pkill -USR1 -f ^python3.*/live/launcher.py$</command>
+          </action></then>
+          <else><action name="Close"/></else>
+        </action>
+      </mousebind>
     </context>
   </mouse>
 </openbox_config>

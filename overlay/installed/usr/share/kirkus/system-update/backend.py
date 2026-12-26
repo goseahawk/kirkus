@@ -113,7 +113,7 @@ def nice_day(iso):
 
 
 def when_day(epoch):
-    """Today, Yesterday, Thursday, December 3 (or Thursday 3 December), or with the year for another one."""
+    """Today, Yesterday, Thursday, December 3 (or Thursday, 3 December), or with the year for another one."""
     try:
         d = datetime.date.fromtimestamp(epoch)
     except (ValueError, OverflowError, OSError):
@@ -123,7 +123,7 @@ def when_day(epoch):
         return ("Today", "Yesterday")[ago]
     if d.year != datetime.date.today().year:
         return nice_day(d.isoformat())
-    return f"{DAYS[d.weekday()]}{',' if MONTH_FIRST else ''} {day_and_month(d)}"
+    return f"{DAYS[d.weekday()]}, {day_and_month(d)}"
 
 
 def words(text):
@@ -557,7 +557,8 @@ class Backend:
                     "button": {"text": "Try Again", "primary": False, "do": {"do": "check"}}}
         if self.releases is None:
             return {"name": "checking", "heading": "Checking for updates…", "body": ""}
-        update = {"text": "Update Now", "primary": True, "do": {"do": "update"}}
+        # (one button in the accent color at most: a restart that's due has it)
+        update = {"text": "Update Now", "primary": self.local.get("RESTART") != "yes", "do": {"do": "update"}}
         n = self.newest()
         if self.has_update():
             if self.went_back():
@@ -566,9 +567,13 @@ class Backend:
                                 "version installs as usual.",
                         "button": {"text": "Install It Anyway…", "primary": False,
                                    "do": {"do": "goto", "version": n, "ask": True}}}
-            day = self.day(n)
+            day, has = self.day(n), self.local.get("ARCH_DATE", "")
             if self.arch_mode():
                 body = "New in kirkus itself. Your system software comes straight from Arch Linux (Arch mode)."
+            elif day and day == has:
+                body = "New in kirkus itself. Your system software stays as it is."
+            elif day and day < has:         # (a day that went wrong is taken back)
+                body = f"New features, and system software from {nice_day(day)}, a little older than yours."
             else:
                 body = "New features, and newer system software" + (f" (from {nice_day(day)})." if day else ".")
             return {"name": "ready", "heading": f"kirkus {n} is ready", "whatsNew": True, "button": update,
@@ -622,7 +627,10 @@ class Backend:
         def done(result, error):
             code, said = result or (1, str(error))
             self.asking = ""
-            if code not in (0, 126, 127):       # 126, 127: nobody gave the password
+            if "No authentication agent" in said:
+                self.problem = {"where": what, "text": "Kirkshell's password prompt isn't running. Log out and back in, "
+                                                       "then try again."}
+            elif code not in (0, 126, 127):     # 126, 127: nobody gave the password
                 self.problem = {"where": what, "text": f"{failed} {one_line(said)}".strip()}
             self.reread()
             self.poll()

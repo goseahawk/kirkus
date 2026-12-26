@@ -35,9 +35,10 @@ Decide which of these you want before you start, and **back up anything importan
 - **Beside Windows or macOS.** Make some space free from there first. kirkus goes into that space, and leaves
   the rest alone.
   - **In Windows:** open Disk Management, right-click your main partition, choose **Shrink Volume**, and
-    shrink it by 15 GB or more.
+    shrink it by 15000 MB (15 GB) or more.
   - **In macOS:** update macOS first (that updates the Mac's own firmware too). Then open Disk Utility, choose
-    your disk, click **Partition**, and make the macOS part smaller.
+    your disk, click **Partition**, and make the macOS part smaller, by 15 GB or more. If that makes a new
+    partition instead of free space, that's fine too: when you install, choose 3, and then that partition.
 - **A partition you've made yourself,** if you like to divide your disk your own way. That partition is erased.
 
 ## Install

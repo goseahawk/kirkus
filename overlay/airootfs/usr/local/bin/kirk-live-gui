@@ -3,6 +3,14 @@
 # A plain window manager (Openbox) so the terminal windows can be moved, focused and closed, and the
 # start screen behind them. Closing it ("Text Console") ends the session.
 xsetroot -solid black -cursor_name left_ptr
+# More than one monitor makes one wide screen. The start screen is on the primary monitor: the first one, but not
+# a laptop's own while its lid is closed.
+own='^$'
+if grep -qs closed /proc/acpi/button/lid/*/state; then own='^(eDP|LVDS|DSI)'; fi
+monitor=$(xrandr 2>/dev/null | awk -v own="$own" '
+  $2 == "connected" && / [0-9]+x[0-9]+\+/ { n++; if (!first) first = $1; if ($1 !~ own && !pick) pick = $1 }
+  END { if (n > 1) print pick ? pick : first }')
+if [ -n "$monitor" ]; then xrandr --output "$monitor" --primary; fi
 # The start screen waits until Openbox is ready (30 seconds at most). A window that opens while Openbox is
 # still starting can stay hidden, behind a black screen, until a key is pressed.
 rm -f /tmp/kirk-openbox-ready

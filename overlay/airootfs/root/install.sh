@@ -11,7 +11,7 @@ KEYMAPS=/usr/share/kbd/keymaps
 XKB_RULES=/usr/share/X11/xkb/rules/base.lst
 BACKEND=/usr/local/bin/kirk-install-backend
 ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
-MIN_FREE_MIB=15360   # keep in step with kirk-install-backend
+MIN_FREE_MIB=14000   # 15 GB (keep in step with kirk-install-backend, which says how they're counted)
 
 b=$'\e[1m'; dim=$'\e[2m'; yel=$'\e[33m'; off=$'\e[0m'
 heading() { echo; echo "${b}$*${off}"; }
@@ -50,7 +50,7 @@ online() {   # says so first: on a network without internet, this can take half 
 while ! online; do
   echo "You're not connected to the internet yet, and the installer needs it."
   yes_no "Open Wi-Fi setup now? [Y/n]" y || { echo "Connect with 'nmtui', then run ./install.sh again."; exit 1; }
-  nmtui     # shows the instructions again when it closes
+  /usr/bin/nmtui   # (not /usr/local/bin's, which shows the instructions for starting the installer after it)
   sleep 2   # give the new connection a moment
 done
 
@@ -112,6 +112,14 @@ largest_free_mib() {
   parted -m -s "$1" unit MiB print free 2>/dev/null |
     awk -F: '$5=="free;"{gsub("MiB","",$4); if ($4+0>m) m=$4+0} END{printf "%d", m}'
 }
+big_enough() {   # big_enough DISK_OR_PARTITION
+  local size
+  size=$(lsblk -bdno SIZE "$1" 2>/dev/null || true)
+  (( ${size:-0} / 1048576 >= MIN_FREE_MIB )) && return
+  problem "$1 is too small: kirkus needs 15 GB. Choose another one, or 0 to go back."
+  return 1
+}
+
 # The USB stick kirkus is running from: never offered as a place to install.
 LIVE_SRC=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
 LIVE_DISK=""
@@ -203,8 +211,12 @@ while true; do
     1)
       heading "Which disk should be erased?"
       show_disks
-      choose ${#DISKS[@]} back; (( CHOICE == 0 )) && continue
-      KIRK_MODE=wipe; KIRK_DISK=${DISKS[$((CHOICE - 1))]}
+      while true; do
+        choose ${#DISKS[@]} back; (( CHOICE == 0 )) && continue 2
+        d=${DISKS[$((CHOICE - 1))]}
+        big_enough "$d" && break
+      done
+      KIRK_MODE=wipe; KIRK_DISK=$d
       TARGET="erase all of $KIRK_DISK (${DISK_DESC[$((CHOICE - 1))]}), which has: $(disk_contents "$KIRK_DISK")"
       break ;;
     2)
@@ -213,11 +225,9 @@ while true; do
       while true; do
         choose ${#DISKS[@]} back; (( CHOICE == 0 )) && continue 2
         d=${DISKS[$((CHOICE - 1))]}
-        need=$MIN_FREE_MIB
-        [[ $(lsblk -npo PARTTYPE "$d" 2>/dev/null) == *"$ESP_GUID"* ]] || need=$((need + 512))
         free=$(largest_free_mib "$d")
-        (( ${free:-0} >= need )) && break
-        problem "$d only has $(( ${free:-0} / 1024 )) GB of free space in one piece; kirkus needs $(( (need + 1023) / 1024 )) GB."
+        (( ${free:-0} >= MIN_FREE_MIB )) && break
+        problem "$d only has $(( ${free:-0} / 1024 )) GB of free space in one piece; kirkus needs 15 GB."
         problem "Shrink the other system first, or choose another disk (0 to go back)."
       done
       KIRK_MODE=freespace; KIRK_DISK=$d
@@ -236,8 +246,11 @@ while true; do
       heading "Which partition should kirkus go on? It will be erased."
       for i in "${!PARTS[@]}"; do printf '  %d) %s  %s\n' $((i + 1)) "${PARTS[$i]}" "${PART_DESC[$i]}"; done
       echo "  0) Go back"
-      choose ${#PARTS[@]} back; (( CHOICE == 0 )) && continue
-      KIRK_ROOT=${PARTS[$((CHOICE - 1))]}; root_desc=${PART_DESC[$((CHOICE - 1))]}
+      while true; do
+        choose ${#PARTS[@]} back; (( CHOICE == 0 )) && continue 2
+        KIRK_ROOT=${PARTS[$((CHOICE - 1))]}; root_desc=${PART_DESC[$((CHOICE - 1))]}
+        big_enough "$KIRK_ROOT" && break
+      done
       if (( ${#ESPS[@]} == 1 )); then
         KIRK_ESP=${ESPS[0]}
         echo "Using the EFI partition $KIRK_ESP (${ESP_DESC[0]})."
@@ -280,9 +293,9 @@ while true; do
 done
 
 while true; do
-  read -rsp "Password: " KIRK_PASSWORD; echo
+  IFS= read -rsp "Password: " KIRK_PASSWORD; echo      # (IFS=: spaces around it count too)
   if [[ -z $KIRK_PASSWORD ]]; then problem "The password can't be empty."; continue; fi
-  read -rsp "Type it again: " p2; echo
+  IFS= read -rsp "Type it again: " p2; echo
   [[ $KIRK_PASSWORD == "$p2" ]] && break
   problem "Those didn't match. Let's try again."
 done
@@ -358,6 +371,6 @@ echo "  Filesystem:  $(fs_name)"
 echo
 echo "${yel}${b}Nothing has been changed yet. Data on the target above will be lost.${off}"
 read -rp "Type 'yes' to install, or anything else to stop: " c
-[[ $c == yes ]] || { echo "Stopped. Nothing was changed."; exit 1; }
+[[ ${c,,} == yes ]] || { echo "Stopped. Nothing was changed."; exit 1; }
 export KIRK_FS KIRK_HOST KIRK_USER KIRK_PASSWORD KIRK_TZ KIRK_LOCALE KIRK_KEYMAP KIRK_XKB_LAYOUT
 exec "$BACKEND"

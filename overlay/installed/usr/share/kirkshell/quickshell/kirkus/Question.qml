@@ -31,6 +31,7 @@ Rectangle {
 
     Keys.onEscapePressed: answer(false)
     Keys.onReturnPressed: answer(true)
+    Keys.onEnterPressed: answer(true)
 
     MouseArea {
         anchors.fill: parent

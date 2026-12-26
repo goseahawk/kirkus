@@ -66,7 +66,7 @@ every day, every week and before every update, and clears away old ones. If some
 
 - They're in Kirkshell Settings > **Snapshots**. Take one there before you change something that could go
   wrong, or put the system back as it was: click a snapshot, then **Restore…**, and restart.
-- They cover the system, not the files in your home folder. (To add those, click **Open Timeshift…** at the
+- They cover the system, not the files in your home folder. (To add those, click **Open Timeshift** at the
   bottom of **Snapshots**, then **Settings** > **Users**.)
 - They're on the same disk, so they help after a bad update, not with a broken disk. Keep a real backup of
   your files somewhere else.

@@ -85,7 +85,7 @@ Scope {
         onExited: code => {
             root.failed = code !== 0 && code !== 3;
             if (code === 3) root.message = "It isn't in reach on 5 GHz here. You're still connected, but this computer won't join it here again while 2.4 GHz is off.";
-            else if (root.failed) root.message = complaint.text.trim().split("\n").pop() || "That did not work.";
+            else if (root.failed) root.message = complaint.text.trim().split("\n").pop() || "That didn't work.";
             root.read();
         }
     }
