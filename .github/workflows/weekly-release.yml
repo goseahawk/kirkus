@@ -12,8 +12,9 @@
 #     despite Arch news" ticked.
 #   - the long jump test fails. Then it opens an issue and waits: fix what broke (apply-to-installed.sh),
 #     then run this workflow by hand again.
-#   - Kirkshell doesn't work on the new day's packages (a new Hyprland, say). Then too: fix it in
-#     Kirkshell, then run this workflow by hand again.
+#   - kirkus's Kirkshell doesn't work on the new day's packages (a new Hyprland, say). Then too: fix it in
+#     kirkshell/source (or in Kirkshell, and merge that in: kirkshell/merge.sh), then run this workflow by hand
+#     again.
 #
 # To hold back a bad week: Actions > Weekly release > ... > Disable workflow, and enable it again later.
 name: Weekly release

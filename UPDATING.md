@@ -3,11 +3,12 @@
 [kirkus](README.md) · [Install](docs/install.md) · [Using it](docs/using.md) · **Updates** · [Help](docs/help.md)
 
 **You don't have to do anything.** New versions of kirkus install by themselves, and so do updates of your apps.
-A notification tells you when an update is done, and whether to restart.
+A notification tells you when an update is done, and whether to restart. While one installs, an icon on the panel
+shows how far it is.
 
-![System Update, saying that a new version of kirkus is ready, with a button to update now](docs/pictures/system-update.webp)
+![Updates in Kirkshell Settings, saying that a new version of kirkus is ready, with a button to update now](docs/pictures/system-update.webp)
 
-Everything about updates is in the **System Update** app:
+Everything about updates is in Kirkshell Settings > **Updates**. (**System Update**, in the launcher, opens it too.)
 
 - [Update right now](#update-right-now)
 - [Automatic updates](#automatic-updates)
@@ -20,8 +21,8 @@ Everything about updates is in the **System Update** app:
 
 ## Update right now
 
-Open **System Update** and click **Update Now**. It updates kirkus, the system software and your apps from
-Discover. You can keep working, or close the window: the update carries on.
+Open Kirkshell Settings > **Updates** and click **Update Now**. It updates kirkus, the system software and your
+apps from Discover. You can keep working, or close the window: the update carries on.
 
 - If it asks you to restart when it's done, click **Restart Now**.
 - It can stay on a step called `dkms` for a minute. That's a Wi-Fi driver being made ready for the new system.
@@ -32,12 +33,13 @@ version of kirkus chooses its system software (except in [Arch mode](#arch-mode)
 
 ## Automatic updates
 
-In System Update, next to **Automatic updates**, choose one:
+On **Updates**, next to **Automatic updates**, choose one:
 
 - **On:** new versions of kirkus install once they're out, and your apps update once a week. This is how kirkus
   comes.
 - **Just tell me:** a notification says when there's a new version, and you install it when it suits you.
-- **Off:** nothing happens by itself. Look in System Update now and then.
+  Until then, the panel shows that it's ready.
+- **Off:** nothing happens by itself. Look in **Updates** now and then.
 
 kirkus waits until your computer is **plugged in** and **not on a metered connection**, such as a phone's
 hotspot. If you're offline, or an update doesn't finish, it tries again later. Your computer doesn't turn off or
@@ -52,15 +54,15 @@ A new version comes out every week. It's kirkus together with its own set of sys
 Firefox, drivers and the rest, from Arch Linux as it was a week before, so that others have tried it first. The
 desktop, [Kirkshell](https://github.com/goseahawk/Kirkshell), updates along with it.
 
-**What's New** in System Update says what changed. **Versions** has the notes of earlier ones too, and
-**History** has every update your computer got. Versions are named after the day they were made: kirkus 26.12.24
-is from December 24, 2026. Yours is at the top left of System Update, and in Kirkshell Settings > **About**.
+On **Updates**, **What's New** says what changed. **Versions** has the notes of earlier ones too, and **History**
+has every update your computer got. Versions are named after the day they were made: kirkus 26.12.24 is from
+December 24, 2026. Yours is at the top of **Updates**, and on **About**.
 
 ## Go back to an earlier version
 
-If something stopped working after an update, open System Update > **Versions** and click **Go Back…**. Your
-computer gets the version it had before, with the system software that came with it. Your files, settings and
-apps from Discover stay as they are. Restart when it's done.
+If something stopped working after an update, open Kirkshell Settings > **Updates** > **Versions** and click
+**Go Back…**. Your computer gets the version it had before, with the system software that came with it. Your
+files, settings and apps from Discover stay as they are. Restart when it's done.
 
 kirkus doesn't install the version you came from again by itself. It waits for the next one.
 
@@ -76,7 +78,7 @@ it.)
 1. Restart, and tap **Esc** while the kirkus logo is on the screen. That opens the boot menu.
 2. Choose **kirkus snapshots**, then the snapshot from just before the update, then a line that
    starts with **vmlinuz**. Your computer starts as it was then. What you change now is gone after a restart.
-3. If everything works, open the **Timeshift** app, choose that snapshot and click **Restore** to keep it. Then
+3. If everything works, open Kirkshell Settings > **Snapshots** and click **Restore…** to keep it. Then
    restart.
 
 kirkus notices this too, and waits for the next version.
@@ -84,11 +86,11 @@ kirkus notices this too, and waits for the next version.
 ## Arch mode
 
 kirkus gives you Arch Linux's software a week after Arch does. If you'd rather have it right away, open
-**Advanced Options** in System Update and turn on **Arch mode**. Then:
+**Advanced Options** on **Updates** and turn on **Arch mode**. Then:
 
 - **Update Now** gets the newest software Arch has published.
 - Now and then an update needs you to do something by hand. [Arch's news](https://archlinux.org/news/) says so.
-  System Update tells you when there's news since your last update; read it first. Automatic updates wait until
+  **Updates** tells you when there's news since your last update; read it first. Automatic updates wait until
   you've updated yourself.
 - New versions of kirkus still bring what's new in kirkus.
 - You can't go back to an earlier version of kirkus, but snapshots work as before.

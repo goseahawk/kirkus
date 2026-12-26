@@ -2,15 +2,21 @@ import QtQuick
 import qs.common
 import qs.settings
 
-// Every update this computer has had
+// History, a part of Updates: every update this computer has had
 SettingsPage {
     id: page
 
-    required property var computer
+    readonly property var computer: Kirkus.computer
 
     title: "History"
-    description: computer.history.length > 0 ? "This computer's updates, the last one first."
-                                             : "This computer hasn't been updated yet."
+    back: "updates"
+    backName: "Updates"
+    description: computer.now === null ? ""
+               : computer.history.length > 0 ? "This computer's updates, the last one first."
+               : "This computer hasn't been updated yet."
+
+    onShown: computer.use(page)
+    Component.onDestruction: computer.leave(page)
 
     // "Today, 10:02", with the time as the panel's clock has it
     function when(row) {

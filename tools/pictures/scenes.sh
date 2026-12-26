@@ -29,14 +29,14 @@ wait_for 15 grep -qs GroupState-Devices "$places" || echo "No list of places fro
 kill $!; wait $! 2>/dev/null
 sed -i 's|<GroupState-Devices-IsHidden>false<|<GroupState-Devices-IsHidden>true<|' "$places"
 
-# System Update by itself, over the wallpaper
+# Updates in Kirkshell Settings by itself, over the wallpaper
 if [[ " $scenes " == *" system-update "* ]]; then
-  app kirk-system-update
-  place "system update" 310 143 820 556
+  ipc settings open updates
+  place "kirkshell settings" 310 143 820 556
   sleep 3
-  focus "system update"
+  focus "kirkshell settings"
   picture system-update 1040x650+200+78
-  hyprctl dispatch "hl.dsp.window.close({ window = 'address:$(windows "system update" | tail -1)' })" > /dev/null
+  ipc settings close
   sleep 1
 fi
 

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.common
 
 // A question over the window: what it's about, a way out, and the button that does it. Like the ones in
-// Kirkshell Settings ("Keep these display settings?").
+// Kirkshell Settings ("Keep these display settings?"). A page has its own: it puts itself over the whole window.
 Rectangle {
     id: root
 
@@ -11,6 +11,10 @@ Rectangle {
     property var asked: null
 
     function ask(question) {
+        if (Window.contentItem && parent !== Window.contentItem) {
+            parent = Window.contentItem;
+            anchors.fill = parent;
+        }
         asked = question;
         forceActiveFocus();
     }
@@ -21,7 +25,7 @@ Rectangle {
         if (yes && q && q.run) q.run();
     }
 
-    anchors.fill: parent
+    z: 100
     visible: asked !== null
     color: Theme.alpha(Theme.window, 0.6)
 

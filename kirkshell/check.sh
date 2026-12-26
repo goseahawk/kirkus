@@ -2,9 +2,12 @@
 # Checks that the Kirkshell installed here works with the Arch packages installed here:
 #   - Hyprland accepts its configuration;
 #   - the desktop opens the way an account gets it from the login screen (kirk-session, then
-#     kirk-session-theme), shows Dolphin and Konsole, the launcher, every page of Kirkshell Settings, the
-#     lock and the log out screen, and nothing in it failed to load;
-#   - System Update opens, kirkus's own window made of Kirkshell's parts;
+#     kirk-session-theme), shows Dolphin and Konsole, the launcher, every page of Kirkshell Settings (kirkus's
+#     own too), the lock and the log out screen, and nothing in it failed to load;
+#   - kirkus's updates show on the panel, in Quick Settings and on Updates, on a pretend computer that's updating,
+#     has a new version, or has to restart (tools/pretend-updates.sh); so do its snapshots (one restored, none
+#     without Btrfs) and its firewall (on, off); kirk-system-update opens Updates, and System Update's own window
+#     opens too;
 #   - the login screens open: Kirkshell's, which looks like the lock screen, and kirkus's own.
 # Hyprland itself needs a graphics card, which test machines don't have. sway and mock-hyprland.py stand in
 # for it, so what Hyprland does (moving windows, title bars, gestures) isn't covered.
@@ -59,6 +62,10 @@ echo "Hyprland accepts Kirkshell's configuration."
 errors='is not a type|is not installed|Cannot assign|(Reference|Type|Syntax|Range)Error|Error loading|Failed to load'
 
 # ----------------------------------------------------------------------------------- the desktop itself
+# A pretend computer for kirkus's updates: the desktop starts with it, with a new version ready
+pretend=$t/pretend
+"$here/../tools/pretend-updates.sh" "$pretend" ready > /dev/null
+mapfile -t pretend_env < "$pretend/env"
 # What kirkshell-start runs in place of Hyprland
 cat > "$t/bin/start-hyprland" <<EOF
 #!/bin/bash
@@ -105,7 +112,7 @@ EOF
 chmod 755 "$t"/bin/*
 chown -R "$uid:$gid" "$t"
 
-as_account dbus-run-session -- /usr/local/bin/kirk-session > "$t/session.log" 2>&1 < /dev/null &
+as_account env "${pretend_env[@]}" dbus-run-session -- /usr/local/bin/kirk-session > "$t/session.log" 2>&1 < /dev/null &
 session=$!
 for _ in $(seq 240); do
   if grep -qs 'Configuration Loaded' "$t/shell.log" || ! kill -0 "$session" 2>/dev/null; then break; fi
@@ -161,6 +168,8 @@ picture launcher
 shell shell closePopups
 mapfile -t pages < <(sed -n 's/^ *{ id: "\([a-z]*\)", group:.*/\1/p' "$kirkshell/quickshell/common/Ui.qml")
 (( ${#pages[@]} > 9 )) || fail "couldn't read the list of Settings pages in Ui.qml"
+mapfile -t -O "${#pages[@]}" pages < <(sed -n 's/^const stack = \[\(.*\)\];/\1/p' "$kirkshell/quickshell/kirkus/pages.js" | tr -d '" ' | tr , '\n')
+[[ " ${pages[*]} " == *" updates "* ]] || fail "couldn't read the list of kirkus's pages in kirkus/pages.js"
 for page in "${pages[@]}"; do
   shell settings open "$page"
   sleep 1.5
@@ -168,33 +177,93 @@ for page in "${pages[@]}"; do
 done
 shell settings close
 
-# ---------------------------------------------------------------------------------------- System Update
-# On two pretend computers: one that's updating, and one with a new version, with each of its pages
-update_window() { in_session hyprctl -j clients | grep -q '"class": "kirkus-auto-update"'; }
-for state in running ready; do
-  "$here/../tools/pretend-updates.sh" "$t/$state" "$state"
-  chown -R "$uid:$gid" "$t/$state"
-  mapfile -t pretend < "$t/$state/env"
-  in_session env "${pretend[@]}" kirk-system-update > "$t/update.log" 2>&1 &
-  updates=$!
-  for _ in $(seq 60); do if update_window; then break; fi; sleep 0.5; done
-  sleep 2
+# --------------------------------------------------------------------------------------- kirkus's updates
+# The pretend computer in three states: the panel's icon and Quick Settings, and Updates (Settings closes in
+# between: its backend.py reads the new state as it starts again)
+asked() { [[ ! -e $pretend/asked ]] || { cat "$pretend/asked" >&2; fail "kirkus's updates asked for something by themselves"; }; }
+for state in running restart ready; do
+  "$here/../tools/pretend-updates.sh" "$pretend" "$state" > /dev/null
+  chown -R "$uid:$gid" "$pretend"
+  sleep 1
+  shell shell toggle quick
+  sleep 1.5
+  picture "quick-settings-$state"
+  shell shell closePopups
   wanted=(updates)
   if [[ $state == ready ]]; then wanted+=(versions history); fi
   for page in "${wanted[@]}"; do
-    # (it's open: this shows the page)
-    in_session timeout 20 kirk-system-update "$page" >> "$t/update.log" 2>&1 || fail "System Update doesn't answer"
-    sleep 1.5
-    picture "system-update-$state-$page"
+    shell settings open "$page"
+    sleep 2.5
+    picture "settings-$page-$state"
   done
-  if ! update_window || grep -E "$errors" "$t/update.log" || [[ -e $t/$state/asked ]]; then
-    cat "$t/update.log" >&2
-    fail "System Update didn't open as it should ($state)"
-  fi
-  in_session qs kill -p /usr/share/kirkus/system-update > /dev/null
-  wait "$updates" || true
+  shell settings close
+  asked
 done
-echo "System Update opens, with its pages."
+# Snapshots and the firewall (as they are in the pictures above), and: a snapshot restored, which comes back as the
+# computer restarts (the panel says so too); started from a snapshot in the boot menu; a computer without Btrfs; the
+# firewall off
+sed -n 2p "$pretend/snapshots" | cut -f1 > "$pretend/run/kirkus/restored"
+chown "$uid:$gid" "$pretend/run/kirkus/restored"
+sleep 1
+shell shell toggle quick
+sleep 1.5
+picture quick-settings-restored
+shell shell closePopups
+shell settings open snapshots
+sleep 2.5
+picture settings-snapshots-restored
+shell settings open updates
+sleep 2
+picture settings-updates-restored
+rm -f "$pretend/run/kirkus/restored"
+cmdline=$(<"$pretend/proc/cmdline")
+snapshot=$(sed -n 5p "$pretend/snapshots" | cut -f1)
+echo "rw rootflags=subvol=timeshift-btrfs/snapshots/$snapshot/@ quiet" > "$pretend/proc/cmdline"
+echo overlay > "$pretend/fs"
+shell settings open updates
+sleep 1
+shell settings open snapshots
+sleep 2
+picture settings-snapshots-booted
+echo "$cmdline" > "$pretend/proc/cmdline"
+echo ext4 > "$pretend/fs"
+shell settings open updates     # (the page asks again as it's shown)
+sleep 1
+shell settings open snapshots
+sleep 2
+picture settings-snapshots-nobtrfs
+echo btrfs > "$pretend/fs"
+sed -i 's/^ENABLED=.*/ENABLED=no/' "$pretend/etc/ufw/ufw.conf"
+shell settings open firewall
+sleep 1.5
+picture settings-firewall-off
+sed -i 's/^ENABLED=.*/ENABLED=yes/' "$pretend/etc/ufw/ufw.conf"
+shell settings close
+asked
+# kirk-system-update opens Updates in Settings (not on a pretend computer: it opens the window there)
+update_window() { in_session hyprctl -j clients | grep -q '"class": "kirkus-auto-update"'; }
+in_session env -u KIRK_TEST_ROOT timeout 20 kirk-system-update history > "$t/update.log" 2>&1 || fail "kirk-system-update didn't answer"
+sleep 2
+in_session hyprctl -j clients | grep -q '"title": "Kirkshell Settings"' || fail "kirk-system-update didn't open Settings"
+! update_window || fail "kirk-system-update opened System Update's own window, not Settings"
+shell settings close
+# System Update's own window, for where Kirkshell Settings can't show Updates
+in_session kirk-system-update >> "$t/update.log" 2>&1 &
+updates=$!
+for _ in $(seq 60); do if update_window; then break; fi; sleep 0.5; done
+sleep 2.5
+picture system-update
+in_session timeout 20 kirk-system-update versions >> "$t/update.log" 2>&1 || fail "System Update doesn't answer"
+sleep 1.5
+picture system-update-versions
+if ! update_window || grep -E "$errors" "$t/update.log"; then
+  cat "$t/update.log" >&2
+  fail "System Update's own window didn't open as it should"
+fi
+asked
+in_session qs kill -p /usr/share/kirkus/system-update > /dev/null
+wait "$updates" || true
+echo "kirkus's updates show on the panel, in Quick Settings and on Updates, and so do its snapshots and firewall; System Update's own window opens."
 
 # ------------------------------------------------------------------------- the lock and the log out screen
 shell lock lock

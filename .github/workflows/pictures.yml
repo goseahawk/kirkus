@@ -1,5 +1,5 @@
 # Takes the pictures on the GitHub page and the website, with kirkus and Kirkshell as they are now: the desktop,
-# light mode, the launcher, System Update, the live USB's start screen, the boot menu... (tools/pictures).
+# light mode, the launcher, Updates in Settings, the live USB's start screen, the boot menu... (tools/pictures).
 # Run it after the look changes: Actions > Pictures > Run workflow. It also runs when tools/pictures changes.
 #
 # It changes nothing by itself. Download "pictures" from the run's page, look at them, and put the .webp files in

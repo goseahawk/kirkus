@@ -4,6 +4,8 @@ import Quickshell
 import Quickshell.Io
 import qs.common
 import qs.services
+// kirkus: its version, and a way to its updates
+import qs.kirkus
 
 // About this computer: its name (which can be changed: hostnamectl, with an
 // administrator's password), the system, Kirkshell's version and the
@@ -52,6 +54,9 @@ SettingsPage {
         add("Line icons", "Lucide (lucide.dev)");
         return r;
     }
+
+    // kirkus: its version, and a way to its updates
+    AboutCard {}
 
     Card {
         SettingRow {
@@ -129,6 +134,11 @@ SettingsPage {
             # Kirkshell's version, and when it was released (in seconds)
             say kirkshell "$(git -C "$1" log -1 --format=%h 2>/dev/null)"
             say released "$(git -C "$1" log -1 --format=%ct 2>/dev/null)"
+            # kirkus: its own Kirkshell has no git folder, but a note of the Kirkshell it's made from (kirkshell/update.sh)
+            if [ ! -d "$1/.git" ] && [ -r "$1/version" ]; then
+                say kirkshell "$(sed -n 's/^commit=//p' "$1/version" | cut -c1-7), with kirkus's changes"
+                say released "$(sed -n 's/^time=//p' "$1/version")"
+            fi
             say hyprland "$(pacman -Q hyprland 2>/dev/null | cut -d' ' -f2)"
             say quickshell "$(pacman -Q quickshell 2>/dev/null | cut -d' ' -f2)"
             # graphics: the names of the cards' PCI ids

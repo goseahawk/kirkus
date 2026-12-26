@@ -19,7 +19,7 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   from before applying.
 - The owner's own computer is a 2015 MacBook Air (Broadcom `wl` Wi-Fi). It boots kirkus through
   `bless` from macOS Recovery. It has a copy of Kirkshell of its own too, which `kirk-session` prefers
-  while that one is newer.
+  while that one is newer. That copy doesn't have kirkus's pages, so System Update opens its own window there.
 
 ## Docs
 
@@ -79,12 +79,15 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
   own old file names; keep it that way (Arch's manual steps are different: see above).
 - New programs in the live ISO (`overlay/airootfs/usr/local/bin`) need an entry in `build.sh`'s
   `file_permissions`, or archiso makes them non-executable.
-- **Kirkshell** is its own project (github.com/goseahawk/Kirkshell, with its own CLAUDE.md). kirkus carries
-  a copy: everything under `overlay/installed/usr/share/kirkshell`, and the files elsewhere that
-  `kirkshell/update.sh` writes. Never edit those in kirkus: change Kirkshell, then bring the version in
-  with the Kirkshell workflow (or `update.sh`). The workflow also builds the parts for the day's Hyprland
-  (`usr/lib/kirkus/kirkshell`); never commit a build made anywhere else. Main gets Kirkshell's newest
-  version by itself, within an hour or so and in the Weekly release, when it passes the tests. What Kirkshell's
+- **Kirkshell** is its own project (github.com/goseahawk/Kirkshell), for anyone on Arch. kirkus has its own
+  version in `kirkshell/source`: Kirkshell with kirkus's changes (its CLAUDE.md is Kirkshell's, and holds there
+  too), changed in the same commits as the rest of kirkus. Then run `kirkshell/update.sh`, which writes the copy
+  in `overlay/installed` (everything under `usr/share/kirkshell`, and its other files): never edit that by hand.
+  kirkus's own parts go in `quickshell/kirkus`. Changes to Kirkshell's own files stay few and small, each marked
+  `kirkus:`, so that Kirkshell's new versions still merge in (`kirkshell/merge.sh`). The Kirkshell workflow does
+  that every hour and in the Weekly release, when they pass the tests; on a clash it keeps what kirkus has and
+  opens an issue. What would suit everyone on Arch goes into Kirkshell itself. The workflow also builds the
+  parts for the day's Hyprland (`usr/lib/kirkus/kirkshell`); never commit a build made anywhere else. What Kirkshell's
   installer does for an account happens at login (`kirk-session`; `kirk-session-theme` runs the installer's
   own steps for the look). DEVELOPMENT.md → "Kirkshell".
 - **From KDE Plasma:** `apply-to-installed.sh` still moves computers from before Kirkshell over, in two
@@ -98,12 +101,15 @@ and keeps itself updated. Public repo: github.com/goseahawk/kirkus. How it works
 
 The owner wants kirkus's own windows to look and work like Kirkshell's:
 
-- They're made of Kirkshell's parts: QML that Quickshell runs, with `common` and `settings` as links to
-  Kirkshell's folders. System Update is the model (`overlay/installed/usr/share/kirkus/system-update`, with a
-  Python program behind the window; DEVELOPMENT.md → "System Update"). No colours, fonts or controls of their
-  own where Kirkshell has one: `Theme`, `KButton`, `SwitchRow`, `ChoiceRow`, `Card`, `Note`, `LineIcon`...
-- Only use parts and properties that the Kirkshell in `overlay/` has, and have `kirkshell/check.sh` open the
-  window, so that a new Kirkshell that breaks it doesn't come in.
+- Where they can be, they're pages of Kirkshell Settings, in kirkus's own Kirkshell (`quickshell/kirkus`:
+  Updates, Snapshots, Firewall; DEVELOPMENT.md → "kirkus in Kirkshell Settings"), with root helpers run through
+  pkexec (`kirk-snapshots`, `kirk-firewall`, one polkit action per command). A window of their own is QML that
+  Quickshell runs, with `common`, `settings` and `kirkus` as links to Kirkshell's folders, like System Update's
+  (`overlay/installed/usr/share/kirkus/system-update`, with a Python program behind its pages). No colours,
+  fonts or controls of their own where Kirkshell has one: `Theme`, `KButton`, `SwitchRow`, `ChoiceRow`, `Card`,
+  `Note`, `LineIcon`...
+- Have `kirkshell/check.sh` open each page and window, in each state, so that a new Kirkshell that breaks one
+  doesn't come in. Kirkshell's `tests/words-test.sh` and `tests/lineicons-test.sh` look at them too.
 - As in Kirkshell Settings: choices take effect at once (no Apply), a question first where something is hard
   to undo, one button in the accent color at most, title case for buttons, page names and window titles, and
   everything else written like a sentence. Plain words, American spelling, "…" on buttons that ask something
@@ -164,8 +170,8 @@ There's no way to try kirkus on real hardware from here, so:
 - The desktop: `kirkshell/check.sh ACCOUNT PICTURES` opens it in an Arch chroot, on Arch's real packages,
   and takes pictures of it; look at them. sway stands in for Hyprland there (no graphics card here), so
   moving windows, title bars and gestures aren't tested: say so. `tools/long-jump.sh` leaves such a
-  chroot in its WORK folder. `KIRK_TEST_CONTAINER=yes kirkshell/ci.sh newest OUT` does everything the
-  Kirkshell workflow does, on a bare Arch chroot made for it. Both download the icons;
+  chroot in its WORK folder. `KIRK_TEST_CONTAINER=yes kirkshell/ci.sh OUT` does everything the
+  Kirkshell workflow does but the merge, on a bare Arch chroot made for it. Both download the icons;
   `KIRKSHELL_CONFLUX_REPO` and `KIRKSHELL_CONFLUX_COMMIT` can name a made-up set instead.
 - One window or scene on the real Hyprland, title bars included: Kirkshell's project has a test session with a
   pretend graphics card, `tests/session/run.sh SCRIPT` (not as root; `tools/pictures` uses it).
@@ -174,8 +180,9 @@ There's no way to try kirkus on real hardware from here, so:
   panel, and windows take 20 seconds). QEMU gets newer processors' vector instructions wrong: with `-cpu max`,
   Hyprland and windows crash or stay empty, which has nothing to do with kirkus. Blur and animations off in
   `~/.config/kirkshell/hyprland.lua` make it quicker. A touchpad can be made with uinput.
-- System Update: `tools/pretend-updates.sh FOLDER STATE` makes a pretend computer and GitHub in that state,
-  which `KIRK_TEST_*` variables point the window at. `backend.py` runs by itself too: it reads and writes lines
+- kirkus's pages and System Update's window: `tools/pretend-updates.sh FOLDER STATE` makes a pretend computer
+  and GitHub in that state, with snapshots and a firewall, which the `KIRK_TEST_*` variables in `FOLDER/env`
+  point Kirkshell and the window at. `backend.py` runs by itself too: it reads and writes lines
   of JSON. `kirk-update` and `kirk-auto-update` take `KIRK_TEST_ROOT` and `KIRK_TEST_BIN` the same way.
 - Update changes: `sudo tools/long-jump.sh WORK OLD_DAY` runs here too (about 25 GB; set `KIRK_TEST_CA`
   to the proxy's certificate). Mock tests of the package steps can't show what Arch's real packages do.
@@ -187,6 +194,7 @@ There's no way to try kirkus on real hardware from here, so:
   monitor's `screendump` and `sendkey` drive the menus. `kirk-grub-update` takes `KIRK_TEST_ROOT`.
 
 Not yet confirmed on real hardware: Kirkshell as kirkus ships it (`kirk-session`, `kirk-session-theme`, the
-ready-made parts, its login screen, moving over from Plasma), tap to click and the first-login touchpad question, "Physical
+ready-made parts, its login screen, moving over from Plasma), kirkus's pages in its settings (with Timeshift,
+ufw and polkit as they really are), tap to click and the first-login touchpad question, "Physical
 clicks: Ignore", the update system (the Arch date, `kirk-update`, System Update, going back, catching up in
 steps), and the self-contained GRUB from `kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).

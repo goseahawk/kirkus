@@ -4,27 +4,32 @@ import Quickshell
 import qs.common
 import qs.settings
 
-// The versions of kirkus this computer can switch to, with what's new in each, and going back
+// Versions, a part of Updates: the versions of kirkus this computer can switch to, with what's new in each, and
+// going back
 SettingsPage {
     id: page
 
-    required property var computer
-    required property var question
-    // The version whose notes are shown
-    property string open: ""
-    signal opened(string version)
-    // An update to one of them was asked for
-    signal started
-
+    readonly property var computer: Kirkus.computer
     readonly property var now: computer.now
     readonly property bool ready: now !== null
     readonly property bool arch: ready && now.arch
     readonly property bool waiting: !ready || now.busy || now.asking !== ""
 
     title: "Versions"
+    back: "updates"
+    backName: "Updates"
     description: "Each version is kirkus together with its own set of system software. Switching takes a few minutes and a restart; your files and apps stay as they are."
 
-    onShown: computer.ask("days")
+    onShown: {
+        computer.use(page);
+        computer.ask("days");
+    }
+    Component.onDestruction: computer.leave(page)
+
+    // An update to one of them was asked for: how it goes is on Updates
+    function started() {
+        Ui.settingsPage = "updates";
+    }
 
     // a.b.c.d as a number, to tell the newer one
     function order(version) {
@@ -69,11 +74,15 @@ SettingsPage {
         SettingRow {
             visible: page.ready && page.now.snapshots
             title: "Snapshots"
-            note: "Put the whole system back as it was before an update, with Timeshift. The boot menu can start them too."
+            note: "Put the whole system back as it was before an update. The boot menu can start them too."
 
+            // (in Kirkshell Settings, its Snapshots page; in System Update's own window, Timeshift)
             KButton {
-                text: "Open Timeshift"
-                onClicked: Quickshell.execDetached(["timeshift-launcher"])
+                text: Ui.settingsOpen ? "Show Snapshots" : "Open Timeshift"
+                onClicked: {
+                    if (Ui.settingsOpen) Ui.settingsPage = "snapshots";
+                    else Quickshell.execDetached(["timeshift-launcher"]);
+                }
             }
         }
     }
@@ -97,7 +106,7 @@ SettingsPage {
 
                     required property var modelData
                     required property int index
-                    readonly property bool open: page.open === modelData.version
+                    readonly property bool open: page.computer.openVersion === modelData.version
 
                     width: list.rowWidth
                     height: column.implicitHeight + 16
@@ -113,7 +122,7 @@ SettingsPage {
                         id: rowMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: page.opened(row.open ? "" : row.modelData.version)
+                        onClicked: page.computer.openVersion = row.open ? "" : row.modelData.version
                     }
 
                     ColumnLayout {
@@ -213,5 +222,9 @@ SettingsPage {
                 }
             }
         }
+    }
+
+    Question {
+        id: question
     }
 }

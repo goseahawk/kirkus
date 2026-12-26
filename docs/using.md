@@ -18,7 +18,7 @@ Your apps are in the launcher. Click the bird on the panel, or tap the **Meta** 
 Command on a Mac), and type what you're looking for.
 
 Settings are in **Kirkshell Settings**: your screens, sound, network, printers, colors, touchpad, accounts and
-the rest. Updates are in **System Update**, and [come by themselves](../UPDATING.md).
+the rest, and kirkus's [updates](../UPDATING.md), snapshots and firewall.
 
 The desktop is called [Kirkshell](https://github.com/goseahawk/Kirkshell). Its own guide says more about
 [the panel, windows and gestures](https://github.com/goseahawk/Kirkshell/blob/HEAD/docs/using.md) and
@@ -64,16 +64,18 @@ A snapshot is your system as it was at one moment. Unless you chose ext4 when yo
 every day, every week and before every update, and clears away old ones. If something breaks, you can
 [start your computer from one](../UPDATING.md#if-your-computer-doesnt-start-properly), and put it back.
 
-- They're in the **Timeshift** app. You can make your own there too.
-- They cover the system, not the files in your home folder. (You can add those in Timeshift > **Settings** >
-  **Users**.)
+- They're in Kirkshell Settings > **Snapshots**. Take one there before you change something that could go
+  wrong, or put the system back as it was: click a snapshot, then **Restore…**, and restart.
+- They cover the system, not the files in your home folder. (To add those, click **Open Timeshift…** at the
+  bottom of **Snapshots**, then **Settings** > **Users**.)
 - They're on the same disk, so they help after a bad update, not with a broken disk. Keep a real backup of
   your files somewhere else.
 
 ## Firewall
 
 It's on from the start: other computers can't connect to yours, and everything you do yourself works as usual.
-To change that, open **Firewall** from the launcher.
+To turn it off, or to let other computers connect to an app such as a game, open Kirkshell Settings >
+**Firewall**.
 
 ## Keyboard shortcuts
 

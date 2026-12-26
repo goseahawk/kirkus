@@ -21,9 +21,9 @@ install and use kirkus, see the [README](README.md).
 | `overlay/hardware/mac/` | added only on Intel Macs |
 | `branding/` | the logo files (`build/`) and the tools that make every screen image from them (`tools/`) |
 | `site/` | the website, published to GitHub Pages by `.github/workflows/website.yml` |
-| `kirkshell/` | brings Kirkshell, kirkus's desktop, into the project, and tries it out (see "Kirkshell") |
+| `kirkshell/` | kirkus's own Kirkshell, its desktop (`source/`), and the scripts that take in Kirkshell's new versions, put it in `overlay/installed` and try it out (see "Kirkshell") |
 | `.github/` | the Build ISO, Weekly release, Long jump test, Kirkshell, Pictures and Website workflows, and the weekly release's helper script |
-| `tools/` | Intel Mac boot troubleshooting (a read-only diagnosis script and a repair script), the long jump test (`long-jump.sh`), a pretend computer for System Update (`pretend-updates.sh`), and the pictures for the GitHub page and the website (`pictures/`) |
+| `tools/` | Intel Mac boot troubleshooting (a read-only diagnosis script and a repair script), the long jump test (`long-jump.sh`), a pretend computer for kirkus's pages in Kirkshell Settings (`pretend-updates.sh`), and the pictures for the GitHub page and the website (`pictures/`) |
 
 ## Building the ISO
 
@@ -219,22 +219,40 @@ until kirkus is that old, its first day).
 - When it fails, look for the first error in the log. Usually Arch changed something that needs a
   manual step (the fix goes in `before_step`), or a package has gone that `drop_gone_deps` can't remove.
 
-## System Update
+## kirkus in Kirkshell Settings
 
-The System Update app (`kirkus-auto-update.desktop`) looks and works like Kirkshell Settings, because it's made
-of the same parts. `kirk-system-update [updates | versions | history]` opens it with Quickshell, at that page;
-if it's open already, it comes to the front. It's in `/usr/share/kirkus/system-update`:
+kirkus's own Kirkshell (see "Kirkshell") has kirkus's pages in Settings: **Updates**, with **Versions** and
+**History** below it, **Snapshots** and **Firewall**. The panel's status button and Quick Settings show when a
+new version is ready, while an update runs (with its progress), and when the computer needs a restart. **About**
+has kirkus's version and its Arch date. They're in `kirkshell/source/quickshell/kirkus` (`qs.kirkus`):
 
-- **`shell.qml` and the pages** only show things. `common` and `settings` are links to Kirkshell's folders, so
-  the colours, light or dark, and every button and switch are Kirkshell's, and change along with it.
-  `kirkshell/check.sh` opens the window with every new Kirkshell, so one that changes a part the window uses
-  doesn't come in until the window fits it. Only use what the Kirkshell in `overlay/` has.
+- `pages.js` adds the pages to Settings' list and its search (and the launcher's), `SettingsPages.qml` to its
+  window. A page can name the one it belongs to (`back`): Versions and History have a link back to Updates
+  above their title.
+- `Kirkus.qml` reads and watches what all of them show: `/etc/kirk-release`, `/run/kirkus` (`kirk-update`'s
+  status, a restart needed, a snapshot restored) and `/var/lib/kirkus/newest` (the version
+  `kirk-auto-update` found, in either automatic mode; it goes when that version is installed, or automatic
+  updates are turned off). Nothing runs on a clock. The folders have to be there to be watched:
+  `tmpfiles.d/kirkus.conf`.
+- `kirk-system-update [updates | versions | history | snapshots | firewall]` opens Settings at that page
+  (`qs ipc call kirkus open PAGE`, `KirkusShell.qml`).
+
+The rest of Kirkshell only has small changes for them, each marked `kirkus:` (see "Kirkshell").
+
+### System Update
+
+The pages for updates were System Update's, a window of its own, and they still work there:
+`kirk-system-update` opens it (`/usr/share/kirkus/system-update`) where kirkus's Kirkshell isn't running, with
+a copy of your own, say. `kirkus`, `common` and `settings` there are links to Kirkshell's folders, so it's the
+same pages and parts. `kirkshell/check.sh` opens it too.
+
+- **The pages** only show things.
 - **`backend.py`** does the rest, as the user. It reads `kirk-update --status`, `/run/kirkus` and the history,
   asks GitHub's API for the releases, raw.githubusercontent.com for each one's `arch-date` and, in Arch mode,
-  archlinux.org for the news, and tells the window what to show as lines of JSON. The window sends back what's
-  clicked. Both are explained at the top of the file.
+  archlinux.org for the news, and tells the pages what to show as lines of JSON. They send back what's
+  clicked. Both are explained at the top of the file (and `Computer.qml`).
 
-What it shows:
+What they show:
 
 - **Updates:** a card with the current state (checking, up to date, a new version, running with progress and
   its output, finished, didn't finish, skipped because the computer went back from it), automatic updates,
@@ -248,10 +266,26 @@ Changes take effect at once, like Kirkshell's, and go through pkexec, which asks
 `kirk-auto-update on|notify|off`. `--start` starts `kirk-update-now.service` or
 `kirk-update-goto@VERSION.service`, so closing the window never stops an update.
 
-- If the window can't open, `kirk-auto-update-settings` does: the setting alone, with kdialog.
+- If neither can open, `kirk-auto-update-settings` does: the setting alone, with kdialog.
 - What's New shows each release's notes up to the line `<!-- end of notes -->`, which the Build ISO
   workflow puts above the install instructions.
-- `tools/pretend-updates.sh` makes pretend computers to try it on, in any state.
+- `tools/pretend-updates.sh` makes pretend computers to try the pages on, in any state, with snapshots and a
+  firewall too.
+
+### Snapshots and Firewall
+
+- **Snapshots** runs `kirk-snapshots` with pkexec (`org.kirkus.snapshots`: listing them asks for no password,
+  the rest for an administrator's): `list`, `take`, `delete NAME`, `restore NAME`, and
+  `schedule daily|weekly|off`, which sets Timeshift's settings as the installer does (every day: the daily and
+  the weekly ones). It reads `timeshift --list`.
+- A restored snapshot only comes back at the next start (Timeshift, on Btrfs). Until then
+  `/run/kirkus/restored` names it, the panel asks for a restart, `kirk-update` refuses and automatic updates
+  wait: an update would go into the system that is about to be put aside.
+- Started from a snapshot in the boot menu (grub-btrfs names it on the kernel's command line), the page offers
+  to restore that one. **Open Timeshift…** has the rest: snapshots of home folders, the files in a snapshot.
+- **Firewall** reads `/etc/ufw/ufw.conf`, and turns ufw on or off with `kirk-firewall on|off`
+  (`org.kirkus.firewall`); the first time, that's `kirk-firewall-setup`. **Edit Rules…** opens KDE's firewall
+  settings (plasma-firewall), which have no entry in the launcher any more.
 
 ## The installer
 
@@ -459,15 +493,16 @@ Conflux icons, so their author is named on both pages; keep that.
 
 Subvolumes: `@` (/), `@home` (/home), `@log`, `@cache` (pacman cache). Timeshift is pre-configured in
 Btrfs mode with daily and weekly snapshots of `@`. Your `/home` is **not** included by default; change
-that in Timeshift → Settings → Users.
+that in Timeshift → Settings → Users (Kirkshell Settings → Snapshots → Open Timeshift…).
 
 - A baseline "Fresh install" snapshot is made on first boot.
 - A snapshot is taken before every kirkus update and going back (`kirk-update`), and before upgrades
   of the kernel, systemd, GRUB, mesa, the desktop and the Wi-Fi driver made any other way (at most one every
   2 hours). They're tagged daily, so Timeshift keeps the newest 5.
 - `grub-btrfs` adds a snapshots submenu to GRUB. Boot any snapshot read-only to test it, then restore
-  it for real from Timeshift.
-- `sudo timeshift --list`, `sudo timeshift --create`, or the Timeshift app.
+  it for real in Kirkshell Settings → Snapshots.
+- Kirkshell Settings → Snapshots (see "Snapshots and Firewall"), `sudo timeshift --list`,
+  `sudo timeshift --create`, or Timeshift's own window.
 - Snapshots live on the same disk, so they protect against a bad update, not a dead disk. Keep real
   backups of /home.
 - ext4 skips all of this; choose it in the installer.
@@ -475,36 +510,50 @@ that in Timeshift → Settings → Users.
 ## Kirkshell
 
 kirkus's desktop is [Kirkshell](https://github.com/goseahawk/Kirkshell): Hyprland with a panel, launcher
-and settings of its own, and KDE's apps (Dolphin, Konsole, Discover). It's a project of its own. kirkus
-carries a copy in `overlay/installed`, so each kirkus version has the Kirkshell that was tried with its
-Arch packages, and going back takes both back.
+and settings of its own, and KDE's apps (Dolphin, Konsole, Discover). It's a project of its own, for anyone on
+Arch. kirkus has its own version of it, with kirkus's pages in its settings and kirkus's updates on its panel
+(see "kirkus in Kirkshell Settings"), and carries it in `overlay/installed`, so each kirkus version has the
+Kirkshell that was tried with its Arch packages, and going back takes both back.
 
-**Bringing in a version.** `kirkshell/update.sh [REF]` downloads Kirkshell and puts its files where every
-account finds them: itself in `/usr/share/kirkshell`, its services in `/usr/lib/systemd/user`, its login
-screen where SDDM looks, and its administrator helper, app menu, portal settings and menu entry in the system's
-own folders. (Kirkshell's own installer sets it up in one account's home folder.) Beside them it notes the version, the packages Kirkshell
-needs (`packages`) and those it only uses (`packages-kept`), for the installer and the updates, and the steps
-of Kirkshell's own installer (`installer-steps.sh`), for `kirk-session` and `kirk-session-theme`. Don't edit
-those files in kirkus: change Kirkshell, then bring it in. When Kirkshell's installer does something the script
-doesn't know (a file for the system, a font, a new step for an account), it stops and says where to look. What
-Kirkshell only uses from its own folder comes along by itself. After a change to the bird, run it again (the
-Kirkshell workflow, with the version kirkus has): Kirkshell's login screen has a copy of it.
+**kirkus's own Kirkshell** is in `kirkshell/source`: Kirkshell's repository, with kirkus's changes made in the
+same commits as the rest of kirkus. `kirkshell/upstream` names the version of Kirkshell it has taken in last.
 
-**The Kirkshell workflow** (`.github/workflows/kirkshell.yml`) does that on GitHub, in an Arch container
-brought to `arch-date` (`kirkshell/ci.sh`). It takes the newest version from Kirkshell's default branch, runs
+- **To change it,** edit `kirkshell/source`, run `kirkshell/update.sh`, try it and commit both. kirkus's own
+  parts go in `quickshell/kirkus`. Changes to Kirkshell's own files are few and small, each marked `kirkus:`,
+  next to lines that seldom change: where Kirkshell changes the same lines, the two clash. What would suit
+  everyone on Arch goes into Kirkshell itself, and comes back from there.
+- **Kirkshell's new versions** come in with `kirkshell/merge.sh [REF]`: a git merge of what changed in
+  Kirkshell since `upstream`, with kirkus's changes kept (`git subtree`, squashed, so Kirkshell's history stays
+  out of kirkus's). Where they clash, git stops and names the files: keep both changes and commit.
+- **`kirkshell/update.sh`** puts it where every account finds it: itself in `/usr/share/kirkshell`, its
+  services in `/usr/lib/systemd/user`, its login screen where SDDM looks, and its administrator helper, app
+  menu, portal settings and menu entry in the system's own folders. (Kirkshell's own installer sets it up in one
+  account's home folder.) Beside them it notes the version, the packages Kirkshell needs (`packages`) and those
+  it only uses (`packages-kept`), for the installer and the updates, and the steps of Kirkshell's own installer
+  (`installer-steps.sh`), for `kirk-session` and `kirk-session-theme`. Don't edit those files in
+  `overlay/installed`: change `kirkshell/source`, then run it. When Kirkshell's installer does something the
+  script doesn't know (a file for the system, a font, a new step for an account), it stops and says where to
+  look. What Kirkshell only uses from its own folder comes along by itself. After a change to the bird, run it
+  again: Kirkshell's login screen has a copy of it.
+
+**The Kirkshell workflow** (`.github/workflows/kirkshell.yml`) does all of that on GitHub, in an Arch container
+brought to `arch-date` (`kirkshell/ci.sh`). It merges Kirkshell's newest version (from its default branch), runs
 Kirkshell's own tests, and opens the desktop as a new account gets it (`kirkshell/check.sh`): Dolphin and
-Konsole, the launcher, every page of Kirkshell Settings and of System Update, the lock, login and log out
-screens. Hyprland needs a
-graphics card, so sway and `mock-hyprland.py` stand in for it. The pictures are kept with the run; have a
-look at them. If everything passes, it commits that version to main.
+Konsole, the launcher, every page of Kirkshell Settings, kirkus's in each state, the panel and Quick Settings
+while an update is ready, running or waiting for a restart, System Update's own window, the lock, login and log
+out screens. Hyprland needs a graphics card, so sway and `mock-hyprland.py` stand in for it. The pictures are
+kept with the run; have a look at them. If everything passes, it commits that to main.
 
-- If the newest version doesn't pass, kirkus keeps the one it has, and an issue says why (it's closed when a
-  later one passes). That version is tried again once a day, a newer one within the hour. If the one kirkus has doesn't pass either, the run fails and the weekly release waits.
-  That's to be expected now and then: a new Hyprland can need a change in Kirkshell.
-- It looks every hour whether there's a newer Kirkshell than the one in main, so a release published by hand,
-  and `kirk-update --main`, are hardly ever behind; in every weekly release, with the new Arch date; when
-  `arch-date` or `kirkshell/` change on main, with the version kirkus has; and by hand (Actions → Kirkshell
-  → Run workflow), to have a new Kirkshell in main right away. Publishing a release is a step of its own.
+- If Kirkshell's newest version clashes with kirkus's changes, or doesn't pass, kirkus keeps the one it has,
+  and an issue says why (it's closed when a later one goes in). That version is tried again once a day, a newer
+  one within the hour. To take it in anyway, run `kirkshell/merge.sh` here, put right what clashes or doesn't
+  pass, run `update.sh` and commit. If the one kirkus has doesn't pass either, the run fails and the weekly
+  release waits. That's to be expected now and then: a new Hyprland can need a change in Kirkshell.
+- It looks every hour whether Kirkshell has changed since the version kirkus's has taken in, so a release
+  published by hand, and `kirk-update --main`, are hardly ever behind; in every weekly release, with the new
+  Arch date; when `arch-date` or `kirkshell/` change on main, with kirkus's Kirkshell as it is; and by hand
+  (Actions → Kirkshell → Run workflow), to have Kirkshell's newest changes in main right away. Publishing a
+  release is a step of its own.
 - What Hyprland does itself (moving windows, title bars, gestures) isn't covered. Try that on a real
   computer, or, slowly, on an installed disk image in QEMU (`-device virtio-vga -cpu Nehalem`; software
   graphics are enough for Hyprland, but not with QEMU's newer processors, on which windows crash).
@@ -530,8 +579,10 @@ installer has all of this done beforehand for the account it makes (`kirk-sessio
 
 **A copy of your own.** An account can also have Kirkshell from its own installer, in
 `~/.local/share/kirkshell`, to try a change or a newer version. `kirk-session` uses that one for as long as
-it's newer than kirkus's or has changes of yours; `kirkshell uninstall` removes it. In the Kirkshell that comes
-with kirkus, `kirkshell update` only says that updates come with kirkus (`kirkshell/install.sh`).
+it's newer than the version of Kirkshell kirkus's has taken in, or has changes of yours; `kirkshell uninstall`
+removes it. It doesn't have kirkus's pages: `kirk-system-update` opens System Update's own window then. In the
+Kirkshell that comes with kirkus, `kirkshell update` only says that updates come with kirkus
+(`kirkshell/install.sh`).
 
 **Updates** swap `/usr/share/kirkshell` for the new one in one go, so a desktop that's running keeps its files
 until the next login. The old folder goes at the next start (`tmpfiles.d/kirkshell.conf`).

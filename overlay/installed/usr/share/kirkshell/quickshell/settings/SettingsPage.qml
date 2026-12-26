@@ -9,6 +9,9 @@ Item {
 
     property string title: ""
     property string description: ""
+    // kirkus: the page this one is a part of ("updates"), with a way back to it above the title, and its name
+    property string back: ""
+    property string backName: ""
     // The window's DropDownLayer, for the choice boxes
     property Item popupLayer: null
     default property alias content: body.data
@@ -36,6 +39,39 @@ Item {
             x: Math.round((flick.width - width) / 2)
             y: 26
             spacing: 4
+
+            // kirkus: the way back to the page this one is a part of
+            Item {
+                visible: page.back !== ""
+                Layout.bottomMargin: 6
+                implicitWidth: backRow.implicitWidth
+                implicitHeight: backRow.implicitHeight
+
+                Row {
+                    id: backRow
+                    spacing: 2
+
+                    LineIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "chevron-left"
+                        size: 16
+                        color: backWords.color
+                    }
+                    KText {
+                        id: backWords
+                        text: page.backName
+                        color: backMouse.containsMouse ? Theme.text : Theme.accentWords
+                        font.weight: Font.Medium
+                    }
+                }
+                MouseArea {
+                    id: backMouse
+                    anchors.fill: parent
+                    anchors.margins: -5
+                    hoverEnabled: true
+                    onClicked: Ui.settingsPage = page.back
+                }
+            }
 
             KText {
                 Layout.fillWidth: true

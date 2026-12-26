@@ -4,15 +4,12 @@ import Quickshell
 import qs.common
 import qs.settings
 
-// Whether there's an update, installing it, and how the next ones come
+// Updates, in Kirkshell Settings (and System Update's own window): whether there's a new version of kirkus,
+// installing it, and how the next ones come. Versions and History are part of it.
 SettingsPage {
     id: page
 
-    required property var computer
-    required property var question
-    // Show a version on the Versions page ("": just the page)
-    signal showVersion(string version)
-
+    readonly property var computer: Kirkus.computer
     readonly property var now: computer.now
     readonly property bool ready: now !== null
     // An update's output is shown
@@ -24,6 +21,15 @@ SettingsPage {
 
     title: "Updates"
     description: ready ? now.about : ""
+
+    onShown: computer.use(page)
+    Component.onDestruction: computer.leave(page)
+
+    // Versions, with one version's notes open ("": none)
+    function showVersion(version) {
+        computer.openVersion = version;
+        Ui.settingsPage = "versions";
+    }
 
     function problem(where) {
         return ready && now.problem.where === where ? now.problem.text : "";
@@ -71,7 +77,7 @@ SettingsPage {
         }
         function onDone(what) {
             if (what !== "arch" || page.wanted !== true) return;
-            page.question.ask({
+            question.ask({
                 title: "Arch mode is on. Update now?",
                 text: "Your computer gets the newest software Arch Linux has published. If Arch has posted news since your last update, read that first.",
                 yes: "Update Now",
@@ -94,6 +100,20 @@ SettingsPage {
             KButton {
                 text: "Restart Now"
                 primary: true
+                onClicked: page.computer.ask("restart")
+            }
+        }
+    }
+    // (a snapshot restored on Snapshots comes back as the computer restarts; kirk-update waits for that)
+    Card {
+        visible: Kirkus.restored !== "" && !(page.ready && page.now.restart)
+
+        SettingRow {
+            title: "Restart to finish restoring a snapshot"
+            note: "kirkus doesn't update until then."
+
+            KButton {
+                text: "Restart Now"
                 onClicked: page.computer.ask("restart")
             }
         }
@@ -181,6 +201,28 @@ SettingsPage {
         }
     }
 
+    // ---- More about them
+    Card {
+        SettingRow {
+            title: "Versions"
+            note: "What's new in each version of kirkus."
+
+            KButton {
+                text: "Show Versions"
+                onClicked: page.showVersion("")
+            }
+        }
+        SettingRow {
+            title: "History"
+            note: "Every update this computer has had."
+
+            KButton {
+                text: "Show History"
+                onClicked: Ui.settingsPage = "history"
+            }
+        }
+    }
+
     // ---- What most people never need
     KButton {
         text: "Advanced Options"
@@ -199,5 +241,9 @@ SettingsPage {
             checked: page.ready && page.now.arch
             onToggled: on => page.archMode(on)
         }
+    }
+
+    Question {
+        id: question
     }
 }

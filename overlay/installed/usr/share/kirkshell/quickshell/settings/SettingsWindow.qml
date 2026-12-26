@@ -2,6 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.common
+// kirkus: its own pages
+import qs.kirkus
+import "../kirkus/pages.js" as KirkusPages
 
 // Kirkshell Settings: everything there is to set, from the screens to the
 // people who use the computer. One page each (Ui.settingsPages), listed in
@@ -20,8 +23,9 @@ FloatingWindow {
     readonly property var stackOrder: ["displays", "sound", "network", "bluetooth", "printers", "power",
         "notifications", "appearance", "touchpad", "mouse", "keyboard", "desktop", "windows",
         "apps", "startup", "users", "region", "datetime", "about"]
-    readonly property int current: Math.max(0, stackOrder.indexOf(Ui.settingsPage))
-    readonly property string currentId: stackOrder[current]
+    // (kirkus: with its own pages after them, kirkus/pages.js; Versions and History are Updates' in the sidebar)
+    readonly property int current: Math.max(0, stackOrder.concat(KirkusPages.stack).indexOf(Ui.settingsPage))
+    readonly property string currentId: KirkusPages.sidebar(stackOrder.concat(KirkusPages.stack)[current])
 
     // The sidebar: the pages found by "Find a setting", with a gap where a
     // new group starts
@@ -219,6 +223,11 @@ FloatingWindow {
                         popupLayer: dropLayer
                     }
                     AboutPage {
+                        popupLayer: dropLayer
+                    }
+
+                    // kirkus: its own pages
+                    SettingsPages {
                         popupLayer: dropLayer
                     }
                 }

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Takes the pictures of kirkus on its GitHub page and website: the desktop in dark and light mode, the
-# launcher, Quick Settings, System Update, the live USB's start screen and the boot menu.
+# launcher, Quick Settings, Updates in Settings, the live USB's start screen and the boot menu.
 # They're real, except for what's on them: the files, networks, battery and snapshots are made up.
 #
 #     tools/pictures/take.sh ACCOUNT KIRKSHELL OUT [PART...]
@@ -41,7 +41,7 @@ jobs=()
 trap 'kill "${jobs[@]}" 2>/dev/null || true; rm -rf -- "$t"' EXIT
 mkdir -p "$out" "$t"/{bin,out}
 
-# What System Update shows: a new version
+# What Updates shows: a new version
 "$here/../pretend-updates.sh" "$t/updates" ready
 mapfile -t updates < "$t/updates/env"
 # A screen with a brightness

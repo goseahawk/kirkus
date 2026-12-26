@@ -8,7 +8,9 @@
 #            finish is tried again once a day, and you're told once.
 #   notify   a notification when a new kirkus version is ready (once per version), nothing else
 #   no       nothing
-# The update itself is kirk-update. Versions this computer went back from are left alone.
+# The update itself is kirk-update. Versions this computer went back from are left alone. A new version
+# that's ready is noted in /var/lib/kirkus/newest (empty if there's none), which the panel shows until
+# it's installed.
 #
 # In Arch mode (packages straight from Arch Linux), nobody has read Arch's news for you: when Arch has
 # posted news since the last update, automatic updates wait, and say so once. Updating by hand (after
@@ -27,6 +29,7 @@ BIN=${KIRK_TEST_BIN:-/usr/local/bin}
 CONF=$R/etc/kirk-update.conf
 TIMER=kirk-auto-update.timer
 DAYS=7
+NEWEST=$R/var/lib/kirkus/newest
 
 set_conf() {   # set_conf KEY VALUE in the config file
   touch "$CONF"
@@ -43,7 +46,7 @@ case ${1:-} in
     set_conf AUTO_SYSTEM_UPDATE "$v"
     # AUTO_UPDATE=no is the older way of saying "notify"; choosing "on" means on
     if [[ $v == yes ]] && grep -q '^AUTO_UPDATE=no' "$CONF"; then set_conf AUTO_UPDATE yes; fi
-    if [[ $v == no ]]; then systemctl disable --now "$TIMER" >/dev/null 2>&1
+    if [[ $v == no ]]; then systemctl disable --now "$TIMER" >/dev/null 2>&1; rm -f "$NEWEST"
     else systemctl enable --now "$TIMER" >/dev/null 2>&1; fi
     case $v in
       yes)    echo "Automatic updates are on." ;;
@@ -71,13 +74,15 @@ esac
 # ------------------------------------------------------------------------------------------ --auto
 STATE=$("$BIN/kirk-update" --status)
 mode=$(key AUTO)
-[[ $mode == yes || $mode == notify ]] || { echo "Automatic updates are off."; exit 0; }
+[[ $mode == yes || $mode == notify ]] || { echo "Automatic updates are off."; rm -f "$NEWEST"; exit 0; }
 
 newest=$("$BIN/kirk-update" --newest)
 if (( $? != 0 )); then
   echo "Couldn't reach GitHub to check for a new version of kirkus."
   newest=""
   [[ $mode == notify ]] && exit 0
+else
+  mkdir -p "${NEWEST%/*}" && printf '%s\n' "$newest" > "$NEWEST.new" && chmod 644 "$NEWEST.new" && mv -f "$NEWEST.new" "$NEWEST"
 fi
 
 if [[ $mode == notify ]]; then
@@ -132,5 +137,7 @@ if nmcli -t -f GENERAL.METERED device show 2>/dev/null | grep -q ':yes'; then
   echo "Metered connection; trying again later."; exit 0
 fi
 
+# a snapshot restored comes back as the computer restarts (kirk-snapshots), and would take an update with it
+if [[ -e $R/run/kirkus/restored ]]; then echo "A snapshot was restored; updating after the restart."; exit 0; fi
 if [[ -n $newest ]]; then echo "kirkus $newest is out; updating."; else echo "A week since the last update; updating."; fi
 KIRK_AUTO=yes exec "$BIN/kirk-update"

@@ -31,7 +31,7 @@ by Arch Linux.
       <b>Easy to install.</b> Start from a USB stick, connect to Wi-Fi, and answer a few questions.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/pictures/system-update.webp" alt="System Update, saying that a new version of kirkus is ready, with a button to update now"><br>
+      <img src="docs/pictures/system-update.webp" alt="Updates in Kirkshell Settings, saying that a new version of kirkus is ready, with a button to update now"><br>
       <b>Updates that take care of themselves.</b> A new version every week, with software that others have tried first.
     </td>
   </tr>
@@ -67,7 +67,7 @@ by Arch Linux.
 - **Snapshots of your system** are taken every day, every week and before every update, without filling
   your disk.
 - **A desktop with everything in its place.** Windows float and snap, the panel has your apps and the clock,
-  and one app has all the settings. [Kirkshell's page](https://github.com/goseahawk/Kirkshell#readme) shows
+  and one app has all the settings, updates and snapshots included. [Kirkshell's page](https://github.com/goseahawk/Kirkshell#readme) shows
   the rest.
 - **A firewall is on from the start.** It keeps other computers out, without getting in the way of anything
   you do.
