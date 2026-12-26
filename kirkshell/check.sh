@@ -233,7 +233,8 @@ snapshot=$(sed -n 5p "$pretend/snapshots" | cut -f1)
 echo "rw rootflags=subvol=timeshift-btrfs/snapshots/$snapshot/@ quiet" > "$pretend/proc/cmdline"
 echo overlay > "$pretend/fs"
 shell settings open updates
-sleep 1
+sleep 2
+picture settings-updates-booted
 shell settings open snapshots
 sleep 2
 picture settings-snapshots-booted

@@ -29,6 +29,7 @@ BIN=${KIRK_TEST_BIN:-/usr/local/bin}
 CONF=$R/etc/kirk-update.conf
 TIMER=kirk-auto-update.timer
 DAYS=7
+LOCK=$R/run/kirkus/lock               # held while kirk-update runs
 NEWEST=$R/var/lib/kirkus/newest
 
 set_conf() {   # set_conf KEY VALUE in the config file
@@ -62,7 +63,7 @@ case ${1:-} in
       *)      echo "Automatic updates: off" ;;
     esac
     l=$(key LAST_UPDATE)
-    [[ -n $l ]] && echo "Last update: $(date -d "@$l" '+%A %-d %B %Y, %H:%M')"
+    [[ -n $l ]] && echo "Last update: $(date -d "@$l" '+%A, %B %-d, %Y, %H:%M')"
     exit 0 ;;
   now)
     need_root "$@"
@@ -72,18 +73,24 @@ case ${1:-} in
 esac
 
 # ------------------------------------------------------------------------------------------ --auto
+# An update that's running brings the new version itself (pacman starts this in the middle of one)
+if [[ -e $LOCK ]] && ! ( flock -n 9 ) 9<"$LOCK"; then echo "An update is running; looking again later."; exit 0; fi
+# A snapshot restored comes back as the computer restarts (kirk-snapshots), and would take an update with it. Started
+# from one in the boot menu, an update wouldn't be in the system that starts next either.
+if [[ -e $R/run/kirkus/restored ]]; then echo "A snapshot was restored; updating after the restart."; exit 0; fi
+if grep -q 'timeshift-btrfs/snapshots/' "$R/proc/cmdline" 2>/dev/null; then
+  echo "Started from a snapshot; updating once it's restored, or after a restart."; exit 0
+fi
 STATE=$("$BIN/kirk-update" --status)
 mode=$(key AUTO)
 [[ $mode == yes || $mode == notify ]] || { echo "Automatic updates are off."; rm -f "$NEWEST"; exit 0; }
 
-newest=$("$BIN/kirk-update" --newest)
-if (( $? != 0 )); then
-  echo "Couldn't reach GitHub to check for a new version of kirkus."
-  newest=""
-  [[ $mode == notify ]] && exit 0
-else
-  mkdir -p "${NEWEST%/*}" && printf '%s\n' "$newest" > "$NEWEST.new" && chmod 644 "$NEWEST.new" && mv -f "$NEWEST.new" "$NEWEST"
+if ! newest=$("$BIN/kirk-update" --newest); then
+  # (offline, most likely: an update would only fail now, and then wait a day)
+  echo "Couldn't reach GitHub to check for a new version of kirkus; trying again later."
+  exit 0
 fi
+mkdir -p "${NEWEST%/*}" && printf '%s\n' "$newest" > "$NEWEST.new" && chmod 644 "$NEWEST.new" && mv -f "$NEWEST.new" "$NEWEST"
 
 if [[ $mode == notify ]]; then
   [[ -n $newest ]] || { echo "No new version of kirkus."; exit 0; }
@@ -97,7 +104,7 @@ fi
 
 last=$(key LAST_UPDATE); last=${last:-0}; now=$(date +%s)
 if [[ -z $newest ]] && (( now - last < DAYS * 86400 )); then
-  echo "No new version of kirkus, and the last update was $(( (now - last) / 86400 )) days ago; nothing to do yet."
+  echo "No new version of kirkus, and the last update was less than a week ago; nothing to do yet."
   exit 0
 fi
 # Arch mode: news since the last update may ask for a manual step, so leave the update to the person
@@ -122,7 +129,7 @@ fi
 if IFS=$'\t' read -r t action _from to _day result < <(tail -n 1 "$R/var/log/kirkus/history" 2>/dev/null) \
    && [[ $action == update && $result == failed && $to == "${newest:-$(key VERSION)}" && $t =~ ^[0-9]+$ ]] \
    && (( now - t < 86400 )); then
-  echo "The update to kirkus $to didn't finish $(( (now - t) / 3600 )) hours ago; trying again tomorrow."
+  echo "The update to kirkus $to didn't finish less than a day ago; trying again tomorrow."
   exit 0
 fi
 # on battery? (a battery exists and no charger is plugged in)
@@ -137,7 +144,5 @@ if nmcli -t -f GENERAL.METERED device show 2>/dev/null | grep -q ':yes'; then
   echo "Metered connection; trying again later."; exit 0
 fi
 
-# a snapshot restored comes back as the computer restarts (kirk-snapshots), and would take an update with it
-if [[ -e $R/run/kirkus/restored ]]; then echo "A snapshot was restored; updating after the restart."; exit 0; fi
 if [[ -n $newest ]]; then echo "kirkus $newest is out; updating."; else echo "A week since the last update; updating."; fi
 KIRK_AUTO=yes exec "$BIN/kirk-update"

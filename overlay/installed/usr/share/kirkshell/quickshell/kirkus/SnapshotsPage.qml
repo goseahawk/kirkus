@@ -166,7 +166,7 @@ SettingsPage {
                 delete: "The snapshot wasn't deleted.",
                 restore: "The snapshot wasn't restored.",
                 schedule: "The schedule wasn't changed."
-            }[what] || "It didn't work.");
+            }[what] || "That didn't work.");
             page.load();
         }
     }
@@ -209,7 +209,7 @@ SettingsPage {
             note: {
                 const s = page.named(page.booted);
                 const when = s ? page.at(s.when) : "";
-                return `This is the system as it was ${/^(today|yesterday)/.test(when) ? "" : "on "}${when}. What you change now is gone when you restart. If everything works, restore this snapshot to keep it.`;
+                return `This is the system as it was ${/^(today|yesterday)/.test(when) ? "" : "on "}${when}. Your files stay, but what you change in the system now is gone when you restart. If everything works, restore this snapshot to keep it.`;
             }
 
             KButton {
@@ -363,7 +363,7 @@ SettingsPage {
                             KButton {
                                 visible: !row.busy
                                 text: "Delete…"
-                                enabled: page.doing === "" && Kirkus.restored !== row.modelData.name
+                                enabled: page.doing === "" && Kirkus.restored !== row.modelData.name && page.booted !== row.modelData.name
                                 onClicked: if (enabled) page.remove(row.modelData)
                             }
                             Item { Layout.fillWidth: true }
@@ -381,7 +381,7 @@ SettingsPage {
         note: "To take snapshots of your home folder too, or to look at the files in a snapshot."
 
         KButton {
-            text: "Open Timeshift…"
+            text: "Open Timeshift"
             onClicked: Quickshell.execDetached(["timeshift-launcher"])
         }
     }

@@ -87,4 +87,4 @@ Please report what isn't on this page, or doesn't help, on kirkus's
 - What you did, what you expected, and what happened instead. A screenshot, if it's something you can see
   (press Print).
 - Your computer and its versions: **Copy Details** in Kirkshell Settings > **About**.
-- For an update: what `journalctl -u kirk-update-now -u kirk-auto-update` shows in Konsole.
+- For an update: what `journalctl -u 'kirk-*update*'` shows in Konsole.

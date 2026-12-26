@@ -27,14 +27,14 @@
 #
 # While it runs: progress in /run/kirkus/status (KEY=value lines: STATE starting|running|done|failed,
 # ACTION, TARGET version, TITLE, STEP, STEP_NO of STEPS, RESULT, STARTED, FINISHED, PID), the output in
-# /run/kirkus/update.log, and /run/kirkus/restart-needed once a restart is due. While a snapshot restored
-# with kirk-snapshots waits for the restart that brings it back (/run/kirkus/restored), nothing is updated:
-# it would be lost. Each run adds a line to
-# /var/log/kirkus/history:
+# /run/kirkus/update.log, and /run/kirkus/restart-needed once a restart is due. Nothing is updated while it
+# would be lost: while a snapshot restored with kirk-snapshots waits for the restart that brings it back
+# (/run/kirkus/restored), or started from a snapshot in the boot menu (the next start is of the usual system).
+# Each run adds a line to /var/log/kirkus/history:
 #     EPOCH <tab> ACTION <tab> FROM <tab> TO <tab> ARCH_DATE <tab> RESULT
 # ACTION is install, update, goto or main, or arch-on / arch-off for switching Arch mode (not updates);
 # ARCH_DATE is "arch" for updates in Arch mode; RESULT is ok or failed. It lives in /var/log so that
-# restoring a snapshot doesn't rewind it. Logs: journalctl -u kirk-update-now -u kirk-auto-update
+# restoring a snapshot doesn't rewind it. Logs: journalctl -u 'kirk-*update*'
 set -uo pipefail
 ARGS=("$@")
 R=${KIRK_TEST_ROOT:-}                 # tests only: a folder standing in for /
@@ -195,12 +195,24 @@ history_add() {   # history_add ACTION FROM TO ARCH_DATE RESULT
   chmod 644 "$HIST"
 }
 
+# Why nothing can be updated now: it would be gone once the computer restarts. Nothing if it can.
+lost_now() {
+  if [[ -e $RUN/restored ]]; then
+    echo "A snapshot was restored, and comes back when your computer restarts. Restart it first, then update."
+  elif grep -q 'timeshift-btrfs/snapshots/' "$R/proc/cmdline" 2>/dev/null; then
+    echo "Your computer is started from a snapshot, so an update would be gone when it restarts. Restore the snapshot or restart first."
+  fi
+}
+
 # begin ACTION TITLE STEPS: one update at a time; start the progress file and the log
 begin() {
+  local lost
+  lost=$(lost_now)
+  if [[ -n $lost ]]; then echo "$lost"; exit 1; fi
   mkdir -p "$RUN" && chmod 755 "$RUN"
   exec 9>"$LOCK"
   if ! flock -n 9; then
-    echo "Another kirkus update is running. Follow it in System Update, or: journalctl -f -u kirk-update-now -u kirk-auto-update"
+    echo "Another kirkus update is running. Follow it in System Update, or: journalctl -f -u 'kirk-*update*'"
     exit 0
   fi
   : > "$LOG"
@@ -211,7 +223,6 @@ begin() {
   write_status
   trap on_exit EXIT
   trap 'exit 1' INT TERM HUP
-  [[ ! -e $RUN/restored ]] || fail "A snapshot was restored, and comes back when your computer restarts. Restart it first, then update."
 }
 
 on_exit() {
@@ -415,7 +426,7 @@ do_update() {
     step 3 "Installing kirkus $target and its system software"
     # shellcheck disable=SC2046  # back_in_time prints nothing, or one word
     apply_fetched "$target" $(back_in_time) \
-      || fail "Installing kirkus $target didn't finish. Show details says why; try again later."
+      || fail "Installing kirkus $target didn't finish. Show Details says why; try again later."
     set_release_key SOURCE "release $target"
   elif [[ $ARCH_MODE == yes ]]; then
     step 3 "Installing the newest software from Arch Linux"
@@ -467,10 +478,10 @@ do_goto() {
   snapshot "Before ${verb,} kirkus $v"     # "Before going back to kirkus 26.11.28"
   step 2 "Installing kirkus $v and its system software"
   apply_fetched "$v" KIRK_ALLOW_DOWNGRADE=yes \
-    || fail "Installing kirkus $v didn't finish. Show details says why; try again later."
+    || fail "Installing kirkus $v didn't finish. Show Details says why; try again later."
   # in case that version's own script left packages newer than its day
   leave_gcc_libs
-  inhibit pacman -Syyuu --noconfirm "${LEAVE[@]}" 9>&- || fail "Couldn't take the system software back to kirkus $v. Try again later."
+  pacman_tries -Syyuu --noconfirm "${LEAVE[@]}" || fail "Couldn't take the system software back to kirkus $v. Try again later."
   set_release_key SOURCE "release $v"
   step 3 "Finishing"
   history_add goto "$FROM" "$TO" "$TO_DATE" ok
@@ -505,7 +516,7 @@ do_main() {
   step 2 "Installing them"
   # shellcheck disable=SC2046  # back_in_time prints nothing, or one word
   apply_fetched "$version" $(back_in_time) \
-    || fail "Installing the newest changes didn't finish. Show details says why."
+    || fail "Installing the newest changes didn't finish. Show Details says why."
   set_release_key SOURCE "main ${sha:0:7}"
   step 3 "Finishing"
   [[ $ARCH_MODE == yes ]] && TO_DATE=arch
@@ -555,8 +566,10 @@ do_status() {
 
 # sudo kirk-update --arch-mode on|off
 do_arch_mode() {
-  local want=$1 was=$ARCH_MODE day
+  local want=$1 was=$ARCH_MODE day lost
   [[ $want == on || $want == off ]] || usage
+  lost=$(lost_now)
+  if [[ -n $lost ]]; then echo "$lost"; exit 1; fi
   mkdir -p "$RUN" && chmod 755 "$RUN"
   exec 9>"$LOCK"
   flock -n 9 || { echo "An update is running. Try again once it has finished."; exit 1; }
@@ -580,7 +593,9 @@ do_arch_mode() {
 
 # pkexec kirk-update --start [--goto VERSION]: the same, as a service that outlives System Update's window
 do_start() {
-  local unit=kirk-update-now.service
+  local unit=kirk-update-now.service lost
+  lost=$(lost_now)
+  if [[ -n $lost ]]; then echo "$lost"; exit 1; fi
   if [[ -n ${1:-} ]]; then
     [[ $1 =~ $ver_re ]] || { echo "Not a kirkus version: '$1'"; exit 2; }
     unit="kirk-update-goto@$1.service"

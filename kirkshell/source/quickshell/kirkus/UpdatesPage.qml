@@ -114,7 +114,23 @@ SettingsPage {
 
             KButton {
                 text: "Restart Now"
+                primary: true
                 onClicked: page.computer.ask("restart")
+            }
+        }
+    }
+    // (nor does it started from a snapshot in the boot menu: the usual system wouldn't have the update)
+    Card {
+        visible: Kirkus.booted && Kirkus.restored === ""
+
+        SettingRow {
+            title: "Started from a snapshot"
+            note: "An update would be gone when you restart, so kirkus doesn't update now. Restore the snapshot to keep it, or restart as usual."
+
+            KButton {
+                visible: Ui.settingsOpen
+                text: "Show Snapshots"
+                onClicked: Ui.settingsPage = "snapshots"
             }
         }
     }
@@ -139,7 +155,7 @@ SettingsPage {
     // ---- How it stands
     StatusCard {
         card: page.computer.card
-        waiting: page.ready && page.now.asking !== ""
+        waiting: page.ready && page.now.asking !== "" || Kirkus.fleeting && page.computer.card.name !== "offline"
         detailed: page.detailed
         onClicked: button => page.clicked(button)
         onShowNews: page.showVersion(page.computer.versions.length > 0 ? page.computer.versions[0].version : "")
@@ -161,7 +177,7 @@ SettingsPage {
         }
         Note {
             Layout.leftMargin: 4
-            text: "Every update's whole output, in Konsole: journalctl -u kirk-update-now -u kirk-auto-update"
+            text: "Every update's whole output, in Konsole: journalctl -u 'kirk-*update*'"
         }
     }
 
@@ -233,7 +249,7 @@ SettingsPage {
         visible: page.advanced
 
         SwitchRow {
-            enabled: page.ready && page.now.asking === "" && !page.now.busy
+            enabled: page.ready && page.now.asking === "" && !page.now.busy && !Kirkus.fleeting
             title: "Arch mode"
             note: page.problem("arch") !== "" ? page.problem("arch")
                 : "Get system software straight from Arch Linux as soon as it's out, instead of a week later with kirkus's versions."

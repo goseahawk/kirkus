@@ -282,7 +282,9 @@ Changes take effect at once, like Kirkshell's, and go through pkexec, which asks
   `/run/kirkus/restored` names it, the panel asks for a restart, `kirk-update` refuses and automatic updates
   wait: an update would go into the system that is about to be put aside.
 - Started from a snapshot in the boot menu (grub-btrfs names it on the kernel's command line), the page offers
-  to restore that one. **Open Timeshift…** has the rest: snapshots of home folders, the files in a snapshot.
+  to restore that one, and doesn't delete it. Nothing updates then either: the update would go into the
+  snapshot, not into the system that starts next. **Open Timeshift** has the rest: snapshots of home folders,
+  the files in a snapshot.
 - **Firewall** reads `/etc/ufw/ufw.conf`, and turns ufw on or off with `kirk-firewall on|off`
   (`org.kirkus.firewall`); the first time, that's `kirk-firewall-setup`. **Edit Rules…** opens KDE's firewall
   settings (plasma-firewall), which have no entry in the launcher any more.
@@ -493,14 +495,15 @@ Conflux icons, so their author is named on both pages; keep that.
 
 Subvolumes: `@` (/), `@home` (/home), `@log`, `@cache` (pacman cache). Timeshift is pre-configured in
 Btrfs mode with daily and weekly snapshots of `@`. Your `/home` is **not** included by default; change
-that in Timeshift → Settings → Users (Kirkshell Settings → Snapshots → Open Timeshift…).
+that in Timeshift → Settings → Users (Kirkshell Settings → Snapshots → Open Timeshift).
 
 - A baseline "Fresh install" snapshot is made on first boot.
 - A snapshot is taken before every kirkus update and going back (`kirk-update`), and before upgrades
   of the kernel, systemd, GRUB, mesa, the desktop and the Wi-Fi driver made any other way (at most one every
   2 hours). They're tagged daily, so Timeshift keeps the newest 5.
-- `grub-btrfs` adds a snapshots submenu to GRUB. Boot any snapshot read-only to test it, then restore
-  it for real in Kirkshell Settings → Snapshots.
+- `grub-btrfs` adds a snapshots submenu to GRUB. Boot any snapshot to test it, then restore it for real in
+  Kirkshell Settings → Snapshots. (Timeshift's snapshots are writable: what the system changes meanwhile stays
+  in the snapshot. `@home` is the usual one.)
 - Kirkshell Settings → Snapshots (see "Snapshots and Firewall"), `sudo timeshift --list`,
   `sudo timeshift --create`, or Timeshift's own window.
 - Snapshots live on the same disk, so they protect against a bad update, not a dead disk. Keep real

@@ -77,7 +77,8 @@ it.)
 
 1. Restart, and tap **Esc** while the kirkus logo is on the screen. That opens the boot menu.
 2. Choose **kirkus snapshots**, then the snapshot from just before the update, then a line that
-   starts with **vmlinuz**. Your computer starts as it was then. What you change now is gone after a restart.
+   starts with **vmlinuz**. Your computer starts as it was then, with your files as they are now. What you
+   change in the system is gone after a restart, so kirkus doesn't update meanwhile.
 3. If everything works, open Kirkshell Settings > **Snapshots** and click **Restore…** to keep it. Then
    restart.
 
@@ -111,4 +112,4 @@ All of this works in Konsole too.
 | `sudo kirk-update --arch-mode on` (or `off`) | Turn Arch mode on or off |
 | `kirk-auto-update status` | Show how automatic updates are set, and when the last update was |
 | `sudo kirk-auto-update on` (or `notify`, `off`) | Set automatic updates |
-| `journalctl -u kirk-update-now -u kirk-auto-update` | Show what the updates did |
+| `journalctl -u 'kirk-*update*'` | Show what the updates did |

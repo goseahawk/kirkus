@@ -13,7 +13,7 @@ SettingsPage {
     readonly property var now: computer.now
     readonly property bool ready: now !== null
     readonly property bool arch: ready && now.arch
-    readonly property bool waiting: !ready || now.busy || now.asking !== ""
+    readonly property bool waiting: !ready || now.busy || now.asking !== "" || Kirkus.fleeting
 
     title: "Versions"
     back: "updates"
