@@ -39,6 +39,8 @@ if [[ " $scenes " == *" system-update "* ]]; then
   ipc settings close
   sleep 1
 fi
+# The rest without a new version waiting, which the panel and Quick Settings would show (take.sh's pretend computer)
+if [[ -n ${KIRK_TEST_ROOT:-} ]]; then : > "$KIRK_TEST_ROOT/var/lib/kirkus/newest"; fi
 
 app dolphin --new-window ~/Pictures
 place dolphin 64 92 812 506
