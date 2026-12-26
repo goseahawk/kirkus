@@ -1,10 +1,12 @@
 #!/bin/bash
 # A pretend computer to try kirkus's updates on, in the state you name: System Update's window
 # (kirk-system-update), or a whole desktop (Updates in Kirkshell Settings, and the panel) started with the same
-# settings. Run it again for another state: the window and the panel follow. It has snapshots and a firewall
-# too, for those pages of Settings: kirkus's own helpers (kirk-snapshots, kirk-firewall) run, with stand-ins for
-# Timeshift (its list is FOLDER/snapshots), ufw (FOLDER/etc/ufw/ufw.conf) and findmnt (FOLDER/fs, the file
-# system: btrfs, or ext4 for none).
+# settings. Run it again for another state: the window and the panel follow. It has snapshots, a firewall and
+# saved Wi-Fi networks too, for those pages of Settings: kirkus's own helpers (kirk-snapshots, kirk-firewall,
+# kirk-wifi-band) run, with stand-ins for Timeshift (its list is FOLDER/snapshots), ufw (FOLDER/etc/ufw/ufw.conf),
+# findmnt (FOLDER/fs, the file system: btrfs, or ext4 for none) and nmcli (FOLDER/wifi, the networks; FOLDER/bands,
+# where the one in use is around; FOLDER/5ghz, whether the computer has that: yes or no). The Network page runs the
+# nmcli on the PATH: put FOLDER/bin/nmcli there.
 #
 #     tools/pretend-updates.sh FOLDER [STATE]
 #     env $(cat FOLDER/env) kirk-system-update
@@ -196,6 +198,43 @@ cat > "$d/bin/kirk-firewall-setup" <<'END'
 d=$(cd "${0%/*}/.." && pwd)
 sed -i 's/^ENABLED=.*/ENABLED=yes/' "$d/etc/ufw/ufw.conf" && touch "$d/var/lib/kirk-firewall-setup"
 END
+# -------------------------------------------------------------------------------------- saved Wi-Fi networks
+cp "$here/overlay/installed/usr/local/bin/kirk-wifi-band" "$d/bin/"
+wifi() { printf '%s\t%s\t%s\t%s\t%s\n' "$1$1$1$1$1$1$1$1-0000-4000-8000-000000000000" "${@:2}"; }
+{ wifi 1 Nest yes yes; wifi 2 Café yes no; wifi 3 Office yes no a; wifi 4 "Guest network upstairs" no no; } > "$d/wifi"
+printf '%s\n' 2437 5180 > "$d/bands"
+echo yes > "$d/5ghz"
+cat > "$d/bin/nmcli" <<'END'
+#!/bin/bash
+# A stand-in for nmcli, on FOLDER/wifi (UUID <tab> NAME <tab> JOIN AUTOMATICALLY <tab> IN USE <tab> BAND, "a" for only
+# 5 GHz) and FOLDER/bands (MHz, a line for each access point of the network in use)
+d=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+list=$d/wifi
+each() { awk -F '\t' "$1" "$list"; }
+change() {      # change UUID WHAT: an awk statement for that network's line
+  awk -F '\t' -v OFS='\t' -v id="$1" "\$1 == id { $2 } { print }" "$list" > "$list.new" && mv -f "$list.new" "$list"
+}
+case "$*" in
+  *"NAME,UUID,TYPE,AUTOCONNECT,ACTIVE connection show") each '{ print $2 ":" $1 ":802-11-wireless:" $3 ":" $4 }' ;;
+  *"-f connection.uuid,802-11-wireless.band "*)
+    each '{ print "connection.uuid:" $1 "\n802-11-wireless.band:" $5 "\n" }' ;;
+  *"WIFI-PROPERTIES.5GHZ device show") printf '%s\n' GENERAL.TYPE:wifi "WIFI-PROPERTIES.5GHZ:$(<"$d/5ghz")" ;;
+  *"device show")
+    printf '%s\n' GENERAL.DEVICE:wlan0 GENERAL.TYPE:wifi "GENERAL.STATE:100 (connected)" \
+      "GENERAL.CONNECTION:$(each '$4 == "yes" { print $2 }')" IP4.ADDRESS[1]:192.168.1.20/24 IP4.GATEWAY:192.168.1.1 ;;
+  *"device status") each '$4 == "yes" { print "wlan0:wifi:connected:" $1 }' ;;
+  *"device wifi list "*) awk '{ print (NR == 1 ? "*" : " ") ":4E657374:" $1 " MHz:80:/ap/" $1 ":WPA2" }' "$d/bands" ;;
+  *"connection modify "* | *"connection delete "* | *"connection up "*)
+    sleep 1
+    [[ ! -e $d/fail ]] || { echo "Error: It didn't work." >&2; exit 1; }
+    case "$*" in
+      *" connection.autoconnect "*) change "$3" "\$3 = \"$5\"" ;;
+      *" 802-11-wireless.band "*) change "$4" "\$5 = \"$6\"" ;;
+      *"connection delete "*) change "$3" next ;;
+    esac ;;
+esac
+END
+printf '%s\n' '#!/bin/sh' '# (when an access point was last seen: just now)' 'echo i 4000000000' > "$d/bin/busctl"
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$d/bin/systemctl"
 chmod 755 "$d"/bin/*
 printf '%s\n' "KIRK_TEST_ROOT=$d" "KIRK_TEST_BIN=$d/bin" "KIRK_TEST_GITHUB=$d/github" "KIRK_TEST_ARCHNEWS=$d/news.xml" \

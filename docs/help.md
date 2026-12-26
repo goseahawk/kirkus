@@ -49,6 +49,11 @@ sudo systemctl restart sddm
 **Wi-Fi doesn't work.** Run `kirk-detect --summary` in Konsole to see which Wi-Fi chip kirkus found, and
 [report it](#report-a-problem).
 
+**My Bluetooth headphones cut out.** Wi-Fi on 2.4 GHz is often why. While headphones or a speaker are connected,
+kirkus moves Wi-Fi to 5 GHz by itself, if your network has that under the same name. To keep a network off 2.4 GHz
+all the time, open Kirkshell Settings > **Network**, and under **Saved networks** turn off **2.4 GHz** next to it.
+5 GHz doesn't reach as far: if Wi-Fi then stops working in some rooms, turn it back on.
+
 **My touchpad's click is stuck or broken.** Tap to click instead. So that a stuck click doesn't get in the way,
 open Kirkshell Settings > **Touchpad** and set **Physical clicks** to **Ignore them**. (With more than one
 touchpad, choose it first.) It takes effect the next time you log in.

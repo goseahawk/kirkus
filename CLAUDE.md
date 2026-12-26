@@ -184,6 +184,10 @@ There's no way to try kirkus on real hardware from here, so:
   and GitHub in that state, with snapshots and a firewall, which the `KIRK_TEST_*` variables in `FOLDER/env`
   point Kirkshell and the window at. `backend.py` runs by itself too: it reads and writes lines
   of JSON. `kirk-update` and `kirk-auto-update` take `KIRK_TEST_ROOT` and `KIRK_TEST_BIN` the same way.
+- `kirk-wifi-band` (Wi-Fi to 5 GHz while Bluetooth headphones are connected): `tools/wifi-band-test.py` has every
+  case, with stand-ins. They can't show what NetworkManager really does with it; QEMU as for boot changes below
+  can, with `mac80211_hwsim` (`channels=2`, or a scan finds nothing while it's connected), two hostapd access
+  points of one name in a network namespace, and a Bluetooth adapter of your own on `/dev/vhci`.
 - Update changes: `sudo tools/long-jump.sh WORK OLD_DAY` runs here too (about 25 GB; set `KIRK_TEST_CA`
   to the proxy's certificate). Mock tests of the package steps can't show what Arch's real packages do.
 - Boot changes: QEMU with OVMF works, without KVM (a minute or two per boot). pacstrap a small Btrfs
@@ -195,6 +199,7 @@ There's no way to try kirkus on real hardware from here, so:
 
 Not yet confirmed on real hardware: Kirkshell as kirkus ships it (`kirk-session`, `kirk-session-theme`, the
 ready-made parts, its login screen, moving over from Plasma), kirkus's pages in its settings (with Timeshift,
-ufw and polkit as they really are), tap to click and the first-login touchpad question, "Physical
-clicks: Ignore", the update system (the Arch date, `kirk-update`, System Update, going back, catching up in
-steps), and the self-contained GRUB from `kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).
+ufw and polkit as they really are), tap to click and the first-login touchpad question, "Physical clicks:
+Ignore", `kirk-wifi-band` and its switch in Network (with the Mac's `wl` above all), the update system (the
+Arch date, `kirk-update`, System Update, going back, catching up in steps), and the self-contained GRUB from
+`kirk-grub-update` (booted in QEMU with OVMF only, not on a Mac).

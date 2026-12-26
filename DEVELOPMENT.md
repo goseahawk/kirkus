@@ -23,7 +23,7 @@ install and use kirkus, see the [README](README.md).
 | `site/` | the website, published to GitHub Pages by `.github/workflows/website.yml` |
 | `kirkshell/` | kirkus's own Kirkshell, its desktop (`source/`), and the scripts that take in Kirkshell's new versions, put it in `overlay/installed` and try it out (see "Kirkshell") |
 | `.github/` | the Build ISO, Weekly release, Long jump test, Kirkshell, Pictures and Website workflows, and the weekly release's helper script |
-| `tools/` | Intel Mac boot troubleshooting (a read-only diagnosis script and a repair script), the long jump test (`long-jump.sh`), a pretend computer for kirkus's pages in Kirkshell Settings (`pretend-updates.sh`), and the pictures for the GitHub page and the website (`pictures/`) |
+| `tools/` | Intel Mac boot troubleshooting (a read-only diagnosis script and a repair script), the long jump test (`long-jump.sh`), a pretend computer for kirkus's pages in Kirkshell Settings (`pretend-updates.sh`), the test of `kirk-wifi-band` (`wifi-band-test.py`), and the pictures for the GitHub page and the website (`pictures/`) |
 
 ## Building the ISO
 
@@ -711,6 +711,32 @@ events. Anything else in that file is kept. Libinput reads it when the desktop s
 screen. The script's comment lists its commands (`status`, `list`, `set`), which Kirkshell relies on. An
 earlier kirkus ignored every touchpad's clicks in one section: the first change replaces it with a
 section per touchpad.
+
+## Wi-Fi and Bluetooth sound
+
+Bluetooth is on 2.4 GHz. In many computers, Macs above all, it shares a chip or antennas with Wi-Fi, and while
+Wi-Fi is on 2.4 GHz too, headphones miss some of the sound. `kirk-wifi-band` keeps the two apart:
+
+- **By itself:** while Bluetooth headphones or a speaker are connected, it moves Wi-Fi from 2.4 to 5 GHz, if the
+  network it's on is in reach there with a signal of at least 50%. It doesn't wait for the sound to cut out,
+  which nothing tells it. `kirk-wifi-band@.service` runs it (as root) when a Bluetooth device connects (udev's
+  `90-kirk-wifi-band.rules`) and when Wi-Fi does (NetworkManager's `dispatcher.d/90-kirk-wifi-band`).
+- **The switch:** 2.4 GHz on or off for a saved network, in Kirkshell Settings → Network (`WifiBands.qml`, in
+  kirkus's part of Kirkshell). Off is NetworkManager's band "5 GHz (A)", which leaves out 6 GHz as well. It's only
+  there if the computer's Wi-Fi has 5 GHz.
+
+Moving means joining the network again, so Wi-Fi is gone for a few seconds. The saved network stays as it is: the
+band is set in memory (`nmcli connection modify --temporary`), and only until it has joined. Out of reach of
+5 GHz, NetworkManager joins it on 2.4 GHz again by itself, after 20 seconds or so. Nothing tells when 5 GHz is
+back, so from then on `kirk-wifi-band.timer` has it look every five minutes, as long as the headphones are
+connected.
+
+If 5 GHz can't be joined, it goes back to 2.4 GHz at once. The top of the script says what it leaves alone (a band
+somebody chose, a VPN, 5 GHz that didn't work…).
+`journalctl -t kirk-wifi-band` has what it did and why, and `/run/kirkus/wifi-band` when. The first time, it says
+so in a notification. `sudo touch /etc/kirk-wifi-band.off` turns it off, but not the switch.
+
+`tools/wifi-band-test.py` tries every case with stand-ins for NetworkManager and BlueZ.
 
 ## Other defaults
 
