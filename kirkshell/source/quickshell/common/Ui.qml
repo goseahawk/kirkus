@@ -3,8 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-// kirkus: its own pages in Kirkshell Settings
-import "../kirkus/pages.js" as KirkusPages
 
 // Which panel pop-up is open, and on which screen.
 Singleton {
@@ -39,8 +37,9 @@ Singleton {
     // Kirkshell Settings' pages, in the order and groups of its sidebar, each
     // with a line icon, and the words "Find a setting" (and the launcher's
     // search) look for
-    // (kirkus: with its own, kirkus/pages.js)
-    readonly property var settingsPages: KirkusPages.add(kirkshellPages)
+    // (kirkus: with its own, which kirkus/KirkusShell.qml hands over)
+    property var withKirkus: null
+    readonly property var settingsPages: withKirkus ? withKirkus.pages : kirkshellPages
     readonly property var kirkshellPages: [
         { id: "displays", group: "devices", name: "Displays", icon: "monitor",
           words: "screens monitors resolution scale refresh rate arrange lid laptop screen turn off mirror rotate" },
@@ -93,7 +92,7 @@ Singleton {
     }
 
     // Other names people use for the pages
-    readonly property var settingsPageNames: KirkusPages.addNames(kirkshellPageNames)   // kirkus
+    readonly property var settingsPageNames: withKirkus ? withKirkus.names : kirkshellPageNames   // kirkus
     readonly property var kirkshellPageNames: ({
         "display": "displays", "screen": "displays", "screens": "displays",
         "monitor": "displays", "monitors": "displays",
