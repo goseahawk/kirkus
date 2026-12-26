@@ -330,17 +330,28 @@ pacman_tries() {
   return 1
 }
 
+# Once Arch no longer has gcc-libs, pacman leaves it as it is: something you built may still need it, and
+# pacman could refuse the whole update over it (apply-to-installed.sh does the same, and says more).
+LEAVE=()
+leave_gcc_libs() {
+  LEAVE=()
+  if pacman -Qq gcc-libs >/dev/null 2>&1 && ! pacman -Si gcc-libs >/dev/null 2>&1; then
+    LEAVE=(--ignore gcc-libs)
+  fi
+}
+
 system_packages() {   # bring the packages to this computer's day (normally there already)
   pacman_tries -Syy --noconfirm || return 1      # (-yy: that day's lists, even if it had newer ones)
+  leave_gcc_libs
   if [[ -z $(pacman -Qqu 2>/dev/null) ]]; then
-    pacman -Su --noconfirm 9>&-    # nothing to do, but pacman's log notes the update
+    pacman -Su --noconfirm "${LEAVE[@]}" 9>&-    # nothing to do, but pacman's log notes the update
     return
   fi
   snapshot "Before system updates"
   if pacman -Qqu archlinux-keyring >/dev/null 2>&1; then
     pacman_tries -S --noconfirm archlinux-keyring || return 1
   fi
-  pacman_tries -Su --noconfirm
+  pacman_tries -Su --noconfirm "${LEAVE[@]}"
 }
 
 APPS=no
@@ -452,7 +463,8 @@ do_goto() {
   apply_fetched "$v" KIRK_ALLOW_DOWNGRADE=yes \
     || fail "Installing kirkus $v didn't finish. Show details says why; try again later."
   # in case that version's own script left packages newer than its day
-  inhibit pacman -Syyuu --noconfirm 9>&- || fail "Couldn't take the system software back to kirkus $v. Try again later."
+  leave_gcc_libs
+  inhibit pacman -Syyuu --noconfirm "${LEAVE[@]}" 9>&- || fail "Couldn't take the system software back to kirkus $v. Try again later."
   set_release_key SOURCE "release $v"
   step 3 "Finishing"
   history_add goto "$FROM" "$TO" "$TO_DATE" ok

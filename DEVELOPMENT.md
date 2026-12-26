@@ -187,7 +187,10 @@ A kirkus computer can sit unused for months and then update in one go. Three thi
 - **One-time fixes stay.** A fix for a manual step in Arch's news stays in `before_step` for good:
   computers that skipped that week still need it, in the step that crosses it. Make it safe on any
   older kirkus computer and when it's already done, and decide by what's installed (package versions),
-  never by dates. The linux-firmware split of June 2025 is the model.
+  never by dates. The linux-firmware split of June 2025 is the model. The end of gcc-libs (Arch's news of
+  24 December 2026) needs one around the upgrade itself, `leave_gcc_libs`, and `kirk-update` has it too:
+  something you built may still need gcc-libs when Arch no longer has it, and pacman could refuse the whole
+  update over that.
 - **Old computers update with their own old `kirk-update`.** It downloads the newest release
   (`github.com/goseahawk/kirkus/archive/refs/tags/<tag>.tar.gz`, tags as bare versions) and runs its
   `apply-to-installed.sh` with `KIRK_VERSION`, `KIRK_SNAPSHOT_TAKEN` and `KIRK_ALLOW_DOWNGRADE`. Keep all

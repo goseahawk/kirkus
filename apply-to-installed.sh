@@ -254,6 +254,18 @@ before_step() {   # before_step DAY: the day this step goes to (today's, in Arch
   return 0
 }
 
+# 2026-12-24: gcc-libs is only a list of the libraries it was split into, and goes with Arch's next gcc.
+# Nothing from Arch needs it any more, so drop_gone_deps removes it then. But something you built (the AUR)
+# may still need it, and if the new gcc replaces it, pacman refuses the whole update. So once Arch no longer
+# has it, pacman leaves it as it is. (kirk-update does the same.)
+LEAVE=()
+leave_gcc_libs() {
+  LEAVE=()
+  if pacman -Qq gcc-libs >/dev/null 2>&1 && ! pacman -Si gcc-libs >/dev/null 2>&1; then
+    LEAVE=(--ignore gcc-libs)
+  fi
+}
+
 ML=/etc/pacman.d/mirrorlist
 PREV_ML=$(mktemp)
 cp "$ML" "$PREV_ML" 2>/dev/null || true
@@ -286,13 +298,14 @@ for i in "${!STEPS[@]}"; do
     pacman_tries -S --noconfirm archlinux-keyring || { pkgs_ok=no; break; }
   fi
   drop_gone_deps || { pkgs_ok=no; break; }
+  leave_gcc_libs
   # everything this step installs, downloaded before anything is changed
   up=-Su targets=()
   if [[ $last == yes ]]; then up=$UPGRADE targets=("${MISSING[@]}"); fi
-  pacman_tries "${up}w" --noconfirm "${targets[@]}" || { pkgs_ok=no; break; }
+  pacman_tries "${up}w" --noconfirm "${LEAVE[@]}" "${targets[@]}" || { pkgs_ok=no; break; }
   STEP_ADD=()
   before_step "${day/#--arch/$(date -u +%F)}"
-  pacman_tries "$up" --noconfirm "${targets[@]}" "${STEP_ADD[@]}" || { pkgs_ok=no; break; }
+  pacman_tries "$up" --noconfirm "${LEAVE[@]}" "${targets[@]}" "${STEP_ADD[@]}" || { pkgs_ok=no; break; }
   if [[ $last == no ]]; then
     # This computer is now on that day. If a later step fails, it stays there and goes on from it.
     [[ $ARCH_MODE == yes ]] || set_release_key ARCH_DATE "$day"
