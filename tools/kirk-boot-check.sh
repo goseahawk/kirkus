@@ -5,7 +5,7 @@
 # Run as root from the kirkus live USB:
 #     bash kirk-boot-check.sh
 #
-# Paste the whole output back into the chat.
+# When you ask for help (https://github.com/goseahawk/kirkus/issues), send the whole output.
 set -uo pipefail          # deliberately NOT -e: we want to continue through failures
 
 ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b

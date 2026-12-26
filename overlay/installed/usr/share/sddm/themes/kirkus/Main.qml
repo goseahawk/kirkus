@@ -12,8 +12,6 @@ Rectangle {
     height: 900
     color: "#16171b"                    // Ink
 
-    // ---- shared layout (same numbers as kirkus.script and the GRUB background) ----
-
     // ---- state ----
     property int userIndex: userModel.lastIndex >= 0 ? userModel.lastIndex : 0
     property int sessionIndex: sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
