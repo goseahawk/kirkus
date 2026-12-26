@@ -14,8 +14,8 @@ SettingsPage {
     title: "About"
     description: "This computer, and the software it runs."
 
-    // what was read: { name, pretty, os, kernel, kirkshell, hyprland,
-    // quickshell, vendor, model, cpu, cores, memory, disk, free, gpus }
+    // what was read: { name, pretty, os, kernel, kirkshell, released,
+    // hyprland, quickshell, vendor, model, cpu, cores, memory, disk, free, gpus }
     property var info: ({})
     property bool busy: false
     property string error: ""
@@ -29,6 +29,11 @@ SettingsPage {
         const gb = bytes / 1e9;
         return gb >= 100 ? Math.round(gb) + " GB" : gb >= 10 ? gb.toFixed(0) + " GB" : gb.toFixed(1) + " GB";
     }
+    // "December 25, 2026, 6:04 PM", or "25 December 2026, 18:04", in your time zone
+    function when(date) {
+        const day = Settings.dateText(date, "MMMM d, yyyy").replace(/^(\d.*),/, "$1");
+        return day + ", " + Qt.locale().toString(date, Settings.timeFormat(false));
+    }
     readonly property string shownName: info.pretty ? info.pretty : info.name || ""
     readonly property var rows: {
         const r = [];
@@ -40,6 +45,7 @@ SettingsPage {
         add("Disk", info.disk ? size(info.disk) + (info.free ? " (" + size(info.free) + " free)" : "") : "");
         add("System", info.os ? info.os + (info.kernel ? ", Linux " + info.kernel : "") : "");
         add("Kirkshell", info.kirkshell || "");
+        add("Kirkshell released", info.released ? when(new Date(info.released * 1000)) : "");
         add("Hyprland", info.hyprland || "");
         add("Quickshell", info.quickshell || "");
         add("Icons", IconTheme.used ? "Conflux, by MoshiurRahmanAdib" : "");
@@ -120,8 +126,9 @@ SettingsPage {
             say memory "$(awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo)"
             say disk "$(df -B1 --output=size / 2>/dev/null | tail -n 1 | tr -d ' ')"
             say free "$(df -B1 --output=avail / 2>/dev/null | tail -n 1 | tr -d ' ')"
-            # Kirkshell's version: the date and commit it was updated to
-            say kirkshell "$(git -C "$1" log -1 --format='%cs (%h)' 2>/dev/null)"
+            # Kirkshell's version, and when it was released (in seconds)
+            say kirkshell "$(git -C "$1" log -1 --format=%h 2>/dev/null)"
+            say released "$(git -C "$1" log -1 --format=%ct 2>/dev/null)"
             say hyprland "$(pacman -Q hyprland 2>/dev/null | cut -d' ' -f2)"
             say quickshell "$(pacman -Q quickshell 2>/dev/null | cut -d' ' -f2)"
             # graphics: the names of the cards' PCI ids
@@ -146,7 +153,7 @@ SettingsPage {
                         // ("Intel Corporation HD Graphics 6000": the maker's name shortened)
                         const g = value.replace(/ Corporation| Inc\.|, Inc\.| \[AMD\/ATI\]/g, "");
                         if (v.gpus.indexOf(g) < 0) v.gpus.push(g);
-                    } else if (["memory", "disk", "free", "cores"].indexOf(key) >= 0) {
+                    } else if (["memory", "disk", "free", "cores", "released"].indexOf(key) >= 0) {
                         v[key] = parseInt(value) || 0;
                     } else {
                         v[key] = value;
