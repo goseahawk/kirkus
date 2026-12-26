@@ -144,6 +144,9 @@ In a test session, with a pretend Hyprland:
   picture).
 - Print jobs and test pages, with CUPS 2.4 and a pretend printer on the
   network.
+- The scroll wheel over sliders, with a pretend mouse and speakers: it scrolls
+  the page in Kirkshell Settings, and changes the volume in Quick Settings and
+  the Sound pop-up.
 
 The pictures on the [front page](../README.md) come from the test system too:
 they are Kirkshell and the apps themselves, with sample files, and a pretend
@@ -172,8 +175,8 @@ network and battery.
 - **Updates.** The title bars made again by themselves after a real Hyprland
   update, and an update loading the new part for apps' own title bars and
   buttons without logging out.
-- **Real screens and touchpads**, the window overview with a real touchpad
-  included.
+- **Real screens, mice and touchpads**, the window overview with a real
+  touchpad included, and scrolling past the sliders in Kirkshell Settings.
 - **The lid**, staying awake with it closed (also while logging out), and
   waking up with a keyboard.
 - **The login screen.** Logging in with it for real, on your monitors with the

@@ -5,7 +5,9 @@
 
 Open **Kirkshell Settings** from the launcher or the panel. It has all there
 is to set, from your screens to the computer's name: you don't need Plasma's
-System Settings. Changes apply straight away, unless it says otherwise.
+System Settings. Changes apply straight away, unless it says otherwise. The
+scroll wheel scrolls the page, also over a slider: drag a slider instead, or
+click it and use the arrow keys.
 
 - [The pages](#the-pages)
 - [Screens](#screens)

@@ -10,6 +10,11 @@ Item {
     property real to: 1
     property real step: 0.05
     property bool muted: false
+    // Whether the scroll wheel moves it. Not on a page that scrolls, like
+    // Kirkshell Settings': the wheel scrolls the page there, also as it passes
+    // over a slider (which moves when dragged, or clicked and then with the
+    // arrow keys)
+    property bool wheelMoves: true
     readonly property bool dragging: mouse.pressed
 
     // Emitted while the user moves the slider
@@ -70,7 +75,10 @@ Item {
         preventStealing: true
         onPressed: m => { root.forceActiveFocus(); root.setFromX(m.x); }
         onPositionChanged: m => { if (pressed) root.setFromX(m.x); }
-        onWheel: w => root.nudge(w.angleDelta.y > 0 ? root.step : -root.step)
+        onWheel: w => {
+            if (root.wheelMoves) root.nudge(w.angleDelta.y > 0 ? root.step : -root.step);
+            else w.accepted = false;        // (on to the page)
+        }
     }
 
     Keys.onLeftPressed: nudge(-step)

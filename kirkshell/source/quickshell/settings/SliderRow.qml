@@ -15,6 +15,7 @@ SettingRow {
 
     KSlider {
         Layout.preferredWidth: 230
+        wheelMoves: false
         value: root.value
         from: root.from
         to: root.to
