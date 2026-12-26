@@ -45,6 +45,7 @@ copy_tree() {
     fi
     case $rel in
       usr/local/bin/*|usr/local/lib/*|usr/lib/systemd/system-sleep/*|etc/grub.d/*) mode=755 ;;
+      etc/NetworkManager/dispatcher.d/*) mode=755 ;;
       *) mode=644 ;;
     esac
     install -D -o root -g root -m "$mode" "$from/$rel" "/$rel"

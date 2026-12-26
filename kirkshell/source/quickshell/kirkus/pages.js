@@ -17,6 +17,9 @@ const pages = [
       words: "timeshift backup restore undo go back btrfs system" }
 ];
 
+// What else Kirkshell's own pages are found by, for what kirkus adds to them
+const words = { "network": "2.4 5 ghz band headphones" };
+
 // All of them, in the order of SettingsPages.qml
 const stack = ["updates", "versions", "history", "snapshots", "firewall"];
 
@@ -31,7 +34,7 @@ const names = {
 
 // Kirkshell's pages, with kirkus's
 function add(kirkshellPages) {
-    const all = kirkshellPages.slice();
+    const all = kirkshellPages.map(p => words[p.id] ? Object.assign({}, p, { words: p.words + " " + words[p.id] }) : p);
     for (const p of pages) {
         const entry = { id: p.id, group: p.group, name: p.name, icon: p.icon, words: p.words };
         const at = all.findIndex(q => q.id === p.after);

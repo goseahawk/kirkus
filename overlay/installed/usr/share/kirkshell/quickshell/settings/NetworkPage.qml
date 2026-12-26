@@ -6,6 +6,8 @@ import Quickshell.Networking
 import qs.common
 import qs.services
 import qs.popups
+// kirkus: 2.4 GHz on or off for each saved network
+import qs.kirkus
 
 // Wi-Fi, wired and VPN connections (NetworkManager): the networks around
 // you, the details of the ones you are on, saved networks and VPNs.
@@ -316,6 +318,17 @@ SettingsPage {
         title: "Saved networks"
         note: "Networks you have joined. Kirkshell joins them again when they are around, unless you turn that off."
 
+        // kirkus: 2.4 GHz on or off for each (kirkus/WifiBands.qml)
+        WifiBands {
+            id: bands
+            networks: page.savedWifi
+        }
+        Note {
+            Layout.leftMargin: 4
+            visible: bands.has5
+            text: "Wi-Fi on 2.4 GHz can make Bluetooth headphones cut out. While they're connected, kirkus switches to 5 GHz by itself if your network has it. Turn off 2.4 GHz to keep a network on 5 GHz all the time. (5 GHz doesn't reach as far.)"
+        }
+
         ListBox {
             id: savedList
 
@@ -328,8 +341,11 @@ SettingsPage {
                     required property var modelData
                     required property int index
 
+                    // kirkus: in a small window, the switches are under the name (there are two)
+                    readonly property bool narrow: bands.has5 && width < 560
+
                     width: savedList.rowWidth
-                    height: 44
+                    height: (narrow ? 76 : 44) + (bandSaid.visible ? bandSaid.height + 6 : 0)
 
                     RowLine { first: saved.index === 0 }
 
@@ -337,25 +353,25 @@ SettingsPage {
                         id: savedIcon
                         anchors.left: parent.left
                         anchors.leftMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: forgetButton.verticalCenter
                         name: "wifi"
                         size: 20
                     }
 
                     KText {
+                        id: savedName
                         anchors.left: savedIcon.right
                         anchors.leftMargin: 10
-                        anchors.right: autoRow.left
+                        anchors.right: saved.narrow ? forgetButton.left : autoRow.left
                         anchors.rightMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: forgetButton.verticalCenter
                         text: saved.modelData.name + (saved.modelData.active ? " (connected)" : "")
                     }
 
                     Row {
                         id: autoRow
-                        anchors.right: forgetButton.left
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
+                        x: saved.narrow ? savedName.x : forgetButton.x - 8 - width
+                        y: (saved.narrow ? 54 : 22) - height / 2
                         spacing: 8
 
                         KText {
@@ -369,13 +385,39 @@ SettingsPage {
                             checked: saved.modelData.auto
                             onToggled: c => page.nmcli(["connection", "modify", saved.modelData.uuid, "connection.autoconnect", c ? "yes" : "no"])
                         }
+                        // kirkus: 2.4 GHz on or off
+                        KText {
+                            visible: bands.has5
+                            anchors.verticalCenter: parent.verticalCenter
+                            leftPadding: 8
+                            text: "2.4 GHz"
+                            color: Theme.textMuted
+                            font.pointSize: Theme.smallFontSize
+                        }
+                        KSwitch {
+                            visible: bands.has5
+                            anchors.verticalCenter: parent.verticalCenter
+                            checked: bands.on(saved.modelData)
+                            onToggled: c => bands.set(saved.modelData, c)
+                        }
+                    }
+
+                    // kirkus: how switching 2.4 GHz went, if there's something to say about it
+                    Note {
+                        id: bandSaid
+                        x: savedName.x
+                        y: saved.narrow ? 72 : 40
+                        width: parent.width - x - 10
+                        visible: text !== ""
+                        text: bands.said(saved.modelData)
+                        color: bands.failed ? Theme.negative : Theme.text
                     }
 
                     KButton {
                         id: forgetButton
                         anchors.right: parent.right
                         anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
+                        y: 22 - height / 2
                         readonly property bool asking: page.forgetting === saved.modelData.uuid
                         text: asking ? "Forget It?" : "Forget"
                         primary: asking

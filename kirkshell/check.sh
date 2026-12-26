@@ -6,8 +6,8 @@
 #     own too), the lock and the log out screen, and nothing in it failed to load;
 #   - kirkus's updates show on the panel, in Quick Settings and on Updates, on a pretend computer that's updating,
 #     has a new version, or has to restart (tools/pretend-updates.sh); so do its snapshots (one restored, none
-#     without Btrfs) and its firewall (on, off); kirk-system-update opens Updates, and System Update's own window
-#     opens too;
+#     without Btrfs), its firewall (on, off) and its saved Wi-Fi networks (with 5 GHz, without); kirk-system-update
+#     opens Updates, and System Update's own window opens too;
 #   - the login screens open: Kirkshell's, which looks like the lock screen, and kirkus's own.
 # Hyprland itself needs a graphics card, which test machines don't have. sway and mock-hyprland.py stand in
 # for it, so what Hyprland does (moving windows, title bars, gestures) isn't covered.
@@ -66,6 +66,7 @@ errors='is not a type|is not installed|Cannot assign|(Reference|Type|Syntax|Rang
 pretend=$t/pretend
 "$here/../tools/pretend-updates.sh" "$pretend" ready > /dev/null
 mapfile -t pretend_env < "$pretend/env"
+ln -s "$pretend/bin/nmcli" "$t/bin/"        # (Network asks this for the saved networks)
 # What kirkshell-start runs in place of Hyprland
 cat > "$t/bin/start-hyprland" <<EOF
 #!/bin/bash
@@ -239,6 +240,13 @@ sleep 1.5
 picture settings-firewall-off
 sed -i 's/^ENABLED=.*/ENABLED=yes/' "$pretend/etc/ufw/ufw.conf"
 shell settings close
+# Saved networks where Wi-Fi has no 5 GHz: without the switches for 2.4 GHz
+echo no > "$pretend/5ghz"
+shell settings open network
+sleep 2
+picture settings-network-no5ghz
+echo yes > "$pretend/5ghz"
+shell settings close
 asked
 # kirk-system-update opens Updates in Settings (not on a pretend computer: it opens the window there)
 update_window() { in_session hyprctl -j clients | grep -q '"class": "kirkus-auto-update"'; }
@@ -263,7 +271,7 @@ fi
 asked
 in_session qs kill -p /usr/share/kirkus/system-update > /dev/null
 wait "$updates" || true
-echo "kirkus's updates show on the panel, in Quick Settings and on Updates, and so do its snapshots and firewall; System Update's own window opens."
+echo "kirkus's updates show on the panel, in Quick Settings and on Updates, and so do its snapshots, firewall and saved networks; System Update's own window opens."
 
 # ------------------------------------------------------------------------- the lock and the log out screen
 shell lock lock
