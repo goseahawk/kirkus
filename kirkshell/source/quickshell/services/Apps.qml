@@ -268,6 +268,12 @@ Singleton {
     Connections {
         target: DesktopEntries
         function onApplicationsChanged() {
+            // kirkus: look every app up again right away. One with two desktop
+            // files (another in the home folder, to change or hide it) gets a
+            // new entry each time Quickshell reads them, and its old one is
+            // gone a moment later: with that, the launcher froze as it opened,
+            // and the app's button on the panel did nothing
+            root.revision++;
             if (root.scanned === "") root.rescan();
             else scanLater.restart();
         }

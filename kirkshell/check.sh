@@ -3,7 +3,7 @@
 #   - Hyprland accepts its configuration;
 #   - the desktop opens the way an account gets it from the login screen (kirk-session, then
 #     kirk-session-theme), shows Dolphin and Konsole, the launcher, every page of Kirkshell Settings (kirkus's
-#     own too), the lock and the log out screen, and nothing in it failed to load;
+#     own too), the lock and the log out screen, and nothing in it crashed or failed to load;
 #   - kirkus's updates show on the panel, in Quick Settings and on Updates, on a pretend computer that's updating,
 #     has a new version, or has to restart (tools/pretend-updates.sh); so do its snapshots (one restored, none
 #     without Btrfs), its firewall (on, off) and its saved Wi-Fi networks (with 5 GHz, without); kirk-system-update
@@ -38,6 +38,9 @@ as_account() {
     USER="$account" LOGNAME="$account" SHELL=/bin/bash LANG=C.UTF-8 XDG_RUNTIME_DIR="$t/run" \
     PATH="$t/bin:/usr/local/sbin:/usr/local/bin:/usr/bin" "${icons[@]}" "$@"
 }
+# Quickshell starts again by itself after a crash, and leaves a folder about it
+crashes() { as_account sh -c 'ls ~/.cache/quickshell/crashes 2>/dev/null | wc -l'; }
+old_crashes=$(crashes)
 stop_all() {      # everything this started has its runtime folder in the environment
   local p
   for p in $(pgrep -u "$uid"); do
@@ -113,6 +116,9 @@ EOF
 chmod 755 "$t"/bin/*
 chown -R "$uid:$gid" "$t"
 
+# (Someone has changed Konsole's desktop file: there's one in the home folder too, then)
+second=.local/share/applications/org.kde.konsole.desktop
+as_account sh -c 'cd; install -Dm644 "/usr/share/applications/${1##*/}" "$1"' x "$second"
 as_account env "${pretend_env[@]}" dbus-run-session -- /usr/local/bin/kirk-session > "$t/session.log" 2>&1 < /dev/null &
 session=$!
 for _ in $(seq 240); do
@@ -125,6 +131,7 @@ sleep 5
 in_session() { as_account bash -c '. "$1"; shift; cd; exec "$@"' x "$t/environment" "$@"; }
 shell() {   # shell TARGET FUNCTION [ARGUMENT]: what the kirkshell command does
   in_session timeout 20 qs ipc -p "$kirkshell/quickshell" call "$@" || fail "the desktop doesn't answer: $*"
+  (( $(crashes) == old_crashes )) || fail "the desktop has crashed, at this or just before it: $*"
 }
 picture() {
   [[ -n $pictures ]] || return 0
@@ -163,10 +170,14 @@ for app in org.kde.konsole org.kde.dolphin; do
 done
 sleep 2
 picture desktop
+# (Something changes in the home folder: Quickshell gives Konsole, with its two files, a new entry then. The launcher
+# froze as it opened with the old one: services/Apps.qml)
+for change in touch rm; do in_session "$change" .local/share/check.sh; sleep 1; done
 shell shell launcher
 sleep 2
 picture launcher
 shell shell closePopups
+in_session rm "$second"
 mapfile -t pages < <(sed -n 's/^ *{ id: "\([a-z]*\)", group:.*/\1/p' "$kirkshell/quickshell/common/Ui.qml")
 (( ${#pages[@]} > 9 )) || fail "couldn't read the list of Settings pages in Ui.qml"
 mapfile -t -O "${#pages[@]}" pages < <(sed -n 's/^const stack = \[\(.*\)\];/\1/p' "$kirkshell/quickshell/kirkus/pages.js" | tr -d '" ' | tr , '\n')
@@ -283,6 +294,7 @@ shell session logout
 sleep 2
 picture log-out
 kill -0 "$session" 2>/dev/null || fail "the desktop closed by itself"
+(( $(crashes) == old_crashes )) || fail "the desktop has crashed"
 
 if grep -E "$errors" "$t/shell.log"; then
   fail "parts of the desktop failed to load (see the lines above)"
