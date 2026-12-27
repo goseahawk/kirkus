@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Kirkshell
-Comment=Hyprland with a Plasma-like desktop, in the Kirkus style
+Comment=A desktop built on Hyprland, in the Kirkus style
 Exec=/usr/local/bin/kirkshell-session
 Type=Application
 DesktopNames=Hyprland

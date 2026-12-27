@@ -73,7 +73,7 @@ PanelPopup {
             Layout.fillHeight: true
             clip: true
             spacing: 2
-            model: root.devices
+            model: ScriptModel { values: root.devices }
             boundsBehavior: Flickable.StopAtBounds
 
             footer: KText {
@@ -90,9 +90,6 @@ PanelPopup {
             delegate: Item {
                 id: row
                 required property var modelData
-                readonly property bool busy: modelData.state === BluetoothDeviceState.Connecting
-                                             || modelData.state === BluetoothDeviceState.Disconnecting
-
                 width: list.width
                 height: 52
 
@@ -110,7 +107,7 @@ PanelPopup {
                         const d = row.modelData;
                         if (d.connected) d.disconnect();
                         else if (d.paired) d.connect();
-                        else d.pair();
+                        else if (!d.pairing) d.pair();
                     }
                 }
 
@@ -148,6 +145,7 @@ PanelPopup {
                                 if (d.state === BluetoothDeviceState.Connecting) return "Connecting…";
                                 if (d.state === BluetoothDeviceState.Disconnecting) return "Disconnecting…";
                                 if (d.connected) return "Connected" + (d.batteryAvailable ? " · Battery " + Math.round(d.battery * 100) + "%" : "");
+                                if (d.pairing) return "Pairing…";
                                 return d.paired ? "Not connected" : "Click to pair";
                             }
                             color: Theme.textMuted

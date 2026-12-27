@@ -222,9 +222,13 @@ Singleton {
         if (active >= 0) {
             activate(list[(active + 1) % list.length]);
         } else {
-            const best = list.reduce((a, b) => rank(b) < rank(a) ? b : a);
-            activate(best);
+            activate(lastUsed(list));
         }
+    }
+
+    // The window used last of these
+    function lastUsed(windows) {
+        return windows.reduce((a, b) => rank(b) < rank(a) ? b : a);
     }
 
     // The windows' addresses, the one used last first. (Like "seen", changed

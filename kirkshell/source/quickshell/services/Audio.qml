@@ -46,24 +46,25 @@ Singleton {
         if (source && source.audio) source.audio.muted = !source.audio.muted;
     }
 
-    // The volume keys (hypr/kirkshell/binds.lua), up (1) or down (-1) by 5%.
-    // One held down asks for the next step before PipeWire has told of the
-    // last, so each goes on from what the one before it asked for.
+    // The volume keys (hypr/kirkshell/binds.lua) and scrolling over the panel's
+    // status button: so many steps of 5% up, or down (below zero). The next one
+    // is often there before PipeWire has told of the last, so each goes on from
+    // what the one before it asked for.
     property real asked: -1
 
-    function volumeKey(way) {
+    function changeVolume(steps) {
         if (!sink || !sink.audio) {
             // (the shell hasn't found it (yet))
-            Quickshell.execDetached(["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", way > 0 ? "5%+" : "5%-"]);
+            Quickshell.execDetached(["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", 5 * Math.abs(steps) + (steps > 0 ? "%+" : "%-")]);
             return;
         }
         const from = asked >= 0 ? asked : volume;
-        const to = way > 0 ? Math.min(1, from + 0.05) : Math.max(0, from - 0.05);
-        if (way > 0) sink.audio.muted = false;
+        const to = Math.max(0, Math.min(1, from + steps * 0.05));
+        if (steps > 0) sink.audio.muted = false;
         sink.audio.volume = to;
         asked = to;
         forget.restart();
-        Osd.show("volume", to, muted);
+        Osd.show("volume", to, steps <= 0 && muted);
     }
 
     Timer {

@@ -415,12 +415,20 @@ Singleton {
         });
     }
 
-    // Copy, move or link files (URLs) into a folder; KDE asks what to do
-    // when a name is taken
+    // Copy, move or link files (URLs) into a folder. When a name is taken,
+    // KDE asks what to do, and a link gets another ("Notes (2).txt").
     function transfer(how, urls, dest) {
         if (urls.length === 0) return;
         if (how === "link") {
-            Quickshell.execDetached(["sh", "-c", 'dest=$1; shift; mkdir -p -- "$dest" && cd -- "$dest" && ln -s -- "$@" .', "sh", dest]
+            Quickshell.execDetached(["sh", "-c", `
+                dest=$1; shift
+                mkdir -p -- "$dest" && cd -- "$dest" || exit 1
+                for file; do
+                    name=\${file##*/}; stem=$name; ext=; n=1
+                    case $name in ?*.*) stem=\${name%.*}; ext=.\${name##*.} ;; esac
+                    while [ -e "$name" ] || [ -L "$name" ]; do n=$((n + 1)); name="$stem ($n)$ext"; done
+                    ln -s -- "$file" "$name"
+                done`, "sh", dest]
                 .concat(urls.map(u => pathOf(u) || u)));
         } else {
             Quickshell.execDetached(["sh", "-c", 'dest=$1; shift; mkdir -p -- "$dest" && exec kioclient "$0" "$@" "$dest"',
@@ -455,7 +463,7 @@ Singleton {
         if (code === 0) return "";
         if (code === 3) return "There is already a file with that name.";
         const msg = String(err || "").trim().split("\n").pop();
-        return msg !== "" ? msg.replace(/^[^:]*: /, "") : "That did not work.";
+        return msg !== "" ? msg.replace(/^[^:]*: /, "") : "That didn't work.";
     }
 
     // Run a command, then done(exit code, output, errors)

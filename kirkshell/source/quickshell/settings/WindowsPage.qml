@@ -88,7 +88,7 @@ SettingsPage {
         }
 
         SwitchRow {
-            title: "Gap round maximized windows"
+            title: "Gap around maximized windows"
             note: "They float a little way in from the edges, like the panel."
             checked: Settings.floatingMaximized
             onToggled: c => {
@@ -106,7 +106,7 @@ SettingsPage {
 
         SwitchRow {
             title: "Outline in the accent color"
-            note: "Round the window you are using, instead of a faint line."
+            note: "Around the window you are using, instead of a faint line."
             checked: Settings.accentBorder
             onToggled: c => {
                 Settings.accentBorder = c;
@@ -181,7 +181,12 @@ SettingsPage {
         Card {
             SettingRow {
                 title: "Desktops"
-                note: "Switch with Ctrl+F1 to F4, Ctrl+Meta+arrows, or by swiping three fingers sideways."
+                note: {
+                    const n = Settings.desktops;
+                    if (n < 2) return "With more than one, keep windows apart and switch between them.";
+                    return "Switch with Ctrl+F1 " + (n > 2 ? "to F" : "and F") + Math.min(n, 4)
+                           + ", Ctrl+Meta+arrows, or by swiping three fingers sideways.";
+                }
 
                 // fewer, how many, more
                 Rectangle {

@@ -84,15 +84,6 @@ Singleton {
         Settings.launchCounts = counts;
     }
 
-    function launchAction(action) {
-        if (action) action.execute();
-    }
-
-    function launchId(id) {
-        const e = resolve(id);
-        if (e) launch(e);
-    }
-
     function isFavorite(entry) {
         return Settings.favorites.some(f => { const r = resolve(f); return r && r.id === entry.id; });
     }

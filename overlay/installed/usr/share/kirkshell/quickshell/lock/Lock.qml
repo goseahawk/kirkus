@@ -28,6 +28,12 @@ Scope {
         }
     }
 
+    // (what was wrong with the last password isn't about the next one)
+    function edit(text) {
+        password = text;
+        error = "";
+    }
+
     function checkCapsLock() {
         caps.running = true;
     }

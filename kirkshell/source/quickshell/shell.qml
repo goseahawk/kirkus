@@ -91,7 +91,6 @@ ShellRoot {
         description: "Open the application launcher"
         onPressed: {
             if (Session.locked) return;
-            Ui.launcherSearch = false;
             Ui.openFromShortcut("launcher", "left");
         }
     }
@@ -107,7 +106,6 @@ ShellRoot {
             if (now - last < 400) return;
             last = now;
             if (Session.locked) return;
-            Ui.launcherSearch = false;
             Ui.openFromShortcut("launcher", "left");
         }
         onPressed: tapped()
@@ -123,7 +121,6 @@ ShellRoot {
         description: "Search apps, files and commands"
         onPressed: {
             if (Session.locked) return;
-            Ui.launcherSearch = true;
             Ui.openFromShortcut("launcher", "left");
         }
     }
@@ -152,8 +149,8 @@ ShellRoot {
     // (letting go of Alt does this, so it comes as "released")
     Shortcut { name: "switcher-accept"; description: "Switch to the selected window"; onPressed: Switcher.accept(); onReleased: Switcher.accept() }
     Shortcut { name: "switcher-cancel"; description: "Cancel switching windows"; onPressed: Switcher.cancel() }
-    Shortcut { name: "volume-up"; description: "Turn the volume up"; onPressed: Audio.volumeKey(1) }
-    Shortcut { name: "volume-down"; description: "Turn the volume down"; onPressed: Audio.volumeKey(-1) }
+    Shortcut { name: "volume-up"; description: "Turn the volume up"; onPressed: Audio.changeVolume(1) }
+    Shortcut { name: "volume-down"; description: "Turn the volume down"; onPressed: Audio.changeVolume(-1) }
     Shortcut { name: "volume-mute"; description: "Mute or unmute the speakers"; onPressed: Audio.muteKey() }
     Shortcut { name: "mic-mute"; description: "Mute or unmute the microphone"; onPressed: Audio.micMuteKey() }
     Shortcut { name: "brightness-up"; description: "Make the screen brighter"; onPressed: Brightness.key(1) }
@@ -185,8 +182,8 @@ ShellRoot {
     // For the kirkshell command (kirkshell launcher, kirkshell lock, ...)
     IpcHandler {
         target: "shell"
-        function launcher(): void { Ui.launcherSearch = false; Ui.openFromShortcut("launcher", "left"); }
-        function search(): void { Ui.launcherSearch = true; Ui.openFromShortcut("launcher", "left"); }
+        function launcher(): void { Ui.openFromShortcut("launcher", "left"); }
+        function search(): void { Ui.openFromShortcut("launcher", "left"); }
         function clipboard(): void { Ui.openFromShortcut("clipboard", "right"); }
         function notifications(): void { Ui.openFromShortcut("notifications", "right"); }
         function closePopups(): void { Ui.close(); }

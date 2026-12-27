@@ -47,7 +47,7 @@ Singleton {
         if (d.toDateString() === now.toDateString()) return Qt.formatTime(d, Settings.timeFormat(false));
         const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
         if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
-        return Qt.locale().toString(d, now.getFullYear() === d.getFullYear() ? "MMM d" : "MMM d, yyyy");
+        return Settings.dateText(d, now.getFullYear() === d.getFullYear() ? "MMM d" : "MMM d, yyyy");
     }
 
     function xmlText(s) {

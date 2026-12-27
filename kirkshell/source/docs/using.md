@@ -27,8 +27,8 @@ Settings and the clock.
   ones is pinned there. You can also drag an app from the launcher to the
   panel to pin it where you drop it. Drop it on the desktop instead to make a
   desktop shortcut.
-- Right-click an app on the panel or in the launcher to pin it, add it to
-  Favorites or move it to another desktop.
+- Right-click an app on the panel to pin it or move it to another desktop, or
+  an app in the launcher to pin it or add it to Favorites.
 - The tray has your apps' icons, older apps' too, what is playing, the
   keyboard layout and the clipboard. Its arrow shows the hidden icons; the pin
   button next to one keeps it on the panel.
@@ -39,7 +39,8 @@ Click the button with the network, sound and battery icons to turn Wi-Fi,
 Bluetooth, Do Not Disturb and dark mode on or off, set the volume and the
 brightness, see which screens are on, lock the screen or shut down. The arrows
 open the full lists of networks, Bluetooth devices and sound outputs. Scroll
-on the button to change the volume, or middle-click it to mute.
+on the button to change the volume (with two fingers on a touchpad, the
+volume follows them), or middle-click it to mute.
 
 ## The launcher
 
@@ -51,7 +52,8 @@ lists every app, by category.
 ## Calendar and notifications
 
 Click the clock for the calendar and your notifications. A dot next to the
-time says there are new ones.
+time says there are new ones. Click a notification to go to the app it came
+from.
 
 ## Windows
 
@@ -60,7 +62,7 @@ button is in your accent color. To have new windows side by side instead,
 choose that in Kirkshell Settings > **Windows**.
 
 - Double-click a title bar to maximize. A maximized window floats with a gap
-  round it, like the panel, and goes back to its own size when you drag it
+  around it, like the panel, and goes back to its own size when you drag it
   away.
 - A minimized window goes into its icon on the panel, and comes back out of
   it.

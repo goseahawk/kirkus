@@ -53,7 +53,7 @@ WlSessionLockSurface {
             busy: root.lock.busy
             error: root.lock.error
             hint: root.lock.capsLock ? "Caps Lock is on" : ""
-            onEdited: text => root.lock.password = text
+            onEdited: text => root.lock.edit(text)
             onSubmitted: root.lock.submit()
             onCapsLockPressed: root.lock.checkCapsLock()
 

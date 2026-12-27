@@ -36,7 +36,6 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         onClicked: {
-            Ui.launcherSearch = false;
             Ui.toggle("launcher", root.panel.screen, root.panel.centerOf(root));
         }
     }

@@ -242,23 +242,40 @@ do
     end
 end
 
--- Show desktop (Meta+D): hide every window on this desktop, again to bring them back.
+-- Show desktop (Meta+D): hide every window on this desktop, again to bring them
+-- back. By desktop: the hidden windows' addresses, and which one was active.
 local hidden = {}
+
+-- Bring them back; tells whether there were any left to bring back (they may
+-- have been closed, or opened from the panel)
+local function unhide(ws)
+    local list = hidden[ws]
+    hidden[ws] = nil
+    local found
+    for _, address in ipairs(list) do
+        local win = window_by_address(address)
+        if win and is_on(win, DESKTOP) then
+            hl.dispatch(hl.dsp.window.move({ window = win, workspace = ws, follow = false }))
+            if not found or address == list.active then found = address end
+        end
+    end
+    return found
+end
 
 function K.show_desktop()
     local ws = current_workspace()
-    local back = hidden[ws]
-    if back then
-        hidden[ws] = nil
-        for _, address in ipairs(back) do
-            local win = window_by_address(address)
-            if win and is_on(win, DESKTOP) then
-                hl.dispatch(hl.dsp.window.move({ window = win, workspace = ws, follow = false }))
+    if hidden[ws] then
+        local back = unhide(ws)
+        if back then
+            -- (the one that was active is again, unless you opened another)
+            if not hl.get_active_window() then
+                hl.dispatch(hl.dsp.focus({ window = window_by_address(back) }))
             end
+            return noop()
         end
-        return noop()
     end
-    local list = {}
+    local active = hl.get_active_window()
+    local list = { active = active and active.address }
     for _, win in ipairs(hl.get_windows({ workspace = ws })) do
         table.insert(list, win.address)
     end
@@ -272,16 +289,8 @@ end
 
 -- Leaving a desktop with hidden windows brings them back, like Plasma does.
 hl.on("workspace.active", function(ws)
-    for id, list in pairs(hidden) do
-        if not ws or ws.id ~= id then
-            hidden[id] = nil
-            for _, address in ipairs(list) do
-                local win = window_by_address(address)
-                if win and is_on(win, DESKTOP) then
-                    hl.dispatch(hl.dsp.window.move({ window = win, workspace = id, follow = false }))
-                end
-            end
-        end
+    for id in pairs(hidden) do
+        if not ws or ws.id ~= id then unhide(id) end
     end
 end)
 

@@ -84,11 +84,13 @@ PanelPopup {
                 }
 
                 Row {
+                    id: header
                     anchors.verticalCenter: parent.verticalCenter
                     x: 6
                     spacing: 10
 
                     LineIcon {
+                        id: headerIcon
                         anchors.verticalCenter: parent.verticalCenter
                         name: Power.hasBattery ? Power.icon : "user"
                         size: 22
@@ -97,14 +99,17 @@ PanelPopup {
 
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
+                        width: header.parent.width - headerIcon.width - header.spacing - header.x * 2
                         spacing: 0
 
                         KText {
+                            width: parent.width
                             text: Power.hasBattery ? Power.percent + "%" : User.name
                             font.pointSize: Theme.fontSize + 2
                             font.weight: Font.DemiBold
                         }
                         KText {
+                            width: parent.width
                             visible: text !== ""
                             text: Power.hasBattery ? Power.status : ""
                             color: Theme.textMuted
@@ -154,11 +159,12 @@ PanelPopup {
             // Wi-Fi, or the wired network on a computer without Wi-Fi
             Tile {
                 visible: Net.available
-                icon: Net.icon
+                icon: Net.wifi ? Net.wifiIcon : Net.icon
                 title: Net.wifi ? "Wi-Fi" : "Network"
-                subtitle: Net.wiredConnected && !Net.activeWifi ? "Wired"
+                subtitle: Net.wifi && !Networking.wifiEnabled ? "Off"
                         : Net.activeWifi ? Net.activeWifi.name
-                        : Net.wifi && !Networking.wifiEnabled ? "Off" : "Not connected"
+                        : Net.wiredConnected && !Net.wifi ? "Wired"
+                        : Net.connecting ? "Connecting…" : "Not connected"
                 on: Net.wifi ? Networking.wifiEnabled : Net.wiredConnected
                 detail: true
                 onToggled: {

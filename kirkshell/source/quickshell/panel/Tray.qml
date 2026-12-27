@@ -74,8 +74,8 @@ Row {
             if (m.button === Qt.LeftButton) Keyboard.next();
             else if (m.button === Qt.RightButton) Ui.openSettings("keyboard");
         }
-        onWheel: d => {
-            if (d > 0) Keyboard.previous();
+        onWheel: steps => {
+            if (steps > 0) Keyboard.previous();
             else Keyboard.next();
         }
     }

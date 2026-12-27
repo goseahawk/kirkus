@@ -148,6 +148,12 @@ Item {
         return m.model !== "" ? m.model : m.name;
     }
 
+    // The connector ("DP-1"), unless the screen goes by that already
+    function portOf(key) {
+        const m = monitorsByKey[key];
+        return m && m.name !== labelFor(key) ? m.name : "";
+    }
+
     function isInternal(key) {
         return !!draft[key] && Displays.isInternal(draft[key].name);
     }
@@ -394,6 +400,9 @@ Item {
         }
     }
 
+    // (the word on the last change goes with the next one)
+    onDirtyChanged: if (dirty) message = ""
+
     // The window closed while asking: go back, as when the time runs out
     function closing() {
         if (confirming) revert();
@@ -484,7 +493,7 @@ Item {
         const out = [];
         for (const k of placedKeys(draft)) {
             const r = rect(draft, k);
-            out.push({ key: k, label: labelFor(k), detail: `${draft[k].name} · ${r.w} × ${r.h}`, x: r.x, y: r.y, w: r.w, h: r.h });
+            out.push({ key: k, label: labelFor(k), detail: [portOf(k), `${r.w} × ${r.h}`].filter(t => t !== "").join(" · "), x: r.x, y: r.y, w: r.w, h: r.h });
         }
         return out;
     }
@@ -603,7 +612,7 @@ Item {
                             const state = !page.sel ? "" : !page.sel.enabled ? "Off"
                                 : page.selOffByLid ? "On (off while the lid is closed)"
                                 : page.screensOn <= 1 ? "The only screen on" : "On";
-                            return [what, m ? m.name : "", state].filter(x => x !== "").join("  ·  ");
+                            return [what, page.portOf(page.selected), state].filter(x => x !== "").join("  ·  ");
                         }
                         checked: !!page.sel && page.sel.enabled
                         // one screen always stays on

@@ -88,7 +88,7 @@ PopupWindow {
             spacing: 6
 
             Repeater {
-                model: root.listMode ? [] : root.windows
+                model: ScriptModel { values: root.listMode ? [] : root.windows }
 
                 Item {
                     id: thumb
@@ -207,7 +207,7 @@ PopupWindow {
             spacing: 2
 
             Repeater {
-                model: root.listMode ? root.windows : []
+                model: ScriptModel { values: root.listMode ? root.windows : [] }
 
                 Item {
                     id: line

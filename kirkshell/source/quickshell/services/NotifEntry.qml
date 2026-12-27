@@ -23,6 +23,21 @@ QtObject {
     }
 
     signal hide
+    // The app sent it again with other words
+    signal updated
+
+    // It has just come (again): the pop-up stays as long as a new one
+    function renew() {
+        time = new Date();
+        if (timer.running) timer.restart();
+    }
+
+    property Connections changes: Connections {
+        target: root.notification
+        // (once for both)
+        function onSummaryChanged() { Qt.callLater(root.updated); }
+        function onBodyChanged() { Qt.callLater(root.updated); }
+    }
 
     property Timer timer: Timer {
         interval: root.timeout

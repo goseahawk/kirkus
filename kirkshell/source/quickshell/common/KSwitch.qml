@@ -42,4 +42,5 @@ Item {
 
     Keys.onSpacePressed: toggled(!checked)
     Keys.onReturnPressed: toggled(!checked)
+    Keys.onEnterPressed: toggled(!checked)
 }

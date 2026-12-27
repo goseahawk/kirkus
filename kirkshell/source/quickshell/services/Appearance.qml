@@ -250,7 +250,7 @@ Singleton {
             (code, out) => {
                 const parts = out.split("\x1e");
                 if (code !== 0 || parts.length < 3) {
-                    failed("Couldn't read the color scheme " + s.path + ".");
+                    failed("Could not read the color scheme " + s.path + ".");
                     return;
                 }
                 const text = KConfig.applyScheme(parts[0], parts[1], id, accentText, parts[2].split(" ")[0].trim(), false);

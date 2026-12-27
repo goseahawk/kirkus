@@ -9,11 +9,14 @@ Singleton {
     id: root
 
     readonly property var players: Mpris.players.values.filter(p => p.canControl !== false)
-    // The player that is playing, else the one used most recently
+    // The one picked in the pop-up (until another starts to play), else the
+    // player that is playing, else the one used most recently
+    property var picked: null
     property var chosen: null
     readonly property var player: {
         const list = players;
         if (list.length === 0) return null;
+        if (picked && list.includes(picked)) return picked;
         const playing = list.find(p => p.isPlaying);
         if (playing) return playing;
         if (chosen && list.includes(chosen)) return chosen;
@@ -23,6 +26,20 @@ Singleton {
     readonly property bool playing: player !== null && player.isPlaying
 
     onPlayerChanged: if (player) chosen = player
+
+    function pick(p) {
+        picked = p;
+    }
+
+    Instantiator {
+        model: ScriptModel { values: root.players }
+
+        QtObject {
+            required property var modelData
+            readonly property bool playing: modelData.isPlaying
+            onPlayingChanged: if (playing && root.picked !== modelData) root.picked = null
+        }
+    }
 
     function title(p) {
         if (!p) return "";

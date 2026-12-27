@@ -12,7 +12,7 @@ Actions=Displays;Sound;Network;Printers;Users;
 
 [Desktop Action Displays]
 Name=Displays
-Icon=monitor
+Icon=video-display
 Exec="/usr/share/kirkshell/bin/kirkshell" settings displays
 
 [Desktop Action Sound]

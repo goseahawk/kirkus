@@ -77,8 +77,8 @@ Singleton {
             Icons.folders = "file://" + Icons.home + "/" + name + "/places/scalable/";
             if ((used || chosen) && name !== current) Appearance.setIconTheme(name);
         } else if (chosen) {
-            problem = name === "offline" ? "Couldn't get the Conflux icons. Check that this computer is online, then try again."
-                                         : "Couldn't set up the Conflux icons.";
+            problem = name === "offline" ? "Could not get the Conflux icons. Check that this computer is online, then try again."
+                                         : "Could not set up the Conflux icons.";
         }
         if (maker.again) update.restart();
         maker.again = false;

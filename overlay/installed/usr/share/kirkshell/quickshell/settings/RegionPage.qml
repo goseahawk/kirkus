@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.common
 import qs.services
 
@@ -12,6 +13,12 @@ SettingsPage {
     description: "The language apps show their words in, and how dates, times, numbers and money are written."
 
     onShown: Languages.load()
+
+    SystemClock {
+        id: clock
+        enabled: page.visible
+        precision: SystemClock.Minutes
+    }
 
     Card {
         ChoiceRow {
@@ -42,7 +49,7 @@ SettingsPage {
         ChoiceRow {
             title: "Formats"
             note: Languages.busy ? "Adding it to the computer…"
-                : Languages.currentFormats !== "" ? Languages.sample(Languages.currentFormats) : ""
+                : Languages.currentFormats !== "" ? Languages.sample(Languages.currentFormats, clock.date) : ""
             popupLayer: page.popupLayer
             enabled: Languages.loaded && !Languages.busy
             value: {

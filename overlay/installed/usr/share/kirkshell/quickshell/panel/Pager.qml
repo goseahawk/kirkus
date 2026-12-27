@@ -124,12 +124,18 @@ Item {
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
-            const d = event.angleDelta.y !== 0 ? event.angleDelta.y : -event.angleDelta.x;
-            if (d === 0) return;
-            let next = root.current + (d < 0 ? 1 : -1);
+            const steps = wheelSteps.take(event);
+            if (steps === 0) return;
+            let next = root.current + (steps < 0 ? 1 : -1);
             if (next < 1) next = root.count;
             if (next > root.count) next = 1;
             root.go(next);
         }
+    }
+
+    WheelSteps {
+        id: wheelSteps
+        fingers: 600
+        sideways: true
     }
 }

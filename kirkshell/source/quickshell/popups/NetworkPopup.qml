@@ -77,7 +77,7 @@ PanelPopup {
                             if (w.connected) return "Connected" + (w.linkSpeed > 0 ? ", " + w.linkSpeed + " Mbit/s" : "");
                             return w.hasLink === false ? "Cable unplugged" : "Not connected";
                         }
-                        color: Theme.textMuted
+                        color: Net.wiredConnected ? Theme.text : Theme.textMuted
                         font.pointSize: Theme.smallFontSize
                         Layout.fillWidth: true
                     }
@@ -110,7 +110,8 @@ PanelPopup {
             Layout.fillHeight: true
             clip: true
             spacing: 2
-            model: Net.networks
+            // (the rows stay as the networks change: a password may be half typed)
+            model: ScriptModel { values: Net.networks }
             boundsBehavior: Flickable.StopAtBounds
 
             delegate: NetworkRow {

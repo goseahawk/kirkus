@@ -58,5 +58,6 @@ Item {
     }
 
     Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
     Keys.onSpacePressed: clicked()
 }

@@ -58,9 +58,8 @@ Singleton {
     }
 
     // a few examples of a format: dates, times, numbers, money
-    function sample(name) {
+    function sample(name, now) {
         const q = Qt.locale(bare(name));
-        const now = new Date();
         return now.toLocaleDateString(q, Locale.LongFormat) + "  ·  " +
                now.toLocaleTimeString(q, Locale.ShortFormat) + "  ·  " +
                Number(1234567.89).toLocaleString(q, "f", 2) + "  ·  " +

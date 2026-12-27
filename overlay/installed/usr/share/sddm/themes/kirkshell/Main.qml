@@ -230,6 +230,7 @@ Rectangle {
                 : root.preview ? "This is how it looks. Press Esc to close it." : ""
             onEdited: text => {
                 config.password = text;
+                config.error = "";
                 config.hint = "";
                 config.sure = false;
             }

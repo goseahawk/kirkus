@@ -16,7 +16,10 @@ SettingsPage {
     title: "Keyboard"
     description: "Layouts for the languages you type in, how keys repeat, and waking the computer."
 
-    onShown: Keyboard.load()
+    onShown: {
+        failure.text = "";
+        Keyboard.load();
+    }
     onVisibleChanged: if (!visible) adding = false
 
     // Choosing a layout to add
@@ -152,7 +155,11 @@ SettingsPage {
             icon: "search"
             placeholder: "Search for a language or country"
             onTextChanged: page.search = text
-            onAccepted: if (page.matches.length > 0) Keyboard.addLayout(page.matches[0])
+            onAccepted: {
+                if (page.search.trim() === "" || page.matches.length === 0) return;
+                Keyboard.addLayout(page.matches[0]);
+                text = "";
+            }
         }
 
         ListBox {

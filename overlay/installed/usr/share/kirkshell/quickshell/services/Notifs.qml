@@ -95,11 +95,15 @@ Singleton {
         const def = n.actions.find(a => a.identifier === "default");
         if (def) {
             def.invoke();
+            if (listOpen) Ui.close();
         } else {
             const key = n.desktopEntry || n.appName;
             const g = Tasks.groups.find(g => g.windows.length > 0 && (g.key === key || g.appId === key
                         || (g.entry && g.entry.name === n.appName)));
-            if (g) Tasks.activate(g.windows[0]);
+            if (g) {
+                Tasks.activate(Tasks.lastUsed(g.windows));
+                if (listOpen) Ui.close();
+            }
         }
         if (!n.resident) n.dismiss();
     }
@@ -114,7 +118,7 @@ Singleton {
         const days = Math.round((day(now) - day(d)) / 86400000);
         if (days < 1) return Qt.formatTime(d, Settings.timeFormat(false));
         if (days < 2) return "Yesterday";
-        return Qt.locale().toString(d, "MMM d");
+        return Settings.dateText(d, "MMM d");
     }
 
     SystemClock {
@@ -125,6 +129,24 @@ Singleton {
     Component {
         id: entryComponent
         NotifEntry {}
+    }
+
+    // Urgent ones always pop up. (With the list open none do: they are in it.)
+    function popsUp(n) {
+        return !listOpen && (n.urgency === NotificationUrgency.Critical || (!dnd && popupsOn(appKey(n))));
+    }
+
+    // The app has sent it again, in place of the one before (another message
+    // in the same chat, say): it is new again. How far something is doesn't
+    // pop up each time.
+    function renew(e) {
+        const n = e.notification;
+        if (!n || !entries.includes(e)) return;
+        e.renew();
+        if ((n.hints || {}).value !== undefined) return;
+        if (entries[0] !== e) entries = [e].concat(entries.filter(x => x !== e));
+        if (!e.popup && popsUp(n)) e.popup = true;
+        if (!listOpen) unread = Math.min(Math.max(unread, 1), entries.length);
     }
 
     NotificationServer {
@@ -142,12 +164,10 @@ Singleton {
 
         onNotification: n => {
             n.tracked = true;
-            const key = root.appKey(n);
-            root.rememberApp(n, key);
-            // urgent ones always pop up
-            const showPopup = !root.listOpen && (n.urgency === NotificationUrgency.Critical || (!root.dnd && root.popupsOn(key)));
-            const e = entryComponent.createObject(root, { notification: n, popup: showPopup });
+            root.rememberApp(n, root.appKey(n));
+            const e = entryComponent.createObject(root, { notification: n, popup: root.popsUp(n) });
             e.hide.connect(() => root.hidePopup(e));
+            e.updated.connect(() => root.renew(e));
             n.closed.connect(() => root.removeEntry(e));
             // Keep the newest 100
             if (root.entries.length >= 100) root.dismiss(root.entries[root.entries.length - 1]);

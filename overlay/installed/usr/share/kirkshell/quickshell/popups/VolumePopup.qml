@@ -40,7 +40,7 @@ PanelPopup {
             SectionTitle { text: "Playback"; visible: Audio.sinks.length > 0 }
 
             Repeater {
-                model: Audio.sinks
+                model: ScriptModel { values: Audio.sinks }
                 VolumeCard {
                     required property var modelData
                     node: modelData
@@ -52,7 +52,7 @@ PanelPopup {
             SectionTitle { text: "Recording"; visible: Audio.sources.length > 0 }
 
             Repeater {
-                model: Audio.sources
+                model: ScriptModel { values: Audio.sources }
                 VolumeCard {
                     required property var modelData
                     node: modelData
@@ -65,7 +65,7 @@ PanelPopup {
             SectionTitle { text: "Apps"; visible: Audio.streams.length > 0 }
 
             Repeater {
-                model: Audio.streams
+                model: ScriptModel { values: Audio.streams }
                 VolumeCard {
                     required property var modelData
                     node: modelData

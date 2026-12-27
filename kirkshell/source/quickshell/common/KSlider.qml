@@ -9,6 +9,9 @@ Item {
     property real from: 0
     property real to: 1
     property real step: 0.05
+    // How far the wheel, or an arrow key, moves it if not by `step`
+    readonly property real wheelStep: Math.max(step, (to - from) / 20)
+    readonly property real keyStep: step > 0 ? step : wheelStep
     property bool muted: false
     // Whether the scroll wheel moves it. Not on a page that scrolls, like
     // Kirkshell Settings': the wheel scrolls the page there, also as it passes
@@ -76,11 +79,17 @@ Item {
         onPressed: m => { root.forceActiveFocus(); root.setFromX(m.x); }
         onPositionChanged: m => { if (pressed) root.setFromX(m.x); }
         onWheel: w => {
-            if (root.wheelMoves) root.nudge(w.angleDelta.y > 0 ? root.step : -root.step);
-            else w.accepted = false;        // (on to the page)
+            if (!root.wheelMoves) {
+                w.accepted = false;         // (on to the page)
+                return;
+            }
+            const steps = wheelSteps.take(w);
+            if (steps !== 0) root.nudge(steps * root.wheelStep);
         }
     }
 
-    Keys.onLeftPressed: nudge(-step)
-    Keys.onRightPressed: nudge(step)
+    WheelSteps { id: wheelSteps }
+
+    Keys.onLeftPressed: nudge(-keyStep)
+    Keys.onRightPressed: nudge(keyStep)
 }

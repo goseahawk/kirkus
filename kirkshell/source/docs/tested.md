@@ -146,7 +146,15 @@ In a test session, with a pretend Hyprland:
   network.
 - The scroll wheel over sliders, with a pretend mouse and speakers: it scrolls
   the page in Kirkshell Settings, and changes the volume in Quick Settings and
-  the Sound pop-up.
+  the Sound pop-up. Scrolling with two fingers on a pretend touchpad too, also
+  over the calendar and the button with the sound icon.
+- Notifications with several lines, stray signs, buttons and progress, ones
+  that change while they are shown, and clicking one to go to its app.
+- The list of Wi-Fi networks while their signals change, with a pretend
+  network.
+- The pop-ups and the pages of Kirkshell Settings, looked at in dark and light
+  mode and with a pale accent color, and the pop-ups with **Reduce
+  transparency**.
 
 The pictures on the [front page](../README.md) come from the test system too:
 they are Kirkshell and the apps themselves, with sample files, and a pretend
@@ -176,7 +184,10 @@ network and battery.
   update, and an update loading the new part for apps' own title bars and
   buttons without logging out.
 - **Real screens, mice and touchpads**, the window overview with a real
-  touchpad included, and scrolling past the sliders in Kirkshell Settings.
+  touchpad included, scrolling past the sliders in Kirkshell Settings, and how
+  far the volume, the calendar and the desktops go when you scroll over them.
+- **Your networks and computer.** Signing in to Wi-Fi after a wrong password,
+  and how much memory the About page says there is.
 - **The lid**, staying awake with it closed (also while logging out), and
   waking up with a keyboard.
 - **The login screen.** Logging in with it for real, on your monitors with the

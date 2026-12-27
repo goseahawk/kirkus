@@ -48,6 +48,8 @@ SettingsPage {
         if (searching) adapter.discovering = false;
         forgetting = null;
     }
+    // (the window closed)
+    Component.onDestruction: if (searching) adapter.discovering = false
 
     function nameOf(d) {
         return d.name || d.deviceName || d.address || "";
@@ -100,7 +102,7 @@ SettingsPage {
             visible: page.paired.length > 0
 
             Repeater {
-                model: page.paired
+                model: ScriptModel { values: page.paired }
 
                 Item {
                     id: dev
@@ -191,7 +193,7 @@ SettingsPage {
         visible: page.on
         title: "Add a device"
         note: page.searching
-              ? "Put the device in pairing mode (see its manual), then click it here. If it shows a code, check that it matches the one on this screen."
+              ? "Put the device in pairing mode (see its manual), then click Pair. If it shows a code, check that it matches the one on this screen."
               : "Look for devices around you to pair with."
 
         KButton {
@@ -205,7 +207,7 @@ SettingsPage {
             visible: page.searching && page.nearby.length > 0
 
             Repeater {
-                model: page.searching ? page.nearby : []
+                model: ScriptModel { values: page.searching ? page.nearby : [] }
 
                 Item {
                     id: near

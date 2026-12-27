@@ -69,4 +69,10 @@ Item {
         onClicked: m => root.clicked(m)
         onPressAndHold: root.pressAndHold()
     }
+
+    Tooltip {
+        target: root
+        show: root.tooltip !== "" && root.hovered && !root.pressed
+        text: root.tooltip
+    }
 }

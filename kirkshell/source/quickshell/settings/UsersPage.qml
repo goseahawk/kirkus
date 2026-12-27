@@ -128,7 +128,8 @@ SettingsPage {
             implicitWidth: 260
             password: true
             placeholder: "The new password again"
-            invalid: text !== "" && text !== first.text
+            // (not while the rest is still to come)
+            invalid: text !== "" && text !== first.text && !(input.activeFocus && first.text.startsWith(text))
             onAccepted: change.clicked()
         }
         Note {
@@ -531,12 +532,14 @@ SettingsPage {
 
             SettingRow {
                 title: "Password again"
+                note: newAgain.invalid ? "The two passwords are not the same." : ""
+                noteColor: Theme.negative
 
                 KTextField {
                     id: newAgain
                     implicitWidth: 260
                     password: true
-                    invalid: text !== "" && text !== newPassword.text
+                    invalid: text !== "" && text !== newPassword.text && !(input.activeFocus && newPassword.text.startsWith(text))
                     onAccepted: addButton.clicked()
                 }
             }

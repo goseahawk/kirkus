@@ -93,7 +93,7 @@ SettingsPage {
         ListBox {
             id: sinkList
             Repeater {
-                model: Audio.sinks
+                model: ScriptModel { values: Audio.sinks }
                 VolumeRow {
                     required property var modelData
                     required property int index
@@ -116,7 +116,7 @@ SettingsPage {
         ListBox {
             id: sourceList
             Repeater {
-                model: Audio.sources
+                model: ScriptModel { values: Audio.sources }
                 VolumeRow {
                     required property var modelData
                     required property int index
@@ -141,7 +141,7 @@ SettingsPage {
             id: streamList
             visible: Audio.streams.length > 0
             Repeater {
-                model: Audio.streams
+                model: ScriptModel { values: Audio.streams }
                 VolumeRow {
                     required property var modelData
                     required property int index

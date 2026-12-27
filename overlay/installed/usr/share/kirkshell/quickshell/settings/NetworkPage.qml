@@ -42,6 +42,8 @@ SettingsPage {
         expanded = null;
         forgetting = "";
     }
+    // (the window closed)
+    Component.onDestruction: if (Net.wifi) Net.wifi.scannerEnabled = false
 
     function refresh() {
         connectionList.running = false;
@@ -78,7 +80,8 @@ SettingsPage {
             list.push({ name: f[0], uuid: f[1], type: f[2], auto: f[3] === "yes", active: f[4] === "yes" });
         }
         list.sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name));
-        connections = list;
+        // (only what changed: a new list makes all of its rows anew)
+        if (JSON.stringify(list) !== JSON.stringify(connections)) connections = list;
     }
 
     function readDevices(text) {
@@ -103,7 +106,7 @@ SettingsPage {
             }
             if (d.state.startsWith("100") && (d.type === "wifi" || d.type === "ethernet")) list.push(d);
         }
-        devices = list;
+        if (JSON.stringify(list) !== JSON.stringify(devices)) devices = list;
     }
 
     // Run nmcli; show what went wrong, and read the connections again after
@@ -142,7 +145,7 @@ SettingsPage {
             id: actionErrors
         }
         onExited: code => {
-            if (code !== 0) page.message = actionErrors.text.trim().replace(/^Error: /, "") || "That did not work.";
+            if (code !== 0) page.message = actionErrors.text.trim().replace(/^Error: /, "") || "That didn't work.";
             refreshLater.restart();
         }
     }
@@ -197,7 +200,7 @@ SettingsPage {
             visible: Networking.wifiEnabled && Net.networks.length > 0
 
             Repeater {
-                model: Net.networks
+                model: ScriptModel { values: Net.networks }
 
                 Item {
                     id: wifiRow
@@ -232,7 +235,7 @@ SettingsPage {
     // ---- What you are connected to
     Section {
         visible: page.devices.length > 0 || (Net.wired !== null && !Net.wiredConnected)
-        title: "Connected"
+        title: "Connections"
 
         Repeater {
             model: page.devices
@@ -260,7 +263,7 @@ SettingsPage {
                         }
                         KText {
                             Layout.fillWidth: true
-                            text: (deviceBox.d.type === "wifi" ? "Wi-Fi: " : "Wired: ") + deviceBox.d.connection
+                            text: [deviceBox.d.type === "wifi" ? "Wi-Fi" : "Wired", deviceBox.d.connection].filter(t => t !== "").join(": ")
                             font.weight: Font.DemiBold
                         }
                         KText {

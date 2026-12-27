@@ -36,10 +36,17 @@ FloatingWindow {
     }
 
     // (a list left open belongs to the page before)
-    onCurrentChanged: {
-        dropLayer.close();
-        sidebar.positionViewAtIndex(entries.findIndex(e => e.page.id === currentId), ListView.Contain);
+    onCurrentChanged: dropLayer.close()
+
+    // The page's entry in the sidebar, in sight when there isn't room for all
+    function showEntry() {
+        const i = entries.findIndex(e => e.page.id === currentId);
+        if (i >= 0) sidebar.positionViewAtIndex(i, ListView.Contain);
     }
+    onCurrentIdChanged: showEntry()
+    // (also as the window opens on a page, once the list is there)
+    onEntriesChanged: Qt.callLater(showEntry)
+    Component.onCompleted: Qt.callLater(showEntry)
 
     onClosed: {
         displaysPage.closing();
@@ -239,6 +246,9 @@ FloatingWindow {
             anchors.fill: parent
             visible: displaysPage.confirming
             color: Theme.alpha(Theme.window, 0.6)
+            // Enter and Esc both go back, for a picture you can't see
+            onVisibleChanged: if (visible) revertButton.forceActiveFocus()
+            Keys.onEscapePressed: displaysPage.revert()
 
             MouseArea {
                 anchors.fill: parent
@@ -280,6 +290,7 @@ FloatingWindow {
                         Item { Layout.fillWidth: true }
 
                         KButton {
+                            id: revertButton
                             text: "Revert"
                             onClicked: displaysPage.revert()
                         }

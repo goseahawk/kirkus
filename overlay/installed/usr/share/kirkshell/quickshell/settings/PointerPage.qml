@@ -42,8 +42,10 @@ SettingsPage {
         return best;
     }
 
-    onVisibleChanged: if (visible) InputDevices.refresh()
-    Component.onCompleted: InputDevices.refresh()
+    onShown: {
+        message = "";
+        InputDevices.refresh();
+    }
 
     property string message: ""
     Connections {
