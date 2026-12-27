@@ -47,12 +47,12 @@ PanelPopup {
             spacing: 6
 
             Repeater {
-                model: Media.players
+                model: ScriptModel { values: Media.players }
                 PillButton {
                     required property var modelData
                     text: modelData.identity
                     checked: modelData === root.player
-                    onClicked: Media.chosen = modelData
+                    onClicked: Media.pick(modelData)
                 }
             }
         }
@@ -111,6 +111,7 @@ PanelPopup {
                 from: 0
                 to: root.player && root.player.length > 0 ? root.player.length : 1
                 step: 0
+                enabled: root.player !== null && root.player.canSeek
                 value: root.player ? root.player.position : 0
                 onMoved: v => { if (root.player && root.player.canSeek) root.player.position = v; }
             }

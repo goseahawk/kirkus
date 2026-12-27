@@ -16,6 +16,9 @@ Item {
     signal requestOpen(bool open)
     readonly property bool busy: network && network.stateChanging
     property string error: ""
+    // The password is asked for again (a network counts as known once one has
+    // been tried, a wrong one too)
+    property bool wrongPassword: false
 
     implicitHeight: open ? details.y + details.implicitHeight + 10 : 48
 
@@ -90,11 +93,11 @@ Item {
 
         KTextField {
             id: password
-            visible: row.network && !row.network.connected && Net.needsPassword(row.network)
+            visible: row.network && !row.network.connected && (row.wrongPassword || Net.needsPassword(row.network))
             Layout.fillWidth: true
             password: true
             placeholder: "Password"
-            onAccepted: connectButton.clicked()
+            onAccepted: if (!row.busy) connectButton.clicked()
         }
 
         RowLayout {
@@ -132,11 +135,16 @@ Item {
     Connections {
         target: row.network
         function onConnectionFailed(reason) {
-            row.error = reason === ConnectionFailReason.NoSecrets ? "Wrong password" : "Could not connect";
+            row.wrongPassword = reason === ConnectionFailReason.NoSecrets;
+            row.error = row.wrongPassword ? "Wrong password" : "Could not connect";
             row.requestOpen(true);
         }
         function onConnectedChanged() {
-            if (row.network.connected && row.open) row.requestOpen(false);
+            if (!row.network.connected) return;
+            row.error = "";
+            row.wrongPassword = false;
+            password.text = "";
+            if (row.open) row.requestOpen(false);
         }
     }
 }

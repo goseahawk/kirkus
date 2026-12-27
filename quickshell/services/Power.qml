@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.common
+import "words.js" as Words
 
 // Battery and power profile (UPower and power-profiles-daemon), the warning
 // when the battery runs low, the power button, and what happens when you
@@ -33,18 +34,11 @@ Singleton {
         if (full) return "Fully charged";
         if (charging) {
             const t = battery.timeToFull;
-            return "Charging" + (t > 0 ? ", " + duration(t) + " until full" : "");
+            return "Charging" + (t > 0 ? ", " + Words.duration(t) + " until full" : "");
         }
         if (pluggedIn) return "Plugged in, not charging";
         const t = battery.timeToEmpty;
-        return t > 0 ? duration(t) + " remaining" : "Discharging";
-    }
-
-    function duration(secs) {
-        const h = Math.floor(secs / 3600);
-        const m = Math.round((secs % 3600) / 60);
-        if (h <= 0) return m + " min";
-        return h + ":" + String(m).padStart(2, "0");
+        return t > 0 ? Words.duration(t) + " remaining" : "Discharging";
     }
 
     // Power profiles, when power-profiles-daemon is running

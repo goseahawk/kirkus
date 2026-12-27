@@ -21,7 +21,6 @@ Singleton {
     // Notifications are in the clock's pop-up now
     readonly property var popupAliases: ({ "notifications": "calendar" })
 
-    property bool launcherSearch: false
     // The app being dragged out of the launcher (to drop it on the panel)
     property var draggedApp: null
     property bool logoutVisible: false

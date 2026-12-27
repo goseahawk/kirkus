@@ -148,7 +148,16 @@ hl.bind("SUPER + ALT + K", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"), 
 -- Screenshots (saved in Pictures/Screenshots and copied) ----------------
 hl.bind("Print", run("screenshot region"), { description = "Screenshot of an area" })
 hl.bind("SHIFT + Print", run("screenshot screen"), { description = "Screenshot of the whole screen" })
-hl.bind("SUPER + Print", run("screenshot window"), { description = "Screenshot of the active window" })
+-- (with its title bar, which Hyprland doesn't count as part of a window)
+hl.bind("SUPER + Print", function()
+    local win = hl.get_active_window()
+    if not win then return K.run("screenshot window") end
+    local frame = K.frame_of(win)
+    local bar = frame.top - frame.side
+    local function whole(n) return math.floor(n + 0.5) end
+    return K.run(string.format("screenshot window %d,%d %dx%d",
+        whole(win.at.x), whole(win.at.y - bar), whole(win.size.x), whole(win.size.y + bar)))
+end, { description = "Screenshot of the active window" })
 hl.bind("SUPER + SHIFT + Print", run("screenshot region"), { description = "Screenshot of an area" })
 hl.bind("SUPER + SHIFT + S", run("screenshot region"), { description = "Screenshot of an area" })
 

@@ -17,6 +17,7 @@ SettingsPage {
         IconTheme.problem = "";
         LoginScreen.load();
         LoginScreen.error = "";
+        failure.text = "";
     }
 
     // Accent colors to pick from: the default first

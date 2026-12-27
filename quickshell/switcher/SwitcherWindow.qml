@@ -19,7 +19,8 @@ PanelWindow {
     WlrLayershell.namespace: "kirkshell-switcher"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    readonly property int columns: Math.max(1, Math.min(Switcher.windows.length, 5))
+    readonly property int columns: Math.max(1, Math.min(Switcher.windows.length, 5,
+                                                        screen ? Math.floor((screen.width - 32 - pad * 2) / cellWidth) : 5))
     // (counted, as the grid has no size yet when this opens)
     readonly property int rows: Math.ceil(Switcher.windows.length / columns)
     readonly property int cellWidth: 230
@@ -42,7 +43,8 @@ PanelWindow {
 
     GridLayout {
         id: grid
-        x: root.pad + 16
+        // (in the middle: one window is narrower than the frame)
+        x: Math.round((root.width - root.columns * root.cellWidth) / 2)
         y: root.pad + 16
         columns: root.columns
         rowSpacing: 0

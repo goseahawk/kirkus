@@ -72,7 +72,7 @@ click it and use the arrow keys.
   height, whether it floats, the apps next to the launcher or in the middle,
   and a button that shows the desktop) and its clock.
 - **Windows**: whether new windows float or tile, whether maximized windows
-  keep a gap round them, the minimize animation, whether the window you are
+  keep a gap around them, the minimize animation, whether the window you are
   using has an outline in the accent color or a faint one, title bars, and
   the number of virtual desktops (one at first; with more, the panel shows
   them).

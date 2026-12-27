@@ -657,6 +657,24 @@ check(told_title_bars and has(told_title_bars.helpers, "hyprland-share-picker")
 check(kirkshell.has_title_bar({ class = "org.kde.kate", tags = {} })
       and not kirkshell.has_title_bar({ class = "org.kde.kate", tags = { "kirkshell-no-title-bar" } }),
       "the title bar test reads the tag")
+do -- Meta+Print
+    local state = { hyprbars = true, kirkshell = tb_plugin }
+    load_config(state)
+    local function picture_of(win)
+        state.active_window = win
+        H.exec = {}
+        H.binds["SUPER + Print"].fn()
+        return (H.exec[#H.exec] or ""):match("kirkshell' (.*)$")
+    end
+    local at, size = { x = 100, y = 134 }, { x = 640, y = 480 }
+    check(picture_of({ class = "org.kde.kate", tags = {}, at = at, size = size, fullscreen = 0 })
+          == "screenshot window 100,100 640x514", "a picture of a window has its title bar")
+    check(picture_of({ class = "firefox", tags = { "kirkshell-no-title-bar" }, at = at, size = size, fullscreen = 0 })
+          == "screenshot window 100,134 640x480", "one that draws its own is all in the window")
+    check(picture_of({ class = "org.kde.kate", tags = {}, at = at, size = size, fullscreen = 2 })
+          == "screenshot window 100,134 640x480", "and one in full screen has none")
+    check(picture_of(nil) == "screenshot window", "without a window, Meta+Print takes the whole screen")
+end
 write(env.XDG_CONFIG_HOME .. "/kirkshell/settings.json",
       '{ "withTitleBar": ["Firefox"], "noTitleBar": ["Code", "my.app (x)", 3] }')
 load_config({ hyprbars = true, kirkshell = tb_plugin })
@@ -2054,6 +2072,49 @@ do
     check(json.encode({ b = 1, a = 2 }) == '{"a":2,"b":1}', "keys in order")
     local path = tmp .. "/written.json"
     check(json.write(path, value) and json.read(path).nested.x == 1, "json.write saves a file")
+end
+
+-- Meta+D shows the desktop, and brings back the windows that are still hidden --
+do
+    local function window(address) return { address = address, workspace = { id = 1, name = "1" } } end
+    local a, b, c = window("0xa"), window("0xb"), window("0xc")
+    local state = { live = true, windows = { a, b }, active_window = a }
+    load_config(state)
+    hl.get_windows = function(filter)
+        local list = {}
+        for _, w in ipairs(state.windows) do
+            if w.workspace.id == filter.workspace then table.insert(list, w) end
+        end
+        return list
+    end
+    hl.dispatch = function(d)
+        local t = type(d) == "table" and d.args
+        if d.dsp == "window.move" then
+            local desktop = t.workspace == "special:desktop"
+            t.window.workspace = { id = desktop and -99 or t.workspace, name = tostring(t.workspace) }
+            if desktop and state.active_window == t.window then state.active_window = nil end
+        elseif d.dsp == "focus" then
+            state.active_window = t.window
+        end
+    end
+    local function where() return a.workspace.name .. " " .. b.workspace.name .. " " .. c.workspace.name end
+    kirkshell.show_desktop()
+    check(where() == "special:desktop special:desktop 1" and state.active_window == nil, "Meta+D hides the windows")
+    kirkshell.show_desktop()
+    check(where() == "1 1 1", "Meta+D brings them back")
+    check(state.active_window == a, "and the one that was active is again")
+    kirkshell.show_desktop()
+    table.insert(state.windows, c)
+    state.active_window = c
+    kirkshell.show_desktop()
+    check(where() == "1 1 1" and state.active_window == c, "one opened meanwhile stays the active one")
+    kirkshell.show_desktop()
+    for _, w in ipairs(state.windows) do kirkshell.activate(w.address) end
+    check(where() == "1 1 1", "the panel brings them back too")
+    kirkshell.show_desktop()
+    check(where() == "special:desktop special:desktop special:desktop", "after which Meta+D hides them again")
+    fire("workspace.active", { id = 2 })
+    check(where() == "1 1 1", "going to another desktop brings them back")
 end
 
 if tmp:match("^/tmp/lua_") then os.execute("rm -rf '" .. tmp .. "'") end

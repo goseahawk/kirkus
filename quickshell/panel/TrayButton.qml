@@ -19,7 +19,8 @@ Item {
     readonly property bool hovered: mouse.containsMouse
 
     signal clicked(var mouse)
-    signal wheel(int delta)
+    // The scroll wheel turned: so many steps up (below zero, down)
+    signal wheel(int steps)
 
     implicitWidth: Math.max(panel.iconSize, label.visible ? label.implicitWidth : 0) + 12
     implicitHeight: panel.thickness
@@ -64,9 +65,14 @@ Item {
             root.clicked(m);
         }
         onWheel: w => {
-            const d = w.angleDelta.y !== 0 ? w.angleDelta.y : w.angleDelta.x;
-            if (d !== 0) root.wheel(d);
+            const steps = wheelSteps.take(w);
+            if (steps !== 0) root.wheel(steps);
         }
+    }
+
+    WheelSteps {
+        id: wheelSteps
+        fingers: 600
     }
 
     Tooltip {

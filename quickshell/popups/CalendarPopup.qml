@@ -193,7 +193,7 @@ PanelPopup {
         anchors.bottomMargin: 6
         clip: true
         spacing: 8
-        model: Notifs.entries
+        model: ScriptModel { values: Notifs.entries }
         boundsBehavior: Flickable.StopAtBounds
 
         delegate: NotificationCard {
@@ -244,6 +244,16 @@ PanelPopup {
     WheelHandler {
         target: null
         parent: grid
-        onWheel: event => root.shiftMonth(event.angleDelta.y > 0 ? -1 : 1)
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => {
+            const steps = wheelSteps.take(event);
+            if (steps !== 0) root.shiftMonth(steps > 0 ? -1 : 1);
+        }
+    }
+
+    WheelSteps {
+        id: wheelSteps
+        fingers: 600
+        sideways: true
     }
 }

@@ -84,4 +84,5 @@ Item {
 
     Keys.onSpacePressed: openList()
     Keys.onReturnPressed: openList()
+    Keys.onEnterPressed: openList()
 }

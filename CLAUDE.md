@@ -45,6 +45,12 @@ monitors, a USB keyboard and a USB-C Apple trackpad. Keep that setup working.
   `RoundButton`, `PillButton`, `TextButton`, `IconButton`. The lock and log
   out screens are dark in light mode too, over the blurred wallpaper
   (`Backdrop`).
+- What scrolling over something changes goes through `WheelSteps`, which adds
+  up a touchpad's many small movements into steps (one notch of a wheel each).
+  In a list that also has a selection for the keyboard, `PointerWatch` tells
+  whether the pointer moved or the list did under it.
+- `quickshell/services/words.js`: how long something takes, sums in the
+  launcher, and a notification's text (`tests/details-test.qml`).
 - Icons are of two kinds. Everything of the shell's own has line icons:
   `LineIcon` draws one from `lineicons.js`, in any color and size, by the name
   it has in Lucide (https://lucide.dev; `wifi-level-3`, `volume-level-1` and
@@ -230,6 +236,7 @@ QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/p
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/contrast-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/appstyles-test.qml
 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/signin-test.qml
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/details-test.qml
 Hyprland --verify-config --config "$PWD/hypr/hyprland.lua"
 ```
 
@@ -516,6 +523,17 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
 - Quickshell's `ScriptModel` with `objectProp` puts new objects in the rows after
   the first one that changed by their place, not by their key. Rows that should
   stay need the very same objects, or strings.
+- A `Repeater` or `ListView` with a JavaScript array for its model makes all
+  of its rows again with every change, so what was typed in one, or the
+  pointer over it, is lost, and rows blink. Lists that change while they are
+  shown use a `ScriptModel` (`NetworkPopup.qml`, `TaskPreview.qml`).
+- A row that comes up under a resting pointer hears `entered` and even
+  `positionChanged`: only a pointer that moved may take the selection
+  (`PointerWatch`).
+- An object with the id `wheel` hides the event of the same name in
+  `onWheel: ...`, without a word.
+- Hyprland sends a touchpad's scrolling as many small `wheel` events, with
+  `angleDelta`s far below 120; only `wheel.phase` tells them from a wheel's.
 - When a drag starts, `Drag.onActiveChanged` comes first, then no hover
   events until it ends: take highlights away there (the launcher does).
 - fontconfig compares whole seconds of a folder's time, so a font folder
@@ -548,7 +566,8 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   over the panel) only with `blur_popups`.
 - Hyprland's window shadow fades only outside its own box, so with an offset
   a band of that height is at full strength below the window. A `scale` a
-  little under 1 tucks it under the window (`look.lua`).
+  little under 1 tucks it under the window (`look.lua`), but by a part of the
+  window's height: look at a small one (`kdialog --msgbox`) too.
 - Hyprland's blur keeps the brightness of what is behind it, for every layer
   the same (`decoration.blur.brightness`, 1.0 unless set): a white window
   turned a dark pop-up so light that gray words on it had a contrast of 3 to

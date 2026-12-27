@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Widgets
 import qs.common
 import qs.services
+import "../services/words.js" as Words
 
 // The application launcher: search first, then your favorite apps and your
 // recent files (or folders); "All Apps" lists every app, by category.
@@ -71,7 +72,7 @@ PanelPopup {
             run: () => Apps.launch(e)
         }));
 
-        const calc = calculate(q);
+        const calc = Words.sum(q, Qt.locale().decimalPoint);
         if (calc !== null) {
             list.unshift({
                 kind: "Sum", name: calc, sub: "Press Enter to copy " + calc, icon: "accessories-calculator",
@@ -126,19 +127,6 @@ PanelPopup {
         list.push({ kind: "Command", name: "Run “" + q + "”", sub: "Runs the command", icon: "terminal", tile: true,
                     run: () => Quickshell.execDetached(["sh", "-c", q]) });
         return list;
-    }
-
-    function calculate(q) {
-        let expr = q.replace(/^=\s*/, "").replace(/,/g, ".").replace(/×/g, "*").replace(/÷/g, "/");
-        if (!/^[\d\s+\-*/%^().]+$/.test(expr) || !/\d/.test(expr) || !/[+\-*/%^]/.test(expr)) return null;
-        expr = expr.replace(/\^/g, "**");
-        try {
-            const v = Function('"use strict"; return (' + expr + ");")();
-            if (typeof v !== "number" || !isFinite(v)) return null;
-            return String(Math.round(v * 1e10) / 1e10);
-        } catch (e) {
-            return null;
-        }
     }
 
     function launchCurrent() {
@@ -251,8 +239,11 @@ PanelPopup {
         lowerView.currentIndex = -1;
         appsView.currentIndex = -1;
         menu.close();
+        pointer.forget();
         search.forceFocus();
     }
+
+    PointerWatch { id: pointer }
 
     // While an app is dragged out, only that one is lit
     Connections {
@@ -438,7 +429,10 @@ PanelPopup {
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             drag.target: favDrag
-                            onContainsMouseChanged: if (containsMouse && Ui.draggedApp === null) {
+                            onEntered: point()
+                            onPositionChanged: point()
+                            function point() {
+                                if (Ui.draggedApp !== null || !pointer.moves(this)) return;
                                 root.part = "grid";
                                 lowerView.currentIndex = -1;
                                 favoritesView.currentIndex = fav.index;
@@ -504,7 +498,8 @@ PanelPopup {
                         icon: modelData.icon
                         fallbackIcon: modelData.fallbackIcon || ""
                         selected: lowerView.currentIndex === index && root.part === "list"
-                        onHoveredChanged: if (hovered) {
+                        view: lowerView
+                        onPointed: {
                             root.part = "list";
                             favoritesView.currentIndex = -1;
                             lowerView.currentIndex = index;
@@ -594,7 +589,8 @@ PanelPopup {
                         sub: modelData.genericName || ""
                         icon: modelData.icon
                         selected: appsView.currentIndex === index
-                        onHoveredChanged: if (hovered) appsView.currentIndex = index
+                        view: appsView
+                        onPointed: appsView.currentIndex = index
                         onActivated: { Ui.close(); Apps.launch(modelData); }
                         onMenuRequested: (item, x, y) => root.showAppMenu(modelData, item, x, y)
                     }
@@ -626,7 +622,8 @@ PanelPopup {
                     tile: result.tile === true
                     fallbackIcon: result.fallbackIcon || ""
                     selected: resultsView.currentIndex === index
-                    onHoveredChanged: if (hovered) resultsView.currentIndex = index
+                    view: resultsView
+                    onPointed: resultsView.currentIndex = index
                     onActivated: { const r = result; Ui.close(); r.run(); }
                     onMenuRequested: (item, x, y) => { if (result.entry) root.showAppMenu(result.entry, item, x, y); }
                 }
@@ -757,10 +754,12 @@ PanelPopup {
         property bool tile: false
         property bool compact: false
         property bool selected: false
-        // (rows a dragged app passes over stay as they are)
-        readonly property bool hovered: rowMouse.containsMouse && Ui.draggedApp === null
+        // The list it is in
+        property var view: null
 
         signal activated
+        // The pointer moved onto it, or the list scrolled under the pointer
+        signal pointed
         signal menuRequested(var item, real x, real y)
 
         height: compact ? 42 : 50
@@ -839,6 +838,14 @@ PanelPopup {
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             drag.target: row.entry ? rowDrag : null
+            onEntered: point()
+            onPositionChanged: point()
+            // (rows a dragged app passes over stay as they are)
+            function point() {
+                if (pointer.moves(this) || row.view && row.view.moving) {
+                    if (Ui.draggedApp === null) row.pointed();
+                }
+            }
             onClicked: m => {
                 if (m.button === Qt.RightButton) row.menuRequested(row, m.x, m.y);
                 else row.activated();

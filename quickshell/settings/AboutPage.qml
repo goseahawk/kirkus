@@ -29,6 +29,11 @@ SettingsPage {
         const gb = bytes / 1e9;
         return gb >= 100 ? Math.round(gb) + " GB" : gb >= 10 ? gb.toFixed(0) + " GB" : gb.toFixed(1) + " GB";
     }
+    // (memory comes in sizes that count in 1024s: 8 GB, not 8.6)
+    function memorySize(bytes) {
+        const gb = bytes / Math.pow(1024, 3);
+        return (gb % 1 === 0 ? gb : gb.toFixed(1)) + " GB";
+    }
     // "December 25, 2026, 6:04 PM", or "25 December 2026, 18:04", in your time zone
     function when(date) {
         const day = Settings.dateText(date, "MMMM d, yyyy").replace(/^(\d.*),/, "$1");
@@ -40,7 +45,7 @@ SettingsPage {
         const add = (label, value) => { if (value) r.push({ label: label, value: value }); };
         add("Computer", [info.vendor, info.model].filter(v => v).join(" "));
         add("Processor", info.cpu ? info.cpu + (info.cores > 1 ? " (" + info.cores + " cores)" : "") : "");
-        add("Memory", info.memory ? size(info.memory) : "");
+        add("Memory", info.memory ? memorySize(info.memory) : "");
         add("Graphics", (info.gpus || []).join(", "));
         add("Disk", info.disk ? size(info.disk) + (info.free ? " (" + size(info.free) + " free)" : "") : "");
         add("System", info.os ? info.os + (info.kernel ? ", Linux " + info.kernel : "") : "");
@@ -122,8 +127,12 @@ SettingsPage {
             if [ -r /etc/os-release ]; then say os "$(. /etc/os-release; echo "\${PRETTY_NAME:-$NAME}")"; fi
             say kernel "$(uname -r)"
             say cpu "$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1)"
-            say cores "$(nproc 2>/dev/null)"
-            say memory "$(awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo)"
+            # (cores, not threads: nproc counts those)
+            say cores "$(awk -F': ' '/^physical id/ { p = $2 } /^core id/ && !seen[p, $2]++ { n++ } END { print n + 0 }' /proc/cpuinfo)"
+            # The memory modules, as the computer says they are; else what
+            # Linux has of it
+            say memory "$(udevadm info --query=property --path=/sys/devices/virtual/dmi/id 2>/dev/null | awk -F= '/^MEMORY_DEVICE_[0-9]+_SIZE=/ { n += $2 } END { if (n > 0) printf "%.0f", n }')"
+            say usable "$(awk '/^MemTotal:/ { printf "%.0f", $2 * 1024 }' /proc/meminfo)"
             say disk "$(df -B1 --output=size / 2>/dev/null | tail -n 1 | tr -d ' ')"
             say free "$(df -B1 --output=avail / 2>/dev/null | tail -n 1 | tr -d ' ')"
             # Kirkshell's version, and when it was released (in seconds)
@@ -153,7 +162,7 @@ SettingsPage {
                         // ("Intel Corporation HD Graphics 6000": the maker's name shortened)
                         const g = value.replace(/ Corporation| Inc\.|, Inc\.| \[AMD\/ATI\]/g, "");
                         if (v.gpus.indexOf(g) < 0) v.gpus.push(g);
-                    } else if (["memory", "disk", "free", "cores", "released"].indexOf(key) >= 0) {
+                    } else if (["memory", "usable", "disk", "free", "cores", "released"].indexOf(key) >= 0) {
                         v[key] = parseInt(value) || 0;
                     } else {
                         v[key] = value;
@@ -162,6 +171,10 @@ SettingsPage {
                 // (the maker's own name for some models, such as "To Be Filled By O.E.M.", says nothing)
                 if (/^(to be filled|system manufacturer|default string|o\.e\.m)/i.test(v.vendor || "")) v.vendor = "";
                 if (/^(to be filled|system product name|default string)/i.test(v.model || "")) v.model = "";
+                // ("Apple Inc.", "Intel(R) Core(TM) i5-5250U CPU @ 1.60GHz")
+                v.vendor = (v.vendor || "").replace(/,?\s*(Inc|Corp|Corporation|(Co\.?,?\s*)?Ltd)\.?$/i, "");
+                v.cpu = (v.cpu || "").replace(/\((R|TM)\)/gi, "").replace(/ CPU\b/, "").replace(/\s+/g, " ");
+                v.memory = v.memory || v.usable;
                 page.info = v;
                 nameField.text = v.pretty ? v.pretty : v.name || "";
             }

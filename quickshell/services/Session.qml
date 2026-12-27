@@ -104,7 +104,7 @@ Singleton {
         }
     }
 
-    // Keep asking stragglers; the log out screen shows who is left
+    // Look again now and then, in case that was missed
     Timer {
         id: waitTimer
         interval: 4000

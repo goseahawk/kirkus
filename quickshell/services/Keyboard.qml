@@ -262,7 +262,7 @@ Singleton {
         stderr: StdioCollector { id: writeErrors }
         onExited: code => {
             if (code !== 0)
-                root.failed("Couldn't save the setting" + (writeErrors.text.trim() !== "" ? ": " + writeErrors.text.trim() : "."));
+                root.failed("Could not save the setting" + (writeErrors.text.trim() !== "" ? ": " + writeErrors.text.trim() : "."));
             root.apply();
         }
     }

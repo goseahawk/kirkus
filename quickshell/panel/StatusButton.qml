@@ -97,12 +97,12 @@ Item {
             }
         }
         onWheel: w => {
-            const d = w.angleDelta.y !== 0 ? w.angleDelta.y : w.angleDelta.x;
-            if (d === 0 || !Audio.ready) return;
-            Audio.setVolume(Audio.volume + (d > 0 ? 0.05 : -0.05));
-            Osd.showVolume();
+            const steps = wheelSteps.take(w);
+            if (steps !== 0 && Audio.ready) Audio.changeVolume(steps);
         }
     }
+
+    WheelSteps { id: wheelSteps }
 
     Tooltip {
         target: root

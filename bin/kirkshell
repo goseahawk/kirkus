@@ -54,8 +54,12 @@ screenshot() {
             geometry=$(slurp -d -b 16171b66 -c "$(accent_color)ff" -s 00000000 -w 2) || exit 0
             grim -g "$geometry" "$file" ;;
         window)
-            json=$(hyprctl -j activewindow | tr -d ' \n\t')
-            geometry=$(printf '%s' "$json" | sed -n 's/.*"at":\[\(-\{0,1\}[0-9]*\),\(-\{0,1\}[0-9]*\)\],"size":\[\([0-9]*\),\([0-9]*\)\].*/\1,\2 \3x\4/p')
+            # (Meta+Print says where the window is, with its title bar)
+            geometry=${2:+$2 $3}
+            if [ -z "$geometry" ]; then
+                json=$(hyprctl -j activewindow | tr -d ' \n\t')
+                geometry=$(printf '%s' "$json" | sed -n 's/.*"at":\[\(-\{0,1\}[0-9]*\),\(-\{0,1\}[0-9]*\)\],"size":\[\([0-9]*\),\([0-9]*\)\].*/\1,\2 \3x\4/p')
+            fi
             if [ -n "$geometry" ]; then grim -g "$geometry" "$file"; else grim "$file"; fi ;;
         screen)
             local output
@@ -285,7 +289,7 @@ case $1 in
     launcher|search|clipboard|notifications|overview)
         ipc shell "$1" ;;
     screenshot)
-        screenshot "$2" ;;
+        screenshot "${@:2}" ;;
     brightness)
         pct=$(brightness "$2") && ipc osd brightness "${pct:-0}" ;;
     kbd-brightness)

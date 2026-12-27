@@ -107,7 +107,7 @@ Singleton {
         stderr: StdioCollector { id: writeErrors }
         onExited: code => {
             if (code !== 0) {
-                root.failed("Couldn't save the setting" + (writeErrors.text.trim() !== "" ? ": " + writeErrors.text.trim() : "."));
+                root.failed("Could not save the setting" + (writeErrors.text.trim() !== "" ? ": " + writeErrors.text.trim() : "."));
                 // show what is really set again
                 const p = Object.assign({}, root.pending);
                 for (const c of root.inFlight) delete p[c.dev.id + "/" + c.key];
@@ -188,7 +188,7 @@ Singleton {
         onExited: code => {
             // 126/127: the password was not given
             if (code !== 0 && code !== 126 && code !== 127)
-                root.failed("Couldn't change the physical clicks" + (clickErrors.text.trim() !== "" ? ": " + clickErrors.text.trim() : "."));
+                root.failed("Could not change the physical clicks" + (clickErrors.text.trim() !== "" ? ": " + clickErrors.text.trim() : "."));
             root.refresh();
         }
     }

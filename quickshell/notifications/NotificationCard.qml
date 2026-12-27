@@ -4,6 +4,7 @@ import Quickshell.Services.Notifications
 import Quickshell.Widgets
 import qs.common
 import qs.services
+import "../services/words.js" as Words
 
 // One notification. As a pop-up: its app's icon in a tile, the app's name,
 // the title, text, picture and buttons. In the list under the clock
@@ -148,7 +149,7 @@ Item {
         x: root.wordsX
         y: root.wordsY + title.implicitHeight + 1
         width: root.textWidth
-        text: root.n ? root.n.body : ""
+        text: root.n ? Words.notification(root.n.body) : ""
         textFormat: Text.StyledText
         font.pointSize: root.inHistory ? Theme.smallFontSize : Theme.fontSize
         wrapMode: Text.Wrap

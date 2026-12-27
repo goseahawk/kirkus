@@ -30,12 +30,14 @@ SettingsPage {
 
     SystemClock {
         id: clock
+        enabled: page.visible
         precision: SystemClock.Seconds
     }
 
     // The time now
     ColumnLayout {
         Layout.fillWidth: true
+        Layout.leftMargin: 4
         spacing: 0
 
         KText {
