@@ -457,6 +457,10 @@ stand-in for SDDM behind it (its messages are in SDDM's `src/common/Messages.h`)
   `locale -a` writes them "de_DE.utf8".
 - `Qt.formatDate(date, "...")` writes English names in any language: use
   `Settings.dateText()` or `Qt.locale().toString()`.
+- Qt's time format for English (US) has a narrow space (U+202F) before "PM",
+  which Google Sans doesn't have. A letter from another font makes the whole
+  line taller, so words in the middle of something sit a pixel lower than the
+  ones next to them. `Settings.timeFormat()` has a plain space instead.
 - An app's tray icon and `notify-send -i` come as `image://icon/NAME`, and a
   name the icon theme doesn't have draws a pink checkerboard: `KIcon` takes
   the name out and has a fallback.
