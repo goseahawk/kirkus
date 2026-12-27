@@ -54,13 +54,16 @@ Item {
         }
 
         KText {
-            anchors.verticalCenter: parent.verticalCenter
+            // (on one line with the time, also if a word in either is from
+            // another font)
+            anchors.baseline: time.baseline
             visible: Settings.showDate
             text: Settings.dateText(clock.date, "ddd MMM d")
             color: root.open ? Theme.text : Theme.textMuted
         }
 
         KText {
+            id: time
             anchors.verticalCenter: parent.verticalCenter
             text: Qt.formatTime(clock.date, root.timeFormat)
             font.weight: Font.Medium

@@ -40,7 +40,9 @@ Singleton {
         let f;
         if (clockFormat === "24h") f = "HH:mm";
         else if (clockFormat === "12h") f = "h:mm AP";
-        else f = Qt.locale().timeFormat(Locale.ShortFormat);
+        // (some languages have a narrow space before "PM", which few fonts do:
+        // the one from another font makes the line taller, and the words lower)
+        else f = Qt.locale().timeFormat(Locale.ShortFormat).replace(/\u202f/g, " ");
         if (seconds && f.indexOf(":ss") < 0) f = f.replace(/mm/, "mm:ss");
         return f;
     }
