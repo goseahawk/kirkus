@@ -131,7 +131,8 @@ skip_ceiling() {
     if [[ $action == goto && $from =~ $ver_re ]] && newer "$from" "$to"; then
       if [[ -z $ceiling ]] || newer "$from" "$ceiling"; then ceiling=$from; fi
     fi
-    last_to=$to
+    # (an update of only the packages, from a version to itself, doesn't change what it went back from)
+    if [[ $from != "$to" ]]; then last_to=$to; fi
   done < "$HIST"
   if [[ -n $last_to && $cur =~ $ver_re ]] && newer "$last_to" "$cur"; then
     if [[ -z $ceiling ]] || newer "$last_to" "$ceiling"; then ceiling=$last_to; fi
